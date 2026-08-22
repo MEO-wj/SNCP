@@ -1,0 +1,623 @@
+// 公共食谱（服务端作用域）：列表、新增、编辑与删除
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ImagePlus, LoaderCircle, Sparkles, Upload } from 'lucide-react';
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
+import {
+  createServerRecipe,
+  deleteServerRecipe,
+  extractRecipeDraftFromImage,
+  fetchServerRecipes,
+  updateServerRecipe,
+} from '../api/admin';
+import { Button, Card, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '../components/ui';
+import type { AiRecipeDraft, Recipe, RecipeIngredient } from '../types';
+
+type FormState = {
+  name: string;
+  cuisine: string;
+  coverUrl: string;
+  sourceUrl: string;
+  sourceProvider: string;
+  tagsText: string;
+  suitableForText: string;
+  stepsText: string;
+  ingredients: RecipeIngredient[];
+};
+
+const EMPTY_INGREDIENT: RecipeIngredient = { name: '', amount: '' };
+const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+const EMPTY_FORM: FormState = {
+  name: '',
+  cuisine: '家常',
+  coverUrl: '',
+  sourceUrl: '',
+  sourceProvider: '',
+  tagsText: '',
+  suitableForText: '',
+  stepsText: '',
+  ingredients: [{ ...EMPTY_INGREDIENT }],
+};
+
+function splitComma(value: string): string[] {
+  return value
+    .split(/[,，]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function splitLines(value: string): string[] {
+  return value
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function formFromRecipe(recipe: Recipe): FormState {
+  const ingredients =
+    (recipe.ingredients || []).filter((item) => item.name?.trim()).map((item) => ({ name: item.name || '', amount: item.amount || '' })) ||
+    [];
+  return {
+    name: recipe.name || '',
+    cuisine: recipe.cuisine || '家常',
+    coverUrl: recipe.cover_url || '',
+    sourceUrl: recipe.source_url || '',
+    sourceProvider: recipe.source_provider || '',
+    tagsText: (recipe.tags || []).join('，'),
+    suitableForText: (recipe.suitable_for || []).join('，'),
+    stepsText: (recipe.steps || []).join('\n'),
+    ingredients: ingredients.length > 0 ? ingredients : [{ ...EMPTY_INGREDIENT }],
+  };
+}
+
+function formToPayload(form: FormState) {
+  const payload: {
+    name: string;
+    cuisine: string;
+    cover_url: string | null;
+    source_url: string | null;
+    source_provider: string | null;
+    tags: string[];
+    suitable_for: string[];
+    steps: string[];
+    ingredients: RecipeIngredient[];
+  } = {
+    name: form.name.trim(),
+    cuisine: form.cuisine.trim() || '家常',
+    cover_url: form.coverUrl.trim() || null,
+    source_url: form.sourceUrl.trim() || null,
+    source_provider: form.sourceProvider.trim() || null,
+    tags: splitComma(form.tagsText),
+    suitable_for: splitComma(form.suitableForText),
+    steps: splitLines(form.stepsText),
+    ingredients: form.ingredients
+      .map((item) => ({ name: item.name.trim(), amount: (item.amount || '').trim() }))
+      .filter((item) => item.name),
+  };
+  return payload;
+}
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+        return;
+      }
+      reject(new Error('读取图片失败，请重新选择'));
+    };
+    reader.onerror = () => reject(new Error('读取图片失败，请重新选择'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function applyAiDraft(form: FormState, draft: AiRecipeDraft, coverUrl: string): FormState {
+  const ingredients = (draft.ingredients || [])
+    .map((item) => ({ name: item.name?.trim() || '', amount: item.amount?.trim() || '' }))
+    .filter((item) => item.name);
+  const steps = (draft.steps || []).map((item) => item?.trim()).filter(Boolean) as string[];
+  const tags = (draft.tags || []).map((item) => item?.trim()).filter(Boolean) as string[];
+  const suitableFor = (draft.suitable_for || []).map((item) => item?.trim()).filter(Boolean) as string[];
+
+  return {
+    ...form,
+    name: draft.name?.trim() || form.name,
+    cuisine: draft.cuisine?.trim() || form.cuisine,
+    coverUrl,
+    sourceProvider: draft.source_provider?.trim() || 'AI识图生成',
+    tagsText: tags.length > 0 ? tags.join('，') : form.tagsText,
+    suitableForText: suitableFor.length > 0 ? suitableFor.join('，') : form.suitableForText,
+    stepsText: steps.length > 0 ? steps.join('\n') : form.stepsText,
+    ingredients: ingredients.length > 0 ? ingredients : form.ingredients,
+  };
+}
+
+export default function RecipesPage() {
+  const queryClient = useQueryClient();
+  const [keyword, setKeyword] = useState('');
+  const [editing, setEditing] = useState<Recipe | 'new' | null>(null);
+  const [deleting, setDeleting] = useState<Recipe | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [error, setError] = useState('');
+  const [recognizing, setRecognizing] = useState(false);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [recognitionFeedback, setRecognitionFeedback] = useState<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRequestRef = useRef(0);
+
+  const { data, isLoading, isError, error: queryError, refetch } = useQuery({
+    queryKey: ['server-recipes', keyword],
+    queryFn: () => fetchServerRecipes(keyword || undefined),
+  });
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['server-recipes'] });
+  };
+
+  // 内置默认食谱使用负 id（-1..-8），仅展示不可编辑删除，避免落到 404。
+  const isManagedRecipe = (recipe: Recipe) => Number.isFinite(Number(recipe.id)) && Number(recipe.id) > 0;
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: ReturnType<typeof formToPayload>) =>
+      editing === 'new'
+        ? createServerRecipe(payload).then((result) => result.recipe)
+        : updateServerRecipe(Number(editing ? editing.id : 0), payload).then((result) => result.recipe),
+    onSuccess: () => {
+      setEditing(null);
+      setError('');
+      invalidate();
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : '保存失败');
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (recipeId: number) => deleteServerRecipe(recipeId),
+    onSuccess: () => {
+      setDeleting(null);
+      invalidate();
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : '删除失败');
+    },
+  });
+
+  const openCreate = () => {
+    recognitionRequestRef.current += 1;
+    setForm({ ...EMPTY_FORM, ingredients: [{ ...EMPTY_INGREDIENT }] });
+    setError('');
+    setRecognitionFeedback(null);
+    setRecognizing(false);
+    setEditing('new');
+  };
+
+  const openEdit = (recipe: Recipe) => {
+    recognitionRequestRef.current += 1;
+    setForm(formFromRecipe(recipe));
+    setError('');
+    setRecognitionFeedback(null);
+    setRecognizing(false);
+    setEditing(recipe);
+  };
+
+  const closeEditor = () => {
+    recognitionRequestRef.current += 1;
+    setEditing(null);
+    setRecognizing(false);
+    setRecognitionFeedback(null);
+  };
+
+  const recognizeCover = async (coverUrl: string) => {
+    const normalizedUrl = coverUrl.trim();
+    if (!normalizedUrl) {
+      setRecognitionFeedback({ tone: 'error', message: '请先上传图片或填写封面图片地址' });
+      return;
+    }
+
+    const requestId = recognitionRequestRef.current + 1;
+    recognitionRequestRef.current = requestId;
+    setRecognizing(true);
+    setRecognitionFeedback(null);
+    try {
+      const result = await extractRecipeDraftFromImage(
+        normalizedUrl.startsWith('data:image/')
+          ? { image_base64: normalizedUrl }
+          : { image_url: normalizedUrl },
+      );
+      if (recognitionRequestRef.current !== requestId) return;
+      setForm((current) => applyAiDraft(current, result.recipe || {}, normalizedUrl));
+      setRecognitionFeedback({
+        tone: 'success',
+        message: result.message || 'AI 已识别并回填食谱内容，请确认后保存。',
+      });
+    } catch (recognitionError) {
+      if (recognitionRequestRef.current !== requestId) return;
+      setRecognitionFeedback({
+        tone: 'error',
+        message: recognitionError instanceof Error
+          ? `${recognitionError.message}；图片已保留，可手动填写或重新识别。`
+          : 'AI 识别失败；图片已保留，可手动填写或重新识别。',
+      });
+    } finally {
+      if (recognitionRequestRef.current === requestId) {
+        setRecognizing(false);
+      }
+    }
+  };
+
+  const handleImageFile = async (file?: File) => {
+    if (!file) return;
+    if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
+      setRecognitionFeedback({ tone: 'error', message: '仅支持 JPG、PNG 或 WebP 图片。' });
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setRecognitionFeedback({ tone: 'error', message: '图片不能超过 6MB，请压缩后重试。' });
+      return;
+    }
+
+    try {
+      const coverUrl = await readImageAsDataUrl(file);
+      setForm((current) => ({ ...current, coverUrl }));
+      await recognizeCover(coverUrl);
+    } catch (fileError) {
+      setRecognitionFeedback({
+        tone: 'error',
+        message: fileError instanceof Error ? fileError.message : '读取图片失败，请重新选择。',
+      });
+    }
+  };
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    void handleImageFile(file);
+  };
+
+  const handleImageDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDraggingImage(false);
+    void handleImageFile(event.dataTransfer.files?.[0]);
+  };
+
+  const handleSave = (event: FormEvent) => {
+    event.preventDefault();
+    if (!form.name.trim()) {
+      setError('请填写食谱名称');
+      return;
+    }
+    setError('');
+    saveMutation.mutate(formToPayload(form));
+  };
+
+  const updateIngredient = (index: number, key: keyof RecipeIngredient, value: string) => {
+    setForm((current) => {
+      const ingredients = current.ingredients.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [key]: value } : item,
+      );
+      return { ...current, ingredients };
+    });
+  };
+
+  const addIngredient = () => {
+    setForm((current) => ({ ...current, ingredients: [...current.ingredients, { ...EMPTY_INGREDIENT }] }));
+  };
+
+  const removeIngredient = (index: number) => {
+    setForm((current) => ({
+      ...current,
+      ingredients: current.ingredients.filter((_, itemIndex) => itemIndex !== index),
+    }));
+  };
+
+  return (
+    <>
+      <PageHeader title="公共食谱" subtitle="维护所有用户可见的服务器食谱库，改动会同步到用户端。" />
+
+      {error ? <div className="error-banner">{error}</div> : null}
+
+      <div className="toolbar">
+        <input
+          type="text"
+          placeholder="搜索食谱名称"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+        />
+        <Button variant="secondary" onClick={() => setKeyword('')}>
+          清空
+        </Button>
+        <div className="toolbar-spacer" />
+        <Button onClick={openCreate}>新增食谱</Button>
+      </div>
+
+      <Card>
+        {isLoading ? (
+          <LoadingState text="正在加载公共食谱…" />
+        ) : isError || !data ? (
+          <ErrorState message={queryError instanceof Error ? queryError.message : '加载公共食谱失败'} onRetry={() => void refetch()} />
+        ) : data.recipes.length === 0 ? (
+          <EmptyState text="暂无公共食谱。" />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th className="table-index">编号</th>
+                  <th>封面</th>
+                  <th>名称</th>
+                  <th>菜系</th>
+                  <th>标签</th>
+                  <th>适合人群</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recipes.map((recipe, index) => (
+                  <tr key={String(recipe.id)}>
+                    <td className="table-index">{index + 1}</td>
+                    <td>
+                      {recipe.cover_url ? (
+                        <img className="cover-thumb" src={recipe.cover_url} alt="" loading="lazy" />
+                      ) : (
+                        <div className="cover-placeholder">{(recipe.name || '食').slice(0, 1)}</div>
+                      )}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{recipe.name}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{recipe.source_provider || ''}</div>
+                    </td>
+                    <td>{recipe.cuisine || '—'}</td>
+                    <td>
+                      <div className="tag-list">
+                        {(recipe.tags || []).slice(0, 4).map((tag) => (
+                          <span key={tag} className="pill">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="tag-list">
+                        {(recipe.suitable_for || []).slice(0, 4).map((item) => (
+                          <span key={item} className="pill">
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        {isManagedRecipe(recipe) ? (
+                          <>
+                            <Button variant="secondary" size="sm" onClick={() => openEdit(recipe)}>
+                              编辑
+                            </Button>
+                            <Button variant="danger" size="sm" onClick={() => setDeleting(recipe)}>
+                              删除
+                            </Button>
+                          </>
+                        ) : (
+                          <span className="pill">内置食谱</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Dialog
+        open={editing !== null}
+        title={editing === 'new' ? '新增公共食谱' : `编辑食谱：${editing ? editing.name : ''}`}
+        onClose={closeEditor}
+        wide
+      >
+        <form onSubmit={(e) => void handleSave(e)}>
+          <div className="grid-2">
+            <Field label="名称">
+              <input
+                type="text"
+                value={form.name}
+                placeholder="例如：潮汕牛肉火锅"
+                onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+              />
+            </Field>
+            <Field label="菜系" optional>
+              <input
+                type="text"
+                value={form.cuisine}
+                placeholder="例如：家常、潮汕菜"
+                onChange={(event) => setForm((current) => ({ ...current, cuisine: event.target.value }))}
+              />
+            </Field>
+          </div>
+          <Field label="食谱图片" optional hint="上传后会自动调用 AI 识别，并把名称、菜系、标签、食材和步骤回填到表单。">
+            <div
+              className={`recipe-upload${isDraggingImage ? ' is-dragging' : ''}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setIsDraggingImage(true);
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setIsDraggingImage(false);
+                }
+              }}
+              onDrop={handleImageDrop}
+            >
+              <input
+                ref={fileInputRef}
+                className="recipe-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileInput}
+              />
+              <div className="recipe-upload-preview">
+                {form.coverUrl ? (
+                  <img src={form.coverUrl} alt="食谱图片预览" />
+                ) : (
+                  <ImagePlus size={28} strokeWidth={1.7} aria-hidden="true" />
+                )}
+                {recognizing ? (
+                  <div className="recipe-upload-loading" role="status">
+                    <LoaderCircle className="spinner" size={22} />
+                    <span>AI 识别中</span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="recipe-upload-copy">
+                <strong>{form.coverUrl ? '图片已就绪' : '上传食谱图片'}</strong>
+                <span>拖拽到这里，或从设备选择；支持 JPG、PNG、WebP，最大 6MB。</span>
+                <div className="recipe-upload-actions">
+                  <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} disabled={recognizing}>
+                    <Upload size={14} />
+                    {form.coverUrl ? '更换图片' : '选择图片'}
+                  </Button>
+                  {form.coverUrl ? (
+                    <Button variant="ghost" size="sm" onClick={() => void recognizeCover(form.coverUrl)} disabled={recognizing}>
+                      <Sparkles size={14} />
+                      重新识别
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            {recognitionFeedback ? (
+              <div className={`recipe-recognition-feedback ${recognitionFeedback.tone}`} role="status">
+                {recognitionFeedback.message}
+              </div>
+            ) : null}
+            <div className="recipe-cover-url">
+              <span>也可以直接填写图片地址</span>
+              <input
+                type="url"
+                value={form.coverUrl.startsWith('data:image/') ? '' : form.coverUrl}
+                placeholder="https://example.com/cover.jpg"
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, coverUrl: event.target.value }));
+                  setRecognitionFeedback(null);
+                }}
+              />
+            </div>
+          </Field>
+          <div className="grid-2">
+            <Field label="来源链接" optional>
+              <input
+                type="url"
+                value={form.sourceUrl}
+                placeholder="https://example.com/recipe"
+                onChange={(event) => setForm((current) => ({ ...current, sourceUrl: event.target.value }))}
+              />
+            </Field>
+            <Field label="来源提供方" optional>
+              <input
+                type="text"
+                value={form.sourceProvider}
+                placeholder="例如：AI识图生成、人工整理"
+                onChange={(event) => setForm((current) => ({ ...current, sourceProvider: event.target.value }))}
+              />
+            </Field>
+          </div>
+          <div className="grid-2">
+            <Field label="标签" optional hint="用逗号分隔。">
+              <input
+                type="text"
+                value={form.tagsText}
+                placeholder="低脂，高蛋白，快手菜"
+                onChange={(event) => setForm((current) => ({ ...current, tagsText: event.target.value }))}
+              />
+            </Field>
+            <Field label="适合人群" optional hint="用逗号分隔。">
+              <input
+                type="text"
+                value={form.suitableForText}
+                placeholder="老年人，控糖人群"
+                onChange={(event) => setForm((current) => ({ ...current, suitableForText: event.target.value }))}
+              />
+            </Field>
+          </div>
+          <Field label="食材" hint="每行填写名称与用量。">
+            {form.ingredients.map((item, index) => (
+              <div key={index} className="ingredient-row">
+                <input
+                  type="text"
+                  placeholder="食材名称"
+                  value={item.name}
+                  onChange={(event) => updateIngredient(index, 'name', event.target.value)}
+                />
+                <input
+                  type="text"
+                  placeholder="用量"
+                  value={item.amount || ''}
+                  onChange={(event) => updateIngredient(index, 'amount', event.target.value)}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeIngredient(index)}
+                  disabled={form.ingredients.length <= 1}
+                >
+                  ✕
+                </Button>
+              </div>
+            ))}
+            <Button variant="secondary" size="sm" onClick={addIngredient}>
+              + 添加食材
+            </Button>
+          </Field>
+          <Field label="步骤" hint="每行一个步骤。">
+            <textarea
+              value={form.stepsText}
+              placeholder={'牛肉切片腌制\n锅中烧水加入沙茶酱\n下入牛肉涮至变色即可'}
+              onChange={(event) => setForm((current) => ({ ...current, stepsText: event.target.value }))}
+            />
+          </Field>
+          {saveMutation.isError ? (
+            <div className="error-banner" style={{ marginBottom: 12 }}>
+              {saveMutation.error instanceof Error ? saveMutation.error.message : '保存失败'}
+            </div>
+          ) : null}
+          <div className="dialog-actions">
+            <Button variant="ghost" onClick={closeEditor} disabled={saveMutation.isPending}>
+              取消
+            </Button>
+            <Button type="submit" disabled={saveMutation.isPending || recognizing}>
+              {saveMutation.isPending ? '保存中…' : '保存'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="删除公共食谱"
+        message={`确认删除食谱「${deleting ? deleting.name : ''}」？删除后所有用户将不再看到该食谱。`}
+        confirmText="删除"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleting) {
+            deleteMutation.mutate(Number(deleting.id));
+          }
+        }}
+        onCancel={() => setDeleting(null)}
+      />
+    </>
+  );
+}
