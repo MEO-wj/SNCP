@@ -1,6 +1,6 @@
 """API路由模块。"""
 
-from . import auth, ai, dashboard, meals, profile, recipes, reminders, admin, update
+from . import auth, ai, dashboard, meals, profile, recipes, reminders, admin, admin_auth, update
 
 __all__ = [
     "auth",
@@ -11,5 +11,6 @@ __all__ = [
     "recipes",
     "reminders",
     "admin",
+    "admin_auth",
     "update",
 ]

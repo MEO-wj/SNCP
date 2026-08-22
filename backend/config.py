@@ -28,6 +28,11 @@ class Config:
         self.admin_phone: str = "00000000000"
         self.admin_display_name: str = "管理员"
         self.admin_password: str = "795348503"
+        # 独立 Web 后台会话：短期 Access Token 与 HttpOnly Cookie 刷新会话
+        self.admin_access_token_ttl: timedelta = timedelta(minutes=15)
+        self.admin_refresh_token_ttl: timedelta = timedelta(hours=8)
+        self.admin_allowed_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+        self.admin_cookie_secure: bool = False
         self.redis_host: str = "localhost"
         self.redis_port: int = 6379
         self.redis_db: int = 0
@@ -114,6 +119,10 @@ class Config:
             "AUTH_JWT_SECRET",
             "AUTH_PASSWORD_COST",
             "AUTH_REFRESH_HASH_KEY",
+            "ADMIN_ACCESS_TOKEN_TTL",
+            "ADMIN_REFRESH_TOKEN_TTL",
+            "ADMIN_ALLOWED_ORIGINS",
+            "ADMIN_COOKIE_SECURE",
             "ADMIN_PHONES",
             "ADMIN_LOGIN_NAME",
             "ADMIN_PHONE",
@@ -199,6 +208,14 @@ class Config:
                 pass
         elif key == "AUTH_REFRESH_HASH_KEY":
             self.auth_refresh_hash_key = value or None
+        elif key == "ADMIN_ACCESS_TOKEN_TTL":
+            self.admin_access_token_ttl = self._parse_ttl(value, fallback=self.admin_access_token_ttl)
+        elif key == "ADMIN_REFRESH_TOKEN_TTL":
+            self.admin_refresh_token_ttl = self._parse_ttl(value, fallback=self.admin_refresh_token_ttl)
+        elif key == "ADMIN_ALLOWED_ORIGINS":
+            self.admin_allowed_origins = [part.strip() for part in value.split(",") if part.strip()]
+        elif key == "ADMIN_COOKIE_SECURE":
+            self.admin_cookie_secure = self._parse_bool(value, fallback=self.admin_cookie_secure)
         elif key == "ADMIN_PHONES":
             self.admin_phones = [part.strip() for part in value.split(",") if part.strip()]
         elif key == "ADMIN_LOGIN_NAME":

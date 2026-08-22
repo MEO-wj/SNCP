@@ -74,6 +74,16 @@ app.config['JSON_AS_ASCII'] = False  # 支持中文
 # 支持跨域资源共享，允许前端应用从不同域名访问API
 CORS(app, origins=config.cors_allow_origins or ['*'])  # 允许所有来源，生产环境应限制具体域名
 
+# 后台认证使用 HttpOnly Cookie，必须显式允许来源并携带凭据
+from backend.routes.admin_auth import bp as admin_auth_bp
+from flask_cors import CORS as _CORS
+_CORS(
+    admin_auth_bp,
+    origins=config.admin_allowed_origins or ["http://localhost:5173", "http://127.0.0.1:5173"],
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization"],
+)
+
 # 初始化数据库结构与索引（幂等）
 _initialize_database()
 
@@ -179,6 +189,7 @@ app.register_blueprint(profile.bp, url_prefix="/api/profile")
 app.register_blueprint(recipes.bp, url_prefix="/api/recipes")
 app.register_blueprint(reminders.bp, url_prefix="/api/reminders")
 app.register_blueprint(admin.bp, url_prefix="/api/admin")
+app.register_blueprint(admin_auth_bp, url_prefix="/api/admin/auth")
 app.register_blueprint(update.bp, url_prefix="/api/update")
 
 if __name__ == '__main__':
