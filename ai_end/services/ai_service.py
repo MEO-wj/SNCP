@@ -12,6 +12,7 @@ from uuid import UUID
 import requests
 
 from backend.config import Config
+from backend.services.ai_gateway_service import AiGatewayService
 from ai_end.services.food_catalog_service import (
     build_catalog_meal_item,
     build_local_hint_matches,
@@ -36,6 +37,7 @@ class AIService:
 
     def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
+        self.ai_gateway = AiGatewayService(self.config)
         self._yolo_food_service: Any | None = None
         self._yolo_aliases: dict[str, list[str]] | None = None
 
@@ -74,7 +76,7 @@ class AIService:
                 yolo_reference,
             )
 
-        if self.config.zhipu_api_key and (image_base64 or image_url):
+        if self._ai_available("vision") and (image_base64 or image_url):
             try:
                 return self._recognize_with_zhipu(
                     image_base64=image_base64,
@@ -89,7 +91,7 @@ class AIService:
                         {
                             "items": local_items,
                             "provider": "local",
-                            "message": f"智谱视觉识别暂时不可用，已根据提示词给出近似匹配结果: {exc}",
+                            "message": f"AI 视觉识别暂时不可用，已根据提示词给出近似匹配结果: {exc}",
                             "scene_summary": hint_text or "",
                         },
                         yolo_reference,
@@ -98,7 +100,7 @@ class AIService:
                     {
                         "items": [],
                         "provider": "local",
-                        "message": f"智谱视觉识别暂时不可用，请稍后重试: {exc}",
+                        "message": f"AI 视觉识别暂时不可用，请稍后重试: {exc}",
                     },
                     yolo_reference,
                 )
@@ -301,7 +303,7 @@ class AIService:
         image_url: str | None = None,
         hint_text: str | None = None,
     ) -> dict[str, Any]:
-        if self.config.zhipu_api_key and (image_base64 or image_url):
+        if self._ai_available("vision") and (image_base64 or image_url):
             try:
                 recipe = self._extract_recipe_draft_with_zhipu(
                     image_base64=image_base64,
@@ -310,7 +312,7 @@ class AIService:
                 )
                 return {
                     "recipe": recipe,
-                    "provider": "zhipu",
+                    "provider": self._ai_provider(recipe),
                     "message": "已根据图片生成食谱草稿，请继续核对食材、步骤和标签。",
                 }
             except Exception as exc:  # pragma: no cover
@@ -336,9 +338,10 @@ class AIService:
             response.raise_for_status()
             return {"analysis": response.json(), "provider": "remote"}
 
-        if self.config.zhipu_api_key:
+        if self._ai_available("text"):
             try:
-                return {"analysis": self._analyze_with_zhipu(payload), "provider": "zhipu"}
+                analysis = self._analyze_with_zhipu(payload)
+                return {"analysis": analysis, "provider": self._ai_provider(analysis)}
             except Exception as exc:  # pragma: no cover
                 return {
                     "analysis": self._build_local_analysis(payload),
@@ -379,11 +382,13 @@ class AIService:
                 "message": data.get("message"),
             }
 
-        if self.config.zhipu_api_key:
+        if self._ai_available("text"):
             try:
+                ai_result = self._recommend_with_zhipu(payload)
                 return {
-                    "items": self._finalize_recipe_items(self._recommend_with_zhipu(payload), payload),
-                    "provider": "zhipu",
+                    "items": self._finalize_recipe_items(ai_result.get("items") or [], payload),
+                    "provider": self._ai_provider(ai_result),
+                    "_meta_ai": ai_result.get("_meta_ai"),
                 }
             except Exception as exc:  # pragma: no cover
                 return {
@@ -881,9 +886,9 @@ class AIService:
         items = self._normalize_recognition_items(data.get("items") or [])
         return {
             "items": items,
-            "provider": "zhipu",
+            "provider": self._ai_provider(data),
             "scene_summary": data.get("scene_summary"),
-            "message": "已通过智谱视觉模型完成识别，请在保存前确认份量。",
+            "message": "已通过 AI 视觉模型完成识别，请在保存前确认份量。",
         }
 
     def _normalize_recognition_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1371,61 +1376,6 @@ class AIService:
         ]
         return templates[:4]
 
-    def _zhipu_chat_completion(
-        self,
-        messages: list[dict[str, Any]],
-        *,
-        model: str,
-        max_tokens: int,
-        response_format_type: str | None = None,
-        retry_on_rate_limit: bool = True,
-    ) -> dict[str, Any]:
-        url = self._normalize_chat_completion_url(self.config.zhipu_base_url)
-        headers = {
-            "Authorization": f"Bearer {self.config.zhipu_api_key}",
-            "Content-Type": "application/json",
-        }
-        payload: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "stream": False,
-            "max_tokens": max_tokens,
-            "thinking": {"type": "disabled"},
-        }
-        if response_format_type:
-            payload["response_format"] = {"type": response_format_type}
-
-        provider = f"zhipu:{model}"
-        for attempt in range(len(ZHIPU_RETRY_DELAYS_SECONDS) + 1):
-            response = requests.post(url, headers=headers, json=payload, timeout=60)
-            try:
-                self._raise_for_status_with_details(response, provider=provider)
-            except requests.HTTPError:
-                if (
-                    not retry_on_rate_limit
-                    or not self._should_retry_zhipu_response(response)
-                    or attempt >= len(ZHIPU_RETRY_DELAYS_SECONDS)
-                ):
-                    raise
-                delay_seconds = ZHIPU_RETRY_DELAYS_SECONDS[attempt]
-                error_code = self._extract_error_code(response) or "unknown"
-                logger.warning(
-                    "%s transient error detected, retrying in %.1fs (attempt %s/%s, code=%s)",
-                    provider,
-                    delay_seconds,
-                    attempt + 1,
-                    len(ZHIPU_RETRY_DELAYS_SECONDS),
-                    error_code,
-                )
-                time.sleep(delay_seconds)
-                continue
-
-            data = response.json()
-            content = self._extract_message_content(((data.get("choices") or [{}])[0].get("message") or {}).get("content"))
-            return self._load_json_object(content)
-
-        raise RuntimeError(f"{provider} request ended without a response")
-
     @staticmethod
     def _strip_private_fields(item: dict[str, Any]) -> dict[str, Any]:
         return {key: value for key, value in item.items() if not key.startswith("_")}
@@ -1620,6 +1570,14 @@ class AIService:
         retry_on_rate_limit: bool = True,
         timeout_seconds: int = 60,
     ) -> dict[str, Any]:
+        if self.ai_gateway.pool_enabled():
+            return self.ai_gateway.complete_json(
+                messages,
+                pool_kind="vision" if model_kind == "image" else "text",
+                max_tokens=max_tokens,
+                response_format_type=response_format_type,
+            )
+
         url = self._normalize_chat_completion_url(self.config.zhipu_base_url)
         headers = {
             "Authorization": f"Bearer {self.config.zhipu_api_key}",
@@ -1740,9 +1698,9 @@ class AIService:
         )
         result = {
             "items": self._normalize_recognition_items(data.get("items") or []),
-            "provider": "zhipu",
+            "provider": self._ai_provider(data),
             "scene_summary": data.get("scene_summary"),
-            "message": "已通过智谱视觉模型完成识别，请在保存前确认份量。",
+            "message": "已通过 AI 视觉模型完成识别，请在保存前确认份量。",
         }
         result = self._with_yolo_verification(result, yolo_reference)
         return self._copy_ai_meta(result, data)
@@ -1838,12 +1796,12 @@ class AIService:
                 )
             return result
 
-        if self.config.zhipu_api_key:
+        if self._ai_available("text"):
             try:
                 ai_result = self._recommend_with_zhipu(payload)
                 return {
                     "items": ai_result.get("items") or [],
-                    "provider": "zhipu",
+                    "provider": self._ai_provider(ai_result),
                     "_meta_ai": ai_result.get("_meta_ai"),
                 }
             except Exception as exc:  # pragma: no cover
@@ -1858,6 +1816,14 @@ class AIService:
             "provider": "rules",
             "message": "未配置推荐服务，已使用本地规则推荐。",
         }
+
+    def _ai_available(self, pool_kind: str) -> bool:
+        return self.ai_gateway.is_available(pool_kind)
+
+    @staticmethod
+    def _ai_provider(result: dict[str, Any]) -> str:
+        meta = result.get("_meta_ai") if isinstance(result, dict) else None
+        return str(meta.get("provider") or "zhipu") if isinstance(meta, dict) else "zhipu"
 
 
 __all__ = ["AIService"]

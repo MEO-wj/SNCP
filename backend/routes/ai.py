@@ -203,6 +203,10 @@ def _log_ai_usage_if_available(result, *, endpoint: str, user_id) -> None:
             prompt_tokens=int(usage.get("prompt_tokens") or 0),
             completion_tokens=int(usage.get("completion_tokens") or 0),
             total_tokens=int(usage.get("total_tokens") or 0),
+            channel_id=int(meta["channel_id"]) if meta.get("channel_id") else None,
+            deployment_id=int(meta["deployment_id"]) if meta.get("deployment_id") else None,
+            latency_ms=int(meta.get("latency_ms") or 0),
+            request_id=str(meta.get("request_id") or "") or None,
         )
     except Exception:  # pragma: no cover
         logger.exception("failed to log ai usage for endpoint %s", endpoint)
