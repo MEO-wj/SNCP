@@ -285,6 +285,18 @@ def init_db() -> None:
         """,
         "CREATE INDEX IF NOT EXISTS ai_gateway_attempts_time_idx ON ai_gateway_attempts(created_at DESC);",
         """
+        CREATE TABLE IF NOT EXISTS admin_audit_logs (
+            id BIGSERIAL PRIMARY KEY,
+            actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+            action TEXT NOT NULL,
+            resource_type TEXT NOT NULL,
+            resource_id TEXT,
+            details JSONB NOT NULL DEFAULT '{}'::jsonb,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS admin_audit_logs_time_idx ON admin_audit_logs(created_at DESC);",
+        """
         CREATE TABLE IF NOT EXISTS app_update_settings (
             singleton_key TEXT PRIMARY KEY,
             latest_version TEXT,
