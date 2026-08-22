@@ -167,7 +167,7 @@ def init_db() -> None:
         """
         CREATE TABLE IF NOT EXISTS ai_usage_logs (
             id BIGSERIAL PRIMARY KEY,
-            user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_id UUID REFERENCES users(id) ON DELETE SET NULL,
             endpoint TEXT NOT NULL,
             provider TEXT NOT NULL,
             model_name TEXT NOT NULL,
@@ -180,13 +180,110 @@ def init_db() -> None:
         """,
         "CREATE INDEX IF NOT EXISTS ai_usage_logs_user_idx ON ai_usage_logs(user_id, created_at DESC);",
         "CREATE INDEX IF NOT EXISTS ai_usage_logs_kind_idx ON ai_usage_logs(model_kind, created_at DESC);",
+        "ALTER TABLE ai_usage_logs ALTER COLUMN user_id DROP NOT NULL;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS channel_id BIGINT;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS deployment_id BIGINT;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS latency_ms INT;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS success BOOLEAN NOT NULL DEFAULT true;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS error_code TEXT;",
+        "ALTER TABLE ai_usage_logs ADD COLUMN IF NOT EXISTS request_id TEXT;",
+        "CREATE INDEX IF NOT EXISTS ai_usage_logs_channel_idx ON ai_usage_logs(channel_id, created_at DESC);",
         """
-        CREATE TABLE IF NOT EXISTS ai_token_quotas (
-            model_kind TEXT PRIMARY KEY,
-            total_tokens BIGINT NOT NULL DEFAULT 0,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        CREATE TABLE IF NOT EXISTS ai_channels (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            pool_kind TEXT NOT NULL,
+            provider_type TEXT NOT NULL,
+            base_url TEXT NOT NULL,
+            credential_ciphertext BYTEA,
+            credential_nonce BYTEA,
+            credential_fingerprint TEXT,
+            credential_last4 TEXT,
+            enabled BOOLEAN NOT NULL DEFAULT true,
+            status TEXT NOT NULL DEFAULT 'untested',
+            last_error TEXT,
+            last_tested_at TIMESTAMPTZ,
+            created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE(name, pool_kind),
+            CHECK (pool_kind IN ('text', 'vision')),
+            CHECK (provider_type IN ('zhipu', 'minimax', 'deepseek', 'openai', 'openai_compatible')),
+            CHECK (status IN ('untested', 'healthy', 'degraded', 'disabled'))
         );
         """,
+        """
+        CREATE TABLE IF NOT EXISTS ai_deployments (
+            id BIGSERIAL PRIMARY KEY,
+            channel_id BIGINT NOT NULL REFERENCES ai_channels(id) ON DELETE CASCADE,
+            pool_kind TEXT NOT NULL,
+            upstream_model TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            enabled BOOLEAN NOT NULL DEFAULT true,
+            priority INT NOT NULL DEFAULT 100,
+            weight INT NOT NULL DEFAULT 100,
+            timeout_seconds INT NOT NULL DEFAULT 60,
+            max_retries INT NOT NULL DEFAULT 1,
+            cooldown_seconds INT NOT NULL DEFAULT 60,
+            monthly_token_quota BIGINT,
+            cooldown_until TIMESTAMPTZ,
+            consecutive_failures INT NOT NULL DEFAULT 0,
+            last_error TEXT,
+            last_success_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            UNIQUE(channel_id, pool_kind, upstream_model),
+            CHECK (pool_kind IN ('text', 'vision')),
+            CHECK (weight > 0),
+            CHECK (timeout_seconds BETWEEN 3 AND 300),
+            CHECK (max_retries BETWEEN 0 AND 5),
+            CHECK (cooldown_seconds BETWEEN 5 AND 3600)
+        );
+        """,
+        "ALTER TABLE ai_channels ADD COLUMN IF NOT EXISTS pool_kind TEXT;",
+        """
+        UPDATE ai_channels c
+        SET pool_kind = COALESCE(
+            (
+                SELECT CASE
+                    WHEN bool_or(d.pool_kind = 'text') THEN 'text'
+                    WHEN bool_or(d.pool_kind = 'vision') THEN 'vision'
+                    ELSE NULL
+                END
+                FROM ai_deployments d
+                WHERE d.channel_id = c.id
+            ),
+            'text'
+        )
+        WHERE c.pool_kind IS NULL;
+        """,
+        "ALTER TABLE ai_channels ALTER COLUMN pool_kind SET NOT NULL;",
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_name_key;",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ai_channels_name_pool_kind_key ON ai_channels(name, pool_kind);",
+        """
+        DO $$
+        BEGIN
+            ALTER TABLE ai_channels
+            ADD CONSTRAINT ai_channels_pool_kind_check CHECK (pool_kind IN ('text', 'vision'));
+        EXCEPTION
+            WHEN duplicate_object THEN NULL;
+        END $$;
+        """,
+        "CREATE INDEX IF NOT EXISTS ai_deployments_pool_idx ON ai_deployments(pool_kind, enabled, priority);",
+        """
+        CREATE TABLE IF NOT EXISTS ai_gateway_attempts (
+            id BIGSERIAL PRIMARY KEY,
+            request_id TEXT NOT NULL,
+            channel_id BIGINT REFERENCES ai_channels(id) ON DELETE SET NULL,
+            deployment_id BIGINT REFERENCES ai_deployments(id) ON DELETE SET NULL,
+            success BOOLEAN NOT NULL,
+            status_code INT,
+            error_code TEXT,
+            latency_ms INT NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS ai_gateway_attempts_time_idx ON ai_gateway_attempts(created_at DESC);",
         """
         CREATE TABLE IF NOT EXISTS app_update_settings (
             singleton_key TEXT PRIMARY KEY,
@@ -218,20 +315,6 @@ def init_db() -> None:
         "ALTER TABLE app_update_settings ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES users(id) ON DELETE SET NULL;",
         "ALTER TABLE app_update_settings ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();",
         "ALTER TABLE app_update_settings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();",
-        """
-        INSERT INTO ai_token_quotas (model_kind, total_tokens)
-        VALUES ('text', 5000000)
-        ON CONFLICT (model_kind) DO UPDATE
-        SET total_tokens = EXCLUDED.total_tokens,
-            updated_at = now();
-        """,
-        """
-        INSERT INTO ai_token_quotas (model_kind, total_tokens)
-        VALUES ('image', 10000000)
-        ON CONFLICT (model_kind) DO UPDATE
-        SET total_tokens = EXCLUDED.total_tokens,
-            updated_at = now();
-        """,
     ]
 
     with get_connection() as conn, conn.cursor() as cur:

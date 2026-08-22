@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "bcrypt>=5.0.0",
     "bs4>=0.0.2",
+    "cryptography>=44.0.0,<50",
     "flask>=3.1.2",
     "flask-cors>=6.0.2",
     "flask-limiter>=4.1.1",
@@ -25,3 +26,25 @@ yolo = [
     "torch>=2.0",
     "ultralytics>=8.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [".."]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

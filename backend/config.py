@@ -46,6 +46,9 @@ class Config:
         self.zhipu_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
         self.zhipu_vision_model: str = "glm-4.6v"
         self.zhipu_text_model: str = "glm-4.7"
+        # AI 号池默认承接所有模型调用；legacy 仅保留为紧急回滚开关。
+        self.ai_router_mode: str = "pool"
+        self.ai_channel_master_key: Optional[str] = None
         self.yolo_food_enabled: bool = False
         self.yolo_food_weight_path: Path = self.project_root / "ai_end" / "models" / "yolo_food" / "cafeteria_yolo_uec.pt"
         self.yolo_food_labels_path: Path = self.project_root / "ai_end" / "models" / "yolo_food" / "label_names_zh.json"
@@ -133,6 +136,8 @@ class Config:
             "ZHIPU_BASE_URL",
             "ZHIPU_VISION_MODEL",
             "ZHIPU_TEXT_MODEL",
+            "AI_ROUTER_MODE",
+            "AI_CHANNEL_MASTER_KEY",
             "YOLO_FOOD_ENABLED",
             "YOLO_FOOD_WEIGHT_PATH",
             "YOLO_FOOD_LABELS_PATH",
@@ -252,6 +257,11 @@ class Config:
             self.zhipu_vision_model = value or self.zhipu_vision_model
         elif key == "ZHIPU_TEXT_MODEL":
             self.zhipu_text_model = value or self.zhipu_text_model
+        elif key == "AI_ROUTER_MODE":
+            normalized = value.lower()
+            self.ai_router_mode = normalized if normalized in {"legacy", "pool"} else self.ai_router_mode
+        elif key == "AI_CHANNEL_MASTER_KEY":
+            self.ai_channel_master_key = value or None
         elif key == "YOLO_FOOD_ENABLED":
             self.yolo_food_enabled = self._parse_bool(value, fallback=self.yolo_food_enabled)
         elif key == "YOLO_FOOD_WEIGHT_PATH":
