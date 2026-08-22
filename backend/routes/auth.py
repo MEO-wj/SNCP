@@ -61,7 +61,7 @@ def login_required(func: Callable[..., Any]):
     def wrapper(*args, **kwargs):
         token = _bearer_token()
         try:
-            claims = auth_service.parse_access_token(token or "")
+            claims = auth_service.parse_access_token(token or "", audience=["app", "admin"])
         except UnauthorizedError:
             return jsonify({"error": "未授权访问"}), 401
         request.auth_claims = claims  # type: ignore[attr-defined]
@@ -75,7 +75,7 @@ def admin_required(func: Callable[..., Any]):
     def wrapper(*args, **kwargs):
         token = _bearer_token()
         try:
-            claims = auth_service.parse_access_token(token or "")
+            claims = auth_service.parse_access_token(token or "", audience=["app", "admin"])
         except UnauthorizedError:
             return jsonify({"error": "未授权访问"}), 401
         roles = claims.get("roles") or []
@@ -92,7 +92,7 @@ def webmaster_required(func: Callable[..., Any]):
     def wrapper(*args, **kwargs):
         token = _bearer_token()
         try:
-            claims = auth_service.parse_access_token(token or "")
+            claims = auth_service.parse_access_token(token or "", audience=["app", "admin"])
         except UnauthorizedError:
             return jsonify({"error": "未授权访问"}), 401
         roles = claims.get("roles") or []

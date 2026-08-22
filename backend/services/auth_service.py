@@ -192,18 +192,47 @@ class AuthService:
             return
         self.repo.revoke_session(session.id)
 
-    def parse_access_token(self, token: str) -> dict[str, Any]:
+    def parse_access_token(
+        self,
+        token: str,
+        audience: str | list[str] | None = None,
+    ) -> dict[str, Any]:
+        """解析并校验 Access Token。
+
+        PyJWT 2.10+ 对带 aud 声明的令牌强制校验 audience：传了 audience 但令牌
+        没有 aud（历史版本签发的 App 令牌）会抛 MissingRequiredClaimError，
+        此时回退为不限定 audience 再解析一次，保证老版本客户端不强制下线。
+        """
         if not token:
             raise UnauthorizedError("token missing")
+        options: dict[str, Any] = {"require": ["exp", "iat", "sub"]}
+        kwargs: dict[str, Any] = {}
+        if audience is not None:
+            kwargs["audience"] = audience
         try:
             payload = jwt.decode(
                 token,
                 self.cfg.auth_jwt_secret,
                 algorithms=["HS256"],
-                options={"require": ["exp", "iat", "sub"]},
+                options=options,
+                **kwargs,
             )
         except jwt.ExpiredSignatureError as exc:
             raise UnauthorizedError("token expired") from exc
+        except jwt.MissingRequiredClaimError:
+            # 令牌缺少 aud 声明（历史 App 令牌）：仅在调用方要求限定 audience
+            # 时回退；如果调用方本来就不要求 audience，说明令牌确实非法。
+            if audience is None:
+                raise UnauthorizedError("token invalid")
+            try:
+                payload = jwt.decode(
+                    token,
+                    self.cfg.auth_jwt_secret,
+                    algorithms=["HS256"],
+                    options={"require": ["exp", "iat", "sub"]},
+                )
+            except jwt.PyJWTError as exc:
+                raise UnauthorizedError("token invalid") from exc
         except jwt.PyJWTError as exc:
             raise UnauthorizedError("token invalid") from exc
         return payload
@@ -246,6 +275,7 @@ class AuthService:
     def _sign_access_token(self, user: User) -> str:
         now = datetime.now(timezone.utc)
         payload = {
+            "aud": "app",
             "sub": str(user.id),
             "name": user.display_name,
             "roles": user.roles,
