@@ -98,8 +98,8 @@ docker compose up --build
 ### AI 相关
 
 - `ZHIPU_API_KEY`
-- `OPENAI_API_KEY`
-- `OPENAI_MODEL`
+- `AI_CHANNEL_MASTER_KEY`：32 字节 Base64 主密钥，只用于服务端加解密号池凭据
+- `AI_ROUTER_MODE`：`legacy` 保留智谱直连，`pool` 启用数据库多供应商路由
 - `AI_FOOD_RECOGNITION_URL`
 - `AI_NUTRITION_ANALYSIS_URL`
 - `AI_RECIPE_RECOMMEND_URL`
@@ -153,6 +153,15 @@ docker compose up --build
 ```bash
 uv run python scripts/create_admin_user.py
 ```
+
+将现有智谱配置迁移到 AI 号池（先检查，再执行）：
+
+```bash
+uv run python scripts/migrate_zhipu_to_ai_pool.py
+uv run python scripts/migrate_zhipu_to_ai_pool.py --apply
+```
+
+后台的“AI 号池”页面支持智谱 GLM、MiniMax、DeepSeek、OpenAI 与任意 OpenAI 兼容渠道。先录入渠道和模型并完成测试，再把 `AI_ROUTER_MODE` 切为 `pool`；需要回滚时改回 `legacy`，数据库号池配置不会丢失。
 
 ## 新人最该先看哪些文件
 

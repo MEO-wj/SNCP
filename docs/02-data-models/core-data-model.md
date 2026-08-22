@@ -27,7 +27,6 @@ users
   └─ 1:N ai_usage_logs
 
 health_rules                 (全局表)
-ai_token_quotas              (全局表)
 ```
 
 ## 3. 核心表说明
@@ -228,17 +227,6 @@ ai_token_quotas              (全局表)
 | `prompt_tokens` | `INT` | 输入 token |
 | `completion_tokens` | `INT` | 输出 token |
 | `total_tokens` | `INT` | 总 token |
-
-## 3.11 `ai_token_quotas`
-
-用途：记录各类模型的总额度配置，供后台展示。
-
-关键字段：
-
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `model_kind` | `TEXT` | 主键，当前为 `text` / `image` |
-| `total_tokens` | `BIGINT` | 总额度 |
 
 ## 4. Redis 中的状态数据
 
