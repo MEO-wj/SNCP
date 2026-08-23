@@ -50,9 +50,7 @@ SNCP-app/
 
 ### 管理页
 
-- `app/admin/health-rules.tsx`
-- `app/admin/recipes.tsx`
-- `app/admin/users/[userId].tsx`
+App 内管理后台已下线，管理能力迁移到独立 Web 后台 `SNCP-admin/`（内网访问）。App 仅保留用户角色展示与更新弹窗中的管理员「撤销本次更新」能力。
 
 ## 服务层约定
 
@@ -65,7 +63,7 @@ SNCP-app/
 - `services/dashboard.ts`：看板与趋势
 - `services/recipes.ts`：食谱
 - `services/reminders.ts`：提醒
-- `services/admin-dashboard.ts`：后台接口
+- `services/admin-dashboard.ts`：仅保留管理员撤销应用更新的接口
 - `services/ai.ts`：AI 能力调用
 
 ## 本地启动
