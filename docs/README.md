@@ -1,6 +1,6 @@
 # SNCP 开发文档
 
-更新时间：2026-04-28
+更新时间：2026-08-18
 
 本文档面向第一次接手 `SNCP` 的开发者，目标不是写成“论文”，而是把项目的业务闭环、技术栈、接口约定和日常开发方式讲清楚，让新人能尽快上手并避免踩坑。
 
@@ -16,6 +16,8 @@ docs/
     tech-stack.md                # 技术栈与外部依赖
     api-conventions.md           # 统一接口约定与协议
     dev-work-breakdown.md        # 本地开发流程与验证方式
+    admin-web-ai-pool-design.md  # 独立 Web 后台与 AI API 号池设计
+    admin-web-dev-guide.md       # 独立 Web 后台（内部人员）开发指南
   02-data-models/
     core-data-model.md           # 核心数据模型与表结构
   api_documentation.md           # 详细接口清单
@@ -31,6 +33,7 @@ docs/
 3. 接着读 [01-product/api-conventions.md](./01-product/api-conventions.md)，避免接口联调时因为约定不一致反复返工。
 4. 然后读 [02-data-models/core-data-model.md](./02-data-models/core-data-model.md)，建立数据层认知。
 5. 真正开始开发前，再读 [01-product/dev-work-breakdown.md](./01-product/dev-work-breakdown.md) 和 [api_documentation.md](./api_documentation.md)。
+6. 如需维护独立管理后台（内网 Web），请读 [01-product/admin-web-dev-guide.md](./01-product/admin-web-dev-guide.md)；如需了解 AI 号池的完整设计，请读 [01-product/admin-web-ai-pool-design.md](./01-product/admin-web-ai-pool-design.md)。
 
 ## 项目总览
 
@@ -40,14 +43,19 @@ docs/
 - 饮食记录与餐次历史查询
 - 健康档案与营养目标配置
 - 今日健康看板与长期趋势统计
-- 食谱库浏览、个人食谱维护、管理员公共食谱维护
+- 食谱库浏览、个人食谱维护、管理员公共食谱维护（迁移至独立 Web 后台）
 - 提醒事项管理
-- 管理后台：用户列表、用户详情、管理员权限、健康禁忌规则
+- 管理后台（已拆分为独立 Web 应用 `SNCP-admin/`，App 内旧管理入口下线）：用户列表、用户详情、管理员权限、健康禁忌规则、应用更新
 - AI 识图记餐、营养分析、食谱推荐、食谱草稿抽取
 
 ## 系统总图
 
 ```text
+SNCP-admin（独立 Web 管理后台，内部人员经内网访问）
+  ├─ Vite React + TanStack Query + Recharts
+  └─ 后台会话：Access Token（内存）+ HttpOnly Cookie 刷新
+              │
+              ▼
 Expo React Native App
   ├─ 页面路由：expo-router
   ├─ 本地存储：SecureStore / AsyncStorage / localStorage
@@ -56,7 +64,7 @@ Expo React Native App
               ▼
 Flask API (/api)
   ├─ auth / profile / meals / dashboard
-  ├─ recipes / reminders / admin / ai
+  ├─ recipes / reminders / admin / admin_auth / ai
   ├─ repository 直接访问 PostgreSQL
   ├─ Redis：缓存 + 限流存储
   └─ AIService：智谱 / 外部 AI 接口 / 本地规则兜底
@@ -100,3 +108,5 @@ Flask API (/api)
 - [ai-visual-recognition-skill.md](./ai-visual-recognition-skill.md)：说明 AI 识图为什么会优先拆食材、酱汁和油脂。
 - [yolo-glm-food-recognition-integration.md](./yolo-glm-food-recognition-integration.md)：说明 YOLO 作为第二评委接入 GLM 食物识别的生产落地方案。
 - [food_catalog_sources.md](./food_catalog_sources.md)：说明前端手动食物库的营养数据从哪里来。
+- [01-product/admin-web-ai-pool-design.md](./01-product/admin-web-ai-pool-design.md)：独立 Web 管理后台、权限、活跃事件与多供应商 AI API 号池的设计与实施状态。
+- [01-product/admin-web-dev-guide.md](./01-product/admin-web-dev-guide.md)：独立 Web 后台（内部人员内网访问）的开发与部署指南。

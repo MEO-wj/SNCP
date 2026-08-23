@@ -1,6 +1,6 @@
 # SNCP API 文档
 
-更新时间：2026-04-28
+更新时间：2026-08-18
 
 本文档按“当前代码真实实现”整理，覆盖接口路径、鉴权要求、核心请求字段、返回结构和关键注意事项。默认基础路径为 `/api`。
 
@@ -16,6 +16,7 @@
 - 未标明“公开”的接口都需要 `Authorization: Bearer <access_token>`
 - 刷新令牌接口使用 `refresh_token` 字段，不靠 `Authorization` 头
 - 管理后台接口区分 `admin` 和 `webmaster`
+- 独立 Web 后台（SNCP-admin）使用独立 audience 的 Access Token（见 9.0），刷新会话由 HttpOnly Cookie 承载
 
 ### 1.3 时区相关请求头
 
@@ -693,7 +694,47 @@ X-Client-Timezone: Asia/Shanghai
 
 ## 9. 管理后台
 
-## 9.1 `GET /api/admin/dashboard?days=7&users_limit=10`
+管理后台已拆分为独立 Web 应用 `SNCP-admin/`，App 内旧管理入口已下线，但下列接口保留供 Web 后台与 App 更新弹窗使用。
+
+## 9.0 后台专用认证（SNCP-admin 独立会话）
+
+后台 Access Token 与 App Token 使用不同 audience（`admin` / `app`）；Access Token 默认 15 分钟，只保存在 Web 前端内存；刷新令牌存于 HttpOnly Cookie（`sncp_admin_refresh`，`Path=/api/admin/auth`，`SameSite=Lax`），默认 8 小时。只有 `admin` / `webmaster` 角色能建立后台会话，非管理员登录返回 403。
+
+> 校验说明：PyJWT 2.10+ 对带 `aud` 声明的令牌强制校验 audience。App 与后台数据接口（`login_required` / `admin_required` / `webmaster_required`）接受 `aud ∈ {app, admin}` 的令牌；历史版本签发的无 `aud` 声明 App 令牌仍可访问（回退解析，避免老客户端强制下线）。后台会话接口（`/api/admin/auth/session`）仅接受 `aud=admin`。
+
+### `POST /api/admin/auth/login`
+
+- 鉴权：无（登录）
+- 请求体：`{"account": "admin", "password": "..."}`（`account` 可为管理员账号或手机号）
+- 响应：`{"access_token": "...", "token_type": "bearer", "expires_in": 900, "user": {id, phone, display_name, roles, role_labels}}`
+- 同时通过 `Set-Cookie` 下发刷新令牌
+- 非管理员返回 `403 {"error": "仅管理员或站长可登录后台"}`
+
+### `GET /api/admin/auth/session`
+
+- 鉴权：后台 Bearer Token（aud=admin）
+- 响应：`{"user": {...}, "permissions": {"can_manage_roles": true}}`
+
+### `POST /api/admin/auth/refresh`
+
+- 鉴权：HttpOnly Cookie
+- 行为：轮换刷新会话，返回新的 `access_token` 与 `user`，并重新设置 Cookie
+- 刷新失败返回 `401`
+
+### `POST /api/admin/auth/logout`
+
+- 鉴权：HttpOnly Cookie
+- 行为：撤销后台刷新会话并清理 Cookie
+- 响应：`{"message": "已登出"}`
+
+## 9.1 `GET /api/admin/overview?days=7&users_limit=10`
+
+- 鉴权：`admin`
+- 作用：Web 后台运营总览（统计口径与 9.2 dashboard 一致）
+- `days`：正整数表示最近若干天；`0` 表示从首条 AI 调用开始的全部历史
+- 响应结构与 9.2 相同
+
+## 9.2 `GET /api/admin/dashboard?days=7&users_limit=10`
 
 - 鉴权：`admin`
 - 作用：后台概览
@@ -702,8 +743,9 @@ X-Client-Timezone: Asia/Shanghai
 | 字段 | 说明 |
 |---|---|
 | `summary` | 用户数、活跃用户、AI 调用数 |
-| `tokens` | 文本/图片额度与已用量 |
-| `daily_ai_calls` | 折线图数据 |
+| `tokens` | 文本/图片的本地可观测 Token 与调用量 |
+| `daily_model_usage` | 最近若干天按模型拆分的调用次数与 Token 趋势数据 |
+| `usage_range` | 实际返回的趋势起止日期、天数与范围模式 |
 | `users` | 最近活跃用户列表 |
 | `users_meta` | 用户列表分页元信息 |
 
@@ -717,15 +759,28 @@ X-Client-Timezone: Asia/Shanghai
 
 `tokens.text` / `tokens.image` 主要字段：
 
-- `quota_total`
 - `used_total`
 - `used_today`
 - `call_total`
 - `call_today`
 - `primary_model`
-- `remaining_total`
+- `routing_models`
+- `models`：按供应商与模型汇总的本地调用次数、输入/输出/总 Token；用于模型占比环形图
 
-## 9.2 `GET /api/admin/dashboard/users?limit=10&offset=0`
+`daily_model_usage[].models` 主要字段：
+
+- `model_key`：供应商、模型类型和模型名组成的稳定图表键
+- `model_name`
+- `provider`
+- `model_kind`
+- `call_count`
+- `token_total`
+
+Token 统计只采用模型响应中可观测到的用量数据，不代表供应商账户余额；未返回 Token 的调用仍会计入调用次数。
+
+`used_total` 与 `used_today` 仅累计供应商调用响应中实际返回的 Token，不能解释为供应商账户余额或资源包剩余额度。未接入供应商官方余额接口时，接口不返回总额度、剩余额度或使用率。
+
+## 9.3 `GET /api/admin/dashboard/users?limit=10&offset=0`
 
 - 鉴权：`admin`
 - 作用：分页查询后台用户列表
@@ -757,7 +812,38 @@ X-Client-Timezone: Asia/Shanghai
 }
 ```
 
-## 9.3 `GET /api/admin/users/{user_id}`
+## 9.4 `GET /api/admin/users?q=&role=&active_from=&active_to=&page=&page_size=`
+
+- 鉴权：`admin`
+- 作用：按关键字（昵称/手机号）、角色（`admin`/`webmaster`）与活跃区间筛选并分页查询用户（Web 后台用户管理页使用）
+- 响应（统一分页契约）：
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "display_name": "张三",
+      "phone": "13800138000",
+      "roles": ["admin"],
+      "avatar_url": null,
+      "created_at": "2026-04-28T10:00:00+00:00",
+      "last_login_at": null,
+      "last_active_at": "2026-04-28T12:00:00+00:00",
+      "meal_count": 12,
+      "ai_call_count": 7
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "page_size": 20,
+    "total": 1,
+    "has_more": false
+  }
+}
+```
+
+## 9.5 `GET /api/admin/users/{user_id}`
 
 - 鉴权：`admin`
 - 作用：获取指定用户详情
@@ -788,7 +874,7 @@ X-Client-Timezone: Asia/Shanghai
 }
 ```
 
-## 9.4 `PUT /api/admin/users/{user_id}/promote-admin`
+## 9.6 `PUT /api/admin/users/{user_id}/promote-admin`
 
 - 鉴权：`webmaster`
 - 作用：授予管理员权限
@@ -805,7 +891,7 @@ X-Client-Timezone: Asia/Shanghai
 }
 ```
 
-## 9.5 `PUT /api/admin/users/{user_id}/revoke-admin`
+## 9.7 `PUT /api/admin/users/{user_id}/revoke-admin`
 
 - 鉴权：`webmaster`
 - 作用：撤销管理员权限
@@ -822,7 +908,7 @@ X-Client-Timezone: Asia/Shanghai
 }
 ```
 
-## 9.6 `GET /api/admin/health_rules`
+## 9.8 `GET /api/admin/health_rules`
 
 - 鉴权：`admin`
 - 作用：查询健康禁忌规则
@@ -841,7 +927,7 @@ X-Client-Timezone: Asia/Shanghai
 }
 ```
 
-## 9.7 `POST /api/admin/health_rules`
+## 9.9 `POST /api/admin/health_rules`
 
 - 鉴权：`admin`
 - 作用：新增或更新健康禁忌规则
@@ -872,7 +958,7 @@ X-Client-Timezone: Asia/Shanghai
 
 - 当前接口以 `tag` 为主键语义，调用同一个 `tag` 时会走 upsert
 
-## 9.8 `DELETE /api/admin/health_rules/{rule_id}`
+## 9.10 `DELETE /api/admin/health_rules/{rule_id}`
 
 - 鉴权：`admin`
 - 作用：删除健康禁忌规则
