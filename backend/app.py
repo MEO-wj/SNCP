@@ -175,7 +175,18 @@ def health_check() -> tuple[Any, int]:
     return jsonify({
         "status": "ok",
         "service": "nutrition-api",
-        "version": "0.1.0"
+        "version": "0.1.0",
+        "build": "yolo-glm-food-recognition",
+        "features": {
+            "yolo_food": {
+                "enabled": config.yolo_food_enabled,
+                "weight_exists": config.yolo_food_weight_path.exists(),
+                "labels_exists": config.yolo_food_labels_path.exists(),
+                "aliases_exists": config.yolo_food_aliases_path.exists(),
+                "confidence": config.yolo_food_conf,
+                "require_reference": config.yolo_food_require_reference,
+            }
+        },
     }), 200
 
 # 导入并注册路由
