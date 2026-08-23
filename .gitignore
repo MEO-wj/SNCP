@@ -77,3 +77,7 @@ expo-env.d.ts
 docs/technical_architecture.md
 docs/generated/
 docs/food/
+
+# playwright 截图与调试日志产物
+output/
+.playwright-cli/

@@ -45,6 +45,21 @@ services:
       - sncp_recipe_uploads:/app/backend/static/uploads
     restart: unless-stopped
 
+  # 管理后台：nginx 托管 dist 并同源反代 /api 到 backend（浏览器视角无跨域）。
+  # 端口默认 8080（服务器 80/443 可能被其他站点占用，可用 ADMIN_PORT 覆盖）。
+  # 生产环境建议改用 HTTPS 并隐藏 4420 端口。
+  admin:
+    build:
+      context: ..
+      dockerfile: SNCP-admin/Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    depends_on:
+      - backend
+    ports:
+      - "${ADMIN_PORT:-8080}:80"
+    restart: unless-stopped
+
 volumes:
   sncp_db_data:
   sncp_recipe_uploads:
