@@ -125,7 +125,7 @@ export default function RootLayout() {
     if (token && inAuth) {
       router.replace('/(tabs)');
     }
-  }, [isLoading, router, segments, token]);
+  }, [inAuth, isLoading, router, segments, token]);
 
   useEffect(() => {
     if (inAuth) {
