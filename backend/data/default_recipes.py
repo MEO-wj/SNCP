@@ -27,6 +27,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -1,
         "name": "山药小米南瓜粥",
+        "cover_url": "/static/recipe-covers/default-1.png",
         "cuisine": "家常",
         "tags": ["早餐", "养胃", "低负担"],
         "suitable_for": ["中老年人群", "肠胃敏感", "清淡饮食"],
@@ -47,6 +48,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -2,
         "name": "番茄炒蛋",
+        "cover_url": "/static/recipe-covers/default-2.jpg",
         "cuisine": "家常",
         "tags": ["家常菜", "快手", "高蛋白"],
         "suitable_for": ["普通家庭", "食欲欠佳", "均衡饮食"],
@@ -67,6 +69,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -3,
         "name": "清蒸鲈鱼",
+        "cover_url": "/static/recipe-covers/default-3.jpg",
         "cuisine": "粤式",
         "tags": ["低盐", "高蛋白", "晚餐"],
         "suitable_for": ["高血压人群", "控盐饮食", "术后恢复"],
@@ -87,6 +90,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -4,
         "name": "西兰花虾仁",
+        "cover_url": "/static/recipe-covers/default-4.png",
         "cuisine": "家常",
         "tags": ["高蛋白", "低脂", "午餐"],
         "suitable_for": ["减脂期", "控糖饮食", "上班族"],
@@ -107,6 +111,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -5,
         "name": "冬瓜排骨汤",
+        "cover_url": "/static/recipe-covers/default-5.png",
         "cuisine": "家常",
         "tags": ["汤品", "清淡", "补水"],
         "suitable_for": ["夏季饮食", "清淡晚餐", "普通家庭"],
@@ -127,6 +132,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -6,
         "name": "芹菜香干",
+        "cover_url": "/static/recipe-covers/default-6.jpg",
         "cuisine": "家常",
         "tags": ["高纤维", "少油", "家常菜"],
         "suitable_for": ["控脂饮食", "便秘困扰", "家常搭配"],
@@ -147,6 +153,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -7,
         "name": "玉米胡萝卜蒸肉饼",
+        "cover_url": "/static/recipe-covers/default-7.png",
         "cuisine": "家常",
         "tags": ["蒸菜", "高蛋白", "家庭餐"],
         "suitable_for": ["儿童友好", "中老年人群", "少油饮食"],
@@ -167,6 +174,7 @@ DEFAULT_RECIPES: list[dict[str, Any]] = [
     {
         "id": -8,
         "name": "菠菜豆腐蛋花汤",
+        "cover_url": "/static/recipe-covers/default-8.png",
         "cuisine": "家常",
         "tags": ["低脂", "补铁", "晚餐"],
         "suitable_for": ["低脂饮食", "需要叶酸补充人群", "清淡收口"],
