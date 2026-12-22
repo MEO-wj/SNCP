@@ -81,3 +81,16 @@ docs/food/
 # playwright 截图与调试日志产物
 output/
 .playwright-cli/
+
+# 课程实验数据、权重与生成物
+data_collection/data/
+ml/data/
+deep_learning/data/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+vector_store/
+.pgvector/
+docs/**/*.zip
