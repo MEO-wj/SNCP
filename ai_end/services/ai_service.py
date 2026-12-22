@@ -355,54 +355,6 @@ class AIService:
             "message": "未配置营养分析服务，已使用本地规则生成建议。",
         }
 
-    def recommend_recipes(self, payload: dict[str, Any]) -> dict[str, Any]:
-        rule_items = self._recommend_with_rules(payload)
-        if not self._should_enhance_recommendation_with_ai(payload):
-            return {
-                "items": self._finalize_recipe_items(rule_items, payload),
-                "provider": "rules",
-                "message": "已使用本地规则快速推荐，可按需启用 AI 增强推荐理由。",
-            }
-
-        if self.config.ai_recipe_recommend_url:
-            headers = {"Content-Type": "application/json"}
-            if self.config.ai_recipe_recommend_key:
-                headers["Authorization"] = f"Bearer {self.config.ai_recipe_recommend_key}"
-            response = requests.post(
-                self.config.ai_recipe_recommend_url,
-                json=payload,
-                headers=headers,
-                timeout=30,
-            )
-            response.raise_for_status()
-            data = response.json()
-            return {
-                "items": self._finalize_recipe_items(data.get("items") or [], payload),
-                "provider": "remote",
-                "message": data.get("message"),
-            }
-
-        if self._ai_available("text"):
-            try:
-                ai_result = self._recommend_with_zhipu(payload)
-                return {
-                    "items": self._finalize_recipe_items(ai_result.get("items") or [], payload),
-                    "provider": self._ai_provider(ai_result),
-                    "_meta_ai": ai_result.get("_meta_ai"),
-                }
-            except Exception as exc:  # pragma: no cover
-                return {
-                    "items": self._finalize_recipe_items(self._recommend_with_rules(payload), payload),
-                    "provider": "rules",
-                    "message": f"AI 推荐不可用，已切换为规则推荐: {exc}",
-                }
-
-        return {
-            "items": self._finalize_recipe_items(self._recommend_with_rules(payload), payload),
-            "provider": "rules",
-            "message": "未配置推荐服务，已使用本地规则推荐。",
-        }
-
     @staticmethod
     def _should_enhance_recommendation_with_ai(payload: dict[str, Any]) -> bool:
         context = payload.get("context") or {}
@@ -714,43 +666,6 @@ class AIService:
             return f"{name}主打{tags[:2][0] if len(tags) == 1 else '、'.join(tags[:2])}，适合作为日常餐食。"
         return f"{name}适合作为日常餐食，可按个人口味继续调整。"
 
-    def _extract_recipe_draft_with_zhipu(
-        self,
-        *,
-        image_base64: str | None,
-        image_url: str | None,
-        hint_text: str | None,
-    ) -> dict[str, Any]:
-        data_url = image_url or self._build_image_data_url(image_base64)
-        if not data_url:
-            return self._build_empty_recipe_draft(hint_text=hint_text)
-
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "你是中文食谱整理助手。请根据食物图片识别菜品，并输出结构化食谱草稿。"
-                    "如果图片信息不完整，可以给出合理且保守的估计，但不要编造过细的营养数据。"
-                    "请严格返回 JSON 对象，不要输出解释。"
-                ),
-            },
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": self._build_recipe_draft_prompt(hint_text)},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            },
-        ]
-        data = self._zhipu_chat_completion(
-            messages,
-            model=self.config.zhipu_vision_model,
-            model_kind="image",
-            max_tokens=1400,
-            response_format_type="json_object",
-        )
-        return self._copy_ai_meta(self._normalize_recipe_draft(data, hint_text=hint_text), data)
-
     @staticmethod
     def _build_recipe_draft_prompt(hint_text: str | None) -> str:
         hint = str(hint_text or "").strip()
@@ -855,42 +770,6 @@ class AIService:
             "source_provider": "AI识图生成",
         }
 
-    def _recognize_with_zhipu(
-        self,
-        *,
-        image_base64: str | None,
-        image_url: str | None,
-        hint_text: str | None,
-        yolo_reference: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        data_url = image_url or self._build_image_data_url(image_base64)
-        if not data_url:
-            return {
-                "items": [],
-                "provider": "local",
-                "message": "缺少图片输入，无法调用视觉识别。",
-            }
-
-        messages = build_visual_recognition_messages(
-            catalog_lines=get_catalog_prompt_lines(),
-            image_url=data_url,
-            hint_text=hint_text,
-            yolo_reference=yolo_reference,
-        )
-        data = self._zhipu_chat_completion(
-            messages,
-            model=self.config.zhipu_vision_model,
-            model_kind="image",
-            max_tokens=1200,
-        )
-        items = self._normalize_recognition_items(data.get("items") or [])
-        return {
-            "items": items,
-            "provider": self._ai_provider(data),
-            "scene_summary": data.get("scene_summary"),
-            "message": "已通过 AI 视觉模型完成识别，请在保存前确认份量。",
-        }
-
     def _normalize_recognition_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         normalized: list[dict[str, Any]] = []
         for item in items:
@@ -910,35 +789,6 @@ class AIService:
                 )
             )
         return normalized
-
-    def _analyze_with_zhipu(self, payload: dict[str, Any]) -> dict[str, Any]:
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "你是中文营养分析助手。请基于用户当餐或当天数据，输出简洁、可执行、"
-                    "适合中老年与慢病人群的建议。不要诊断疾病。"
-                    "请同时给出 0-100 的营养评分，综合考虑总量目标、蛋白/脂肪/碳水供能结构、"
-                    "是否存在脂肪占比偏高或蛋白不足等问题。请严格返回 JSON 对象，不要输出解释。"
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    "请根据下面 JSON 给出营养总结。\n"
-                    "返回格式必须是 JSON 对象，结构如下："
-                    '{"score":0,"summary":"","strengths":[""],"risks":[""],"next_actions":[""]}\n'
-                    f"{json.dumps(self._prepare_for_json(payload), ensure_ascii=False)}"
-                ),
-            },
-        ]
-        result = self._zhipu_chat_completion(
-            messages,
-            model=self.config.zhipu_text_model,
-            max_tokens=900,
-            response_format_type="json_object",
-        )
-        return self._normalize_analysis_result(result, payload)
 
     def _build_local_analysis(self, payload: dict[str, Any]) -> dict[str, Any]:
         totals = payload.get("totals") or {}
@@ -1046,30 +896,6 @@ class AIService:
     def _build_recipe_recommendation_messages(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
         prepared_payload = self._prepare_for_json(self._build_ai_recommendation_payload(payload))
         return build_recipe_recommendation_messages(prepared_payload)
-
-    def _recommend_with_zhipu(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        ai_payload = self._build_ai_recommendation_payload(payload)
-        messages = build_recipe_recommendation_messages(self._prepare_for_json(ai_payload))
-        data = self._zhipu_chat_completion(
-            messages,
-            model=self.config.zhipu_text_model,
-            max_tokens=1600,
-            response_format_type="json_object",
-            retry_on_rate_limit=False,
-        )
-        candidates = ai_payload.get("recipes") or self._recommend_with_rules(payload)
-        by_name = self._build_recipe_candidate_lookup(ai_payload, candidates)
-        by_id = {
-            str(item.get("recipe_id") or item.get("id")): item
-            for item in candidates
-            if item.get("recipe_id") is not None or item.get("id") is not None
-        }
-        merged: list[dict[str, Any]] = []
-        for item in data.get("items") or []:
-            candidate = by_id.get(str(item.get("recipe_id"))) if item.get("recipe_id") is not None else None
-            candidate = candidate or by_name.get(self._normalize_recipe_name(item.get("name")), {})
-            merged.append({**candidate, **item})
-        return self._ensure_recommendation_source_mix(merged or candidates, payload)
 
     def _recommend_with_rules(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
         recommendation_limit = self._recommendation_limit(payload)
