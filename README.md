@@ -260,7 +260,7 @@ copy .env.example .env
 如果你要在宿主机直接运行后端，而不是跑在 Docker 容器里，请把 `.env` 中的数据库和 Redis 主机改成 `localhost`：
 
 ```env
-DATABASE_URL=postgresql://sncp:change-me-db-password@localhost:5432/sncp
+DATABASE_URL=postgresql://sncp:change-me@localhost:5432/sncp
 REDIS_HOST=localhost
 REDIS_PORT=6379
 ```
