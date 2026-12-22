@@ -182,6 +182,3 @@ uv run python scripts/migrate_zhipu_to_ai_pool.py --apply
 
 ## 相关文档
 
-- [`../docs/README.md`](../docs/README.md)
-- [`../docs/api_documentation.md`](../docs/api_documentation.md)
-- [`../docs/02-data-models/core-data-model.md`](../docs/02-data-models/core-data-model.md)

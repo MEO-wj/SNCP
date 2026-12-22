@@ -1,6 +1,6 @@
 # SNCP 独立 Web 管理后台
 
-从 Expo App 中拆分出来的管理后台，面向**内部人员**，通过内网 IP、私有域名或受限公网域名访问。设计文档见 `docs/01-product/admin-web-ai-pool-design.md`。
+从 Expo App 中拆分出来的管理后台，面向**内部人员**，通过内网 IP、私有域名或受限公网域名访问。
 
 ## 技术栈
 
@@ -45,7 +45,7 @@ npm run build       # typecheck + vite build（输出 dist/）
 
 ### Docker 一键部署（推荐）
 
-与后端共用一套编排，一条命令启动（详情见 `docs/01-product/admin-web-dev-guide.md` §8）：
+与后端共用一套编排，一条命令启动：
 
 ```bash
 cd SNCP

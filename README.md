@@ -220,9 +220,6 @@
 - 今日看板和推荐结果会进入 Redis 缓存
 - 用户档案、目标、餐次和食谱变更会触发状态版本更新
 
-完整数据结构说明见：
-- [核心数据模型文档](./docs/02-data-models/core-data-model.md)
-
 <a id="tech-direction"></a>
 ## 技术方向
 
@@ -338,10 +335,7 @@ SNCP/
 |   |-- services/
 |   |-- skills/
 |   |-- data/
-|-- docs/                      # 开发文档体系
-|   |-- 01-product/
-|   |-- 02-data-models/
-|   |-- api_documentation.md
+|-- docs/                      # 预留文档目录
 |-- .github/
 |-- AGENTS.md
 |-- README.md
@@ -350,23 +344,13 @@ SNCP/
 <a id="docs"></a>
 ## 已有文档
 
-- [开发文档入口](./docs/README.md)
-- [功能拆解](./docs/01-product/functional-breakdown.md)
-- [技术栈说明](./docs/01-product/tech-stack.md)
-- [接口约定](./docs/01-product/api-conventions.md)
-- [开发流程](./docs/01-product/dev-work-breakdown.md)
-- [核心数据模型](./docs/02-data-models/core-data-model.md)
-- [详细 API 文档](./docs/api_documentation.md)
-- [AI 识图规则说明](./docs/ai-visual-recognition-skill.md)
-- [食物库来源说明](./docs/food_catalog_sources.md)
 - [前端模块说明](./SNCP-app/README.md)
 - [后端模块说明](./backend/README.md)
 - [AI 模块说明](./ai_end/README.md)
 
 推荐阅读顺序：
 1. 先看本 README，理解项目定位与完整闭环
-2. 再看 `docs/README.md`，建立开发导航
-3. 再按需进入前端、后端或 AI 子模块 README
+2. 再按需进入前端、后端或 AI 子模块 README
 
 <a id="roadmap"></a>
 ## 后续计划

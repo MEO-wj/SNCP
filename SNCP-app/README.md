@@ -130,6 +130,3 @@ npm run lint
 
 ## 相关文档
 
-- [`../docs/README.md`](../docs/README.md)
-- [`../docs/api_documentation.md`](../docs/api_documentation.md)
-- [`../docs/01-product/api-conventions.md`](../docs/01-product/api-conventions.md)

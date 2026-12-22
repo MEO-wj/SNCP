@@ -70,6 +70,3 @@ AI 能力不是硬绑定单一模型，当前整体策略是：
 
 ## 相关文档
 
-- [`../docs/ai-visual-recognition-skill.md`](../docs/ai-visual-recognition-skill.md)
-- [`../docs/food_catalog_sources.md`](../docs/food_catalog_sources.md)
-- [`../docs/api_documentation.md`](../docs/api_documentation.md)
