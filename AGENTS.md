@@ -1,6 +1,7 @@
 # Repository Guidelines
 ##  TOP RULES
 !!!回复请使用中文!!!
+!!!回复格式：使用层级标题加正文，言简意赅，少说废话，避免多余表格和特殊符号!!!
 ## 工作原则
 - **明确需求**: 用户表达模糊时，主AI必须用多轮提问澄清，可质疑思路并提出更优解。
 - **语义理解**:
@@ -42,7 +43,9 @@
 ```
 SNCP/
 ├── SNCP-app/          # Expo React Native 客户端
+├── SNCP-admin/        # 独立 Web 管理后台
 ├── backend/           # Flask API 服务
+├── ai_end/            # AI 能力编排层
 └── docs/              # 设计与接口文档
 ```
 ## Common Commands
@@ -54,8 +57,10 @@ SNCP/
 ## Project Structure & Module Organization
 This repository is a multi-module project:
 - `SNCP-app/`: Expo React Native client. Screens live in `SNCP-app/app/`, shared UI in `SNCP-app/components/`, hooks in `SNCP-app/hooks/`, assets in `SNCP-app/assets/`.
+- `SNCP-admin/`: Independent Vite React admin console.
 - `backend/`: Flask API service. Entry point is `backend/app.py`, routes in `backend/routes/`, data access in `backend/repository/`, domain logic in `backend/services/`.
-- `docs/`: API docs and project notes (e.g., `docs/api_documentation.md`).
+- `ai_end/`: AI orchestration layer (recognition, nutrition analysis, recommendation, YOLO integration).
+- `docs/`: API docs and design notes.
 
 ## Build, Test, and Development Commands
 - `cd SNCP-app && npm install && npm run start`: start Expo dev server (client).
@@ -69,9 +74,9 @@ This repository is a multi-module project:
 - Linting: Expo app uses `eslint-config-expo` via `npm run lint`. No formatter is enforced for Python; keep style consistent with nearby files.
 
 ## Testing Guidelines
-- No dedicated test suites are present in the repo.
-- If adding backend tests, use `pytest` and place files under `backend/tests/` (example command in docs: `uv run pytest`).
-- For app tests, add a clear runner command and document it in this file.
+- Backend tests use `pytest` and live under `backend/tests/`; run `cd backend && uv run pytest`.
+- App lint runs with `cd SNCP-app && npm run lint`; admin typecheck and build run with `cd SNCP-admin && npm run build`.
+- Add new backend tests under `backend/tests/`; document any new test runner command here.
 
 ## Commit & Pull Request Guidelines
 - Recent commit messages are short and action-focused, often in Chinese (e.g., `fix：修复对话框被遮挡`) and sometimes include a scope like `deploy(android): ...`. Follow this style for consistency.
