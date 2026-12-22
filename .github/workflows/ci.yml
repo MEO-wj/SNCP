@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.11'
+      - name: Sync dependencies
+        working-directory: ./backend
+        run: uv sync --frozen
+      - name: Run pytest
+        working-directory: ./backend
+        run: uv run pytest
+
+  app-lint:
+    name: App Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: SNCP-app/package-lock.json
+      - name: Install dependencies
+        working-directory: ./SNCP-app
+        run: npm ci
+      - name: Run ESLint
+        working-directory: ./SNCP-app
+        run: npm run lint
+
+  admin-build:
+    name: Admin Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: SNCP-admin/package-lock.json
+      - name: Install dependencies
+        working-directory: ./SNCP-admin
+        run: npm ci
+      - name: Typecheck and build
+        working-directory: ./SNCP-admin
+        run: npm run build
