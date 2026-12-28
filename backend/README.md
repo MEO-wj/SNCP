@@ -1,6 +1,6 @@
 # Backend
 
-`backend` 是项目的 Flask API 服务，负责认证、餐次、健康档案、看板、食谱、提醒、后台管理和 AI 接口编排。
+`backend` 是项目的 Flask API 服务，负责认证、餐次、健康档案、食谱、提醒、后台管理和 AI 接口编排。
 
 ## 目录作用
 
@@ -32,10 +32,9 @@ backend/
 ## 主要接口模块
 
 - `routes/auth.py`：登录、注册、刷新令牌、当前用户、密码修改
-- `routes/profile.py`：健康档案、营养目标
+- `routes/profile.py`：健康档案
 - `routes/meals.py`：餐次创建、查询、删除
-- `routes/dashboard.py`：今日看板、趋势统计
-- `routes/recipes.py`：食谱库
+- `routes/recipes.py`：公共/服务器食谱库
 - `routes/reminders.py`：提醒
 - `routes/admin.py`：后台管理
 - `routes/ai.py`：AI 能力入口

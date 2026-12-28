@@ -204,10 +204,10 @@
 | `users` | 账号、角色、头像、最近登录 |
 | `sessions` | refresh token 会话 |
 | `health_profiles` | 健康档案 |
-| `nutrition_goals` | 营养目标 |
 | `meals` | 餐次主记录 |
 | `meal_items` | 一餐内的食物项 |
-| `recipes` | 私有食谱与公共食谱 |
+| `recipes` | 公共食谱 |
+| `recipe_sources` | 外部食谱来源配置 |
 | `health_rules` | 健康禁忌规则 |
 | `reminders` | 提醒事项 |
 | `ai_usage_logs` | AI 调用日志 |
@@ -332,10 +332,14 @@ SNCP/
 |   |-- services/              # 业务服务
 |   |-- scripts/               # 辅助脚本
 |-- ai_end/                    # AI 能力编排层
-|   |-- services/
-|   |-- skills/
-|   |-- data/
-|-- docs/                      # 预留文档目录
+|   |-- services/              # 识别、营养换算等能力
+|   |-- scripts/               # 数据拉取、配方构建、训练脚本
+|   |-- skills/                # 提示词与规则
+|   |-- data/                  # 菜品配方、食材营养、训练数据集（大数据集不进 git）
+|   |-- models/                # 服务使用的模型权重与类别映射（权重不进 git）
+|   |-- web/                   # 本地菜品识别测试页
+|-- train/                     # 训练专用目录：数据集、预训练权重、训练脚本、训练产物、训练报告
+|-- docs/                      # 课程材料与方案说明
 |-- .github/
 |-- AGENTS.md
 |-- README.md
@@ -347,6 +351,9 @@ SNCP/
 - [前端模块说明](./SNCP-app/README.md)
 - [后端模块说明](./backend/README.md)
 - [AI 模块说明](./ai_end/README.md)
+- [菜品识别与营养换算说明](./docs/方案一菜品识别与营养换算说明.md)
+- [课程开发计划](./docs/课程开发计划.md)
+- [阶段二全量训练对比报告](./train/docs/阶段二全量训练对比报告.md)
 
 推荐阅读顺序：
 1. 先看本 README，理解项目定位与完整闭环
