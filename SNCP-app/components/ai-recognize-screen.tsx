@@ -1,48 +1,50 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
+  BackHandler,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
-  AppleLogo,
   Camera,
-  Cookie,
-  Drop,
-  Egg,
-  Fire,
-  Fish,
+  CaretDown,
+  CaretLeft,
+  CheckCircle,
   Image as ImageIcon,
-  Leaf,
-  MagnifyingGlass,
   Plus,
-  Sparkle,
   Trash,
-  UploadSimple,
   X,
 } from 'phosphor-react-native';
-
-import { AmbientBackground } from '@/components/ambient-background';
+import Svg, { Path } from 'react-native-svg';
+import {
+  Figures,
+  JournalHeader,
+  LinkAction,
+  Note,
+  Page,
+  Primary,
+  Reveal,
+  RoundKey,
+  Tap,
+} from '@/components/journal';
+import { Dish, Sketch } from '@/components/journal-art';
+import { FoodPicker, WeightPicker } from '@/components/meal-picker';
 import {
   FOOD_CATALOG,
   FOOD_CATEGORIES,
-  FOOD_WEIGHT_OPTIONS,
   type FoodCategory,
   type FoodCatalogItem,
-  type FoodIconKey,
 } from '@/constants/food-catalog';
-import { colors, Palette } from '@/constants/palette';
+import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { usePalette } from '@/hooks/use-palette';
 import { analyzeNutrition, recognizeFoods } from '@/services/ai';
 import { createMeal } from '@/services/meals';
 import type { AiNutritionResult, AiRecognitionResult, AiRecognizedItem } from '@/types/ai';
@@ -55,16 +57,14 @@ const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = FOOD_CATEGORIES.reduc
 
 type PickedImage = { uri: string; base64?: string | null };
 type EditableRecognitionItem = AiRecognizedItem & { local_id: string };
-type FoodPickerTarget = string | 'new' | null;
+type Picker =
+  | { type: 'food'; target: string; category: FoodCategory }
+  | { type: 'weight'; item: EditableRecognitionItem };
 
 const EMPTY_TOTALS = { calories: 0, protein: 0, fat: 0, carbs: 0, fiber: 0, sodium: 0, sugar: 0 };
 
 function nextLocalId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function normalizeKeyword(value: string) {
-  return value.toLowerCase().replace(/\s+/g, '').trim();
 }
 
 function buildEditableItems(items: AiRecognitionResult['items']): EditableRecognitionItem[] {
@@ -78,28 +78,10 @@ function resolveFoodByCanonicalName(value?: string | null) {
   return FOOD_CATALOG.find((item) => item.id === value) ?? null;
 }
 
-function renderFoodIcon(icon: FoodIconKey, color: string, size = 18) {
-  switch (icon) {
-    case 'fish':
-      return <Fish size={size} color={color} weight="duotone" />;
-    case 'egg':
-      return <Egg size={size} color={color} weight="duotone" />;
-    case 'leaf':
-      return <Leaf size={size} color={color} weight="duotone" />;
-    case 'fruit':
-      return <AppleLogo size={size} color={color} weight="duotone" />;
-    case 'drop':
-      return <Drop size={size} color={color} weight="duotone" />;
-    case 'cookie':
-      return <Cookie size={size} color={color} weight="duotone" />;
-    case 'meat':
-      return <Fire size={size} color={color} weight="duotone" />;
-    default:
-      return <Sparkle size={size} color={color} weight="duotone" />;
-  }
-}
-
-function createEditableRecognitionItem(food: FoodCatalogItem, overrides?: Partial<EditableRecognitionItem>): EditableRecognitionItem {
+function createEditableRecognitionItem(
+  food: FoodCatalogItem,
+  overrides?: Partial<EditableRecognitionItem>,
+): EditableRecognitionItem {
   return {
     local_id: overrides?.local_id || nextLocalId(food.id),
     canonical_name: food.id,
@@ -118,9 +100,9 @@ function createEditableRecognitionItem(food: FoodCatalogItem, overrides?: Partia
 }
 
 export default function AIRecognizeScreen() {
+  const { c, s } = useJournal();
+  const { width, height } = useWindowDimensions();
   const token = useAuthToken();
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette), [palette]);
   const recognizeLockRef = useRef(false);
 
   const [pickedImage, setPickedImage] = useState<PickedImage | null>(null);
@@ -129,15 +111,30 @@ export default function AIRecognizeScreen() {
   const [editableItems, setEditableItems] = useState<EditableRecognitionItem[]>([]);
   const [analysis, setAnalysis] = useState<AiNutritionResult | null>(null);
   const [analysisDirty, setAnalysisDirty] = useState(false);
-  const [busyMode, setBusyMode] = useState<'library' | 'camera' | 'recognize' | 'save' | 'analysis' | null>(null);
+  const [busyMode, setBusyMode] = useState<'library' | 'camera' | 'recognize' | 'save' | 'analysis' | null>(
+    null,
+  );
   const [errorText, setErrorText] = useState('');
-  const [foodPickerVisible, setFoodPickerVisible] = useState(false);
-  const [foodPickerTarget, setFoodPickerTarget] = useState<FoodPickerTarget>(null);
-  const [foodPickerCategory, setFoodPickerCategory] = useState<FoodCategory | ''>('staple');
-  const [foodPickerKeyword, setFoodPickerKeyword] = useState('');
-  const [weightPickerVisible, setWeightPickerVisible] = useState(false);
-  const [weightPickerTargetId, setWeightPickerTargetId] = useState<string | null>(null);
-  const [customWeightText, setCustomWeightText] = useState('');
+
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [review, setReview] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const busy = busyMode !== null;
+  const insight = analysis?.ai?.analysis;
+  const openInput = useCallback(() => {
+    setReview(false);
+    setErrorText('');
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      if (!review) return;
+      const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!busy) openInput();
+        return true;
+      });
+      return () => handler.remove();
+    }, [review, busy, openInput]),
+  );
 
   const recognitionTotals = useMemo(
     () =>
@@ -158,36 +155,22 @@ export default function AIRecognizeScreen() {
       case 'local':
         return '本地提示词匹配';
       default:
-        return 'AI 识别';
+        return '智能识别';
     }
   }, [recognition?.provider]);
-  const foodsByCategory = useMemo(() => {
-    const keyword = normalizeKeyword(foodPickerKeyword);
-    return FOOD_CATEGORIES.map((category) => ({
-      ...category,
-      foods: FOOD_CATALOG.filter((item) => item.category === category.value).filter((item) => {
-        return !keyword || normalizeKeyword(`${item.name}${item.portionHint}${item.id}`).includes(keyword);
-      }),
-    })).filter((category) => !keyword || category.foods.length > 0);
-  }, [foodPickerKeyword]);
-  const weightPickerTargetItem = useMemo(
-    () => editableItems.find((item) => item.local_id === weightPickerTargetId) ?? null,
-    [editableItems, weightPickerTargetId],
-  );
 
   function resetRecognitionState() {
     setRecognition(null);
     setEditableItems([]);
     setAnalysis(null);
     setAnalysisDirty(false);
-    setFoodPickerVisible(false);
-    setWeightPickerVisible(false);
-    setFoodPickerTarget(null);
-    setWeightPickerTargetId(null);
+    setReview(false);
+    setPicker(null);
   }
 
   function markAsEdited(updater: (prev: EditableRecognitionItem[]) => EditableRecognitionItem[]) {
     setEditableItems((prev) => updater(prev));
+    setErrorText('');
     setAnalysisDirty(true);
   }
 
@@ -213,6 +196,7 @@ export default function AIRecognizeScreen() {
 
   async function pickFromLibrary() {
     setErrorText('');
+    setSaved(false);
     setBusyMode('library');
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -220,7 +204,12 @@ export default function AIRecognizeScreen() {
         setErrorText('没有相册权限，无法读取图片。');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, base64: true, allowsEditing: false });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+        base64: true,
+        allowsEditing: false,
+      });
       if (!result.canceled && result.assets[0]) {
         setPickedImage({ uri: result.assets[0].uri, base64: result.assets[0].base64 });
         resetRecognitionState();
@@ -235,6 +224,7 @@ export default function AIRecognizeScreen() {
 
   async function pickFromCamera() {
     setErrorText('');
+    setSaved(false);
     setBusyMode('camera');
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -242,7 +232,13 @@ export default function AIRecognizeScreen() {
         setErrorText('没有相机权限，无法拍照识别。');
         return;
       }
-      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7, base64: true, allowsEditing: false, cameraType: ImagePicker.CameraType.back });
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.7,
+        base64: true,
+        allowsEditing: false,
+        cameraType: ImagePicker.CameraType.back,
+      });
       if (!result.canceled && result.assets[0]) {
         setPickedImage({ uri: result.assets[0].uri, base64: result.assets[0].base64 });
         resetRecognitionState();
@@ -264,21 +260,33 @@ export default function AIRecognizeScreen() {
       return;
     }
     if (!pickedImage?.base64 && !hintText.trim()) {
-      setErrorText('请先选择图片，或者至少输入提示词。');
+      setErrorText('请先拍照、选择图片，或写下吃了什么。');
       return;
     }
     recognizeLockRef.current = true;
     setBusyMode('recognize');
     setErrorText('');
-    closeFoodPicker();
-    closeWeightPicker();
+    Keyboard.dismiss();
+    setSaved(false);
     try {
-      const result = await recognizeFoods(token, { image_base64: pickedImage?.base64 || undefined, hint_text: hintText.trim() || undefined });
+      const result = await recognizeFoods(token, {
+        image_base64: pickedImage?.base64 || undefined,
+        hint_text: hintText.trim() || undefined,
+      });
       const nextItems = buildEditableItems(result.items);
+      setAnalysis(null);
+      setReview(true);
       setRecognition(result);
       setEditableItems(nextItems);
       if (nextItems.length > 0) {
-        await refreshNutritionAnalysis(nextItems);
+        // 营养服务失败时，保留已经识别的食物，允许手动重试。
+        setBusyMode('analysis');
+        try {
+          await refreshNutritionAnalysis(nextItems);
+        } catch {
+          setAnalysisDirty(true);
+          setErrorText('营养分析暂时不可用，食物已保留，请重试。');
+        }
       } else {
         setAnalysis(null);
         setAnalysisDirty(false);
@@ -293,20 +301,9 @@ export default function AIRecognizeScreen() {
     }
   }
 
-  function openFoodPicker(target: FoodPickerTarget, preferredCategory?: FoodCategory) {
-    setFoodPickerTarget(target);
-    setFoodPickerCategory(preferredCategory ?? 'staple');
-    setFoodPickerKeyword('');
-    setFoodPickerVisible(true);
-  }
-
-  function closeFoodPicker() {
-    setFoodPickerVisible(false);
-    setFoodPickerTarget(null);
-    setFoodPickerKeyword('');
-  }
-
   function handleSelectFood(food: FoodCatalogItem) {
+    if (picker?.type !== 'food') return;
+    const foodPickerTarget = picker.target;
     if (foodPickerTarget === 'new') {
       markAsEdited((prev) => [...prev, createEditableRecognitionItem(food)]);
     } else if (foodPickerTarget) {
@@ -324,40 +321,8 @@ export default function AIRecognizeScreen() {
         ),
       );
     }
-    closeFoodPicker();
-  }
 
-  function openWeightPicker(localId: string) {
-    const item = editableItems.find((entry) => entry.local_id === localId);
-    setWeightPickerTargetId(localId);
-    setCustomWeightText(item?.weight_g ? String(Math.round(item.weight_g)) : '');
-    setWeightPickerVisible(true);
-  }
-
-  function closeWeightPicker() {
-    setWeightPickerVisible(false);
-    setWeightPickerTargetId(null);
-    setCustomWeightText('');
-  }
-
-  function applyWeight(weight: number) {
-    if (!weightPickerTargetId || !Number.isFinite(weight) || weight <= 0) {
-      return;
-    }
-    markAsEdited((prev) =>
-      prev.map((item) => (item.local_id === weightPickerTargetId ? { ...item, weight_g: weight } : item)),
-    );
-    closeWeightPicker();
-  }
-
-  function handleApplyCustomWeight() {
-    const numeric = Number(customWeightText.replace(/[^\d.]/g, ''));
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setErrorText('请输入有效的克重。');
-      return;
-    }
-    setErrorText('');
-    applyWeight(numeric);
+    setPicker(null);
   }
 
   async function handleRefreshAnalysis() {
@@ -392,7 +357,7 @@ export default function AIRecognizeScreen() {
         {
           eaten_at: new Date().toISOString(),
           client_request_id: `ai-${Date.now().toString(36)}`,
-          note: recognition?.scene_summary ? `AI识别: ${recognition.scene_summary}` : 'AI识别导入',
+          note: recognition?.scene_summary ? `智能识别 ${recognition.scene_summary}` : '智能识别导入',
           items: editableItems.map((item) => ({
             food_name: item.display_name || item.food_name || item.name,
             food_category: item.food_category,
@@ -406,6 +371,7 @@ export default function AIRecognizeScreen() {
       setPickedImage(null);
       setHintText('');
       resetRecognitionState();
+      setSaved(true);
     } catch (error) {
       console.error('[AI] save meal failed', error);
       setErrorText(error instanceof Error ? error.message : '保存识别结果失败。');
@@ -414,649 +380,292 @@ export default function AIRecognizeScreen() {
     }
   }
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.topRow}>
-          <View style={styles.providerPill}>
-            <Sparkle size={14} color={palette.orange500} weight="fill" />
-            <Text style={styles.providerPillText}>AI 识别记餐</Text>
+  const insets = useSafeAreaInsets();
+  const available = height - insets.top - insets.bottom;
+  const compact = available < 766;
+  const artWidth = Math.min(width - 75, available * (compact ? 0.305 : 0.36), 340);
+  const startAdding = () => setPicker({ type: 'food', target: 'new', category: 'protein' });
+  const closePicker = () => setPicker(null);
+  const feedback = errorText ? (
+    <Text accessibilityRole="alert" style={s.error}>
+      {errorText}
+    </Text>
+  ) : null;
+
+  if (!review || !recognition) {
+    return (
+      <Page key="input" tab>
+        <JournalHeader title="记录这一餐" />
+        {saved && (
+          <Reveal style={[s.row, { marginBottom: 16 }]}>
+            <CheckCircle size={20} color={c.green} />
+            <Text accessibilityLiveRegion="polite" style={[s.heading, { color: c.green }]}>
+              这一餐已保存
+            </Text>
+          </Reveal>
+        )}
+        <View style={[styles.preview, { height: artWidth * 0.76 }]}>
+          {pickedImage ? (
+            <Reveal style={StyleSheet.absoluteFill}>
+              <ExpoImage source={{ uri: pickedImage.uri }} style={styles.photo} contentFit="contain" />
+              <View style={styles.remove}>
+                <RoundKey
+                  label="移除图片"
+                  disabled={busy}
+                  onPress={() => {
+                    setPickedImage(null);
+                    resetRecognitionState();
+                  }}
+                >
+                  <X size={16} color={c.ink} />
+                </RoundKey>
+              </View>
+            </Reveal>
+          ) : (
+            <Tap accessibilityLabel="拍摄餐盘" disabled={busy} onPress={pickFromCamera}>
+              <Sketch name="camera" width={artWidth} />
+            </Tap>
+          )}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%" viewBox="0 0 362 236" preserveAspectRatio="none">
+              <Path
+                d="M1 28V13Q1 1 13 1H28M334 1H349Q361 1 361 13V28M1 208V223Q1 235 13 235H28M334 235H349Q361 235 361 223V208"
+                stroke={c.ink}
+                fill="none"
+                strokeWidth={1.7}
+              />
+            </Svg>
           </View>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>图片输入</Text>
-          <View style={styles.actionRow}>
-            <Pressable style={styles.actionButton} onPress={pickFromLibrary} disabled={busyMode !== null}>
-              <ImageIcon size={18} color={palette.orange500} weight="duotone" />
-              <Text style={styles.actionText}>{busyMode === 'library' ? '读取中...' : '从相册选择'}</Text>
-            </Pressable>
-            <Pressable style={styles.actionButton} onPress={pickFromCamera} disabled={busyMode !== null}>
-              <Camera size={18} color={palette.orange500} weight="duotone" />
-              <Text style={styles.actionText}>{busyMode === 'camera' ? '打开中...' : '拍照识别'}</Text>
-            </Pressable>
-          </View>
-          <View style={styles.previewCard}>
-            {pickedImage?.uri ? (
-              <ExpoImage source={{ uri: pickedImage.uri }} style={styles.previewImage} contentFit="cover" />
-            ) : (
-              <View style={styles.previewPlaceholder}>
-                <UploadSimple size={26} color={palette.stone400} weight="duotone" />
-                <Text style={styles.previewHint}>还没有选择图片</Text>
-              </View>
-            )}
-          </View>
-          <Text style={styles.label}>提示词</Text>
-          <TextInput
-            style={styles.hintInput}
-            value={hintText}
-            onChangeText={setHintText}
-            placeholder={
-              Platform.OS === 'web'
-                ? '例如：沙茶酱牛肉、上海青、盘底有酱汁。视觉模型不稳定时，也能辅助匹配。'
-                : '例如：沙茶酱牛肉、上海青、盘底有酱汁'
-            }
-            placeholderTextColor={palette.stone400}
-            multiline
-          />
-          {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
-          <Pressable style={styles.primaryButton} onPress={handleRecognize} disabled={busyMode !== null}>
-            {busyMode === 'recognize' ? (
-              <View style={styles.buttonBusyContent}>
-                <ActivityIndicator color={palette.gold50} />
-                <View style={styles.buttonBusyTextWrap}>
-                  <Text style={styles.primaryButtonText}>AI 正在识别图片</Text>
-                  <Text style={styles.primaryButtonHint}>已提交给模型处理，请稍候...</Text>
-                </View>
-              </View>
-            ) : (
-              <Text style={styles.primaryButtonText}>开始识别</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {recognition ? (
-          <View style={styles.card}>
-            <View style={styles.resultHeader}>
-              <View style={styles.resultHeaderLeft}>
-                <Text style={styles.cardTitle}>识别结果</Text>
-                <View style={styles.smallPill}>
-                  <Text style={styles.smallPillText}>{providerLabel}</Text>
-                </View>
-              </View>
-              <TouchableOpacity activeOpacity={0.88} style={styles.addButton} onPress={() => openFoodPicker('new', 'protein')}>
-                <Plus size={16} color={palette.orange500} weight="bold" />
-                <Text style={styles.addButtonText}>新增</Text>
-              </TouchableOpacity>
+        <View style={[styles.choices, compact && { marginVertical: 14 }]}>
+          <Tap style={styles.choice} disabled={busy} onPress={pickFromCamera}>
+            <View style={s.key}>
+              <Camera size={19} color={c.ink} />
             </View>
-            {recognition.scene_summary ? <Text style={styles.helper}>场景概述：{recognition.scene_summary}</Text> : null}
+            <Text style={s.heading}>{busyMode === 'camera' ? '打开中…' : '拍照识别'}</Text>
+          </Tap>
+          <Tap style={styles.choice} disabled={busy} onPress={pickFromLibrary}>
+            <View style={s.key}>
+              <ImageIcon size={19} color={c.ink} />
+            </View>
+            <Text style={s.heading}>{busyMode === 'library' ? '读取中…' : '从相册选择'}</Text>
+          </Tap>
+        </View>
+        <View style={s.between}>
+          <Text style={s.heading}>吃了什么？</Text>
+          <Text style={s.meta}>也可以只写文字</Text>
+        </View>
+        <TextInput
+          multiline
+          editable={!busy}
+          accessibilityLabel="吃了什么"
+          style={[s.input, s.rule]}
+          placeholder="比如，半碗米饭、番茄炒蛋和一份青菜"
+          placeholderTextColor={c.secondary}
+          value={hintText}
+          onChangeText={(text) => {
+            setHintText(text);
+            setSaved(false);
+            setErrorText('');
+          }}
+        />
+        <View style={[styles.foot, compact && { paddingTop: 14, gap: 12 }]}>
+          {!compact && !recognition && !saved && !errorText && (
+            <Note title="食伴小贴士">
+              <Text style={s.body}>拍照时，把整个餐盘放进画面。调料和分量可以写在上面。</Text>
+            </Note>
+          )}
+          {feedback}
+          {recognition && (
+            <LinkAction
+              label="返回上次识别结果"
+              disabled={busy}
+              onPress={() => {
+                setErrorText('');
+                setReview(true);
+              }}
+            />
+          )}
+          <Primary
+            label={busyMode === 'recognize' ? '正在识别食物…' : '开始识别'}
+            onPress={handleRecognize}
+            disabled={busy}
+            busy={busyMode === 'recognize'}
+          />
+        </View>
+      </Page>
+    );
+  }
 
-            {!editableItems.length ? (
-              <View style={styles.softCard}>
-                <Text style={styles.helper}>这次没有识别出可用食物项，你可以先手动补一项。</Text>
-                <TouchableOpacity activeOpacity={0.88} style={styles.secondaryButton} onPress={() => openFoodPicker('new', 'protein')}>
-                  <Text style={styles.secondaryButtonText}>手动新增食物</Text>
-                </TouchableOpacity>
+  return (
+    <Page key="review" tab>
+      <JournalHeader
+        title="识别结果"
+        context={providerLabel}
+        action={
+          <RoundKey label="返回输入" disabled={busy} onPress={openInput}>
+            <CaretLeft size={18} color={c.ink} />
+          </RoundKey>
+        }
+      />
+      <Reveal style={{ gap: 14 }}>
+        {!!recognition.scene_summary && <Text style={s.body}>{recognition.scene_summary}</Text>}
+        <View style={s.between}>
+          <Text style={s.section}>核对食物</Text>
+          <Tap disabled={busy} style={[s.row, { gap: 4 }]} hitSlop={10} onPress={startAdding}>
+            <Plus size={17} color={c.ink} />
+            <Text style={s.heading}>新增</Text>
+          </Tap>
+        </View>
+        {!editableItems.length && (
+          <Note title="还没有食物">
+            <Text style={s.body}>点右上方的「新增」手动补一项，或返回重新识别。</Text>
+          </Note>
+        )}
+        {editableItems.map((item) => {
+          const food = resolveFoodByCanonicalName(item.canonical_name);
+          const name = item.display_name || item.food_name || item.name;
+          const calories = Math.round(scaleNutrition(item.nutrition, item.weight_g).calories);
+          return (
+            <View key={item.local_id} style={[s.rule, { paddingBottom: 12 }]}>
+              <View style={s.row}>
+                {width >= 360 && <Dish name={name} size={42} />}
+                <Tap
+                  disabled={busy}
+                  style={s.fill}
+                  accessibilityLabel={`更换${name}`}
+                  onPress={() =>
+                    setPicker({ type: 'food', target: item.local_id, category: food?.category || 'protein' })
+                  }
+                >
+                  <Text style={s.heading}>{name}</Text>
+                  <Text style={s.meta}>更换食物 · {calories} 千卡</Text>
+                </Tap>
+                <Tap
+                  disabled={busy}
+                  style={[s.row, { gap: 4, minHeight: 44 }]}
+                  accessibilityLabel={`调整${name}重量`}
+                  onPress={() => setPicker({ type: 'weight', item })}
+                >
+                  <Text style={s.heading}>{item.weight_g || 0} 克</Text>
+                  <CaretDown size={15} color={c.ink} />
+                </Tap>
+                <Tap
+                  accessibilityLabel={`删除${name}`}
+                  disabled={busy}
+                  hitSlop={8}
+                  style={styles.delete}
+                  onPress={() =>
+                    markAsEdited((prev) => prev.filter((entry) => entry.local_id !== item.local_id))
+                  }
+                >
+                  <Trash size={19} color={c.ink} />
+                </Tap>
               </View>
-            ) : (
-              <View style={styles.list}>
-                {editableItems.map((item) => {
-                  const food = resolveFoodByCanonicalName(item.canonical_name);
-                  const displayName = item.display_name || item.food_name || item.name;
-                  const calories = Math.round(scaleNutrition(item.nutrition, item.weight_g).calories);
-                  return (
-                    <View key={item.local_id} style={styles.itemCard}>
-                      <View style={styles.itemTop}>
-                        <Text style={styles.itemTitle}>食物</Text>
-                        <Text style={styles.kcalText}>{calories} kcal</Text>
-                      </View>
-                      <TouchableOpacity activeOpacity={0.88} style={styles.selector} onPress={() => openFoodPicker(item.local_id, food?.category ?? 'protein')}>
-                        <View style={styles.iconWrap}>{renderFoodIcon(food?.icon ?? 'drop', palette.orange500, 18)}</View>
-                        <View style={styles.selectorMain}>
-                          <Text style={styles.selectorName}>{displayName}</Text>
-                          <Text style={styles.selectorMeta}>
-                            {(food ? FOOD_CATEGORY_LABELS[food.category] : item.food_category) || '未分类'}
-                            {item.confidence ? ` · 置信度 ${Math.round(item.confidence * 100)}%` : ''}
-                          </Text>
-                        </View>
-                        <Text style={styles.selectorAction}>更换</Text>
-                      </TouchableOpacity>
-                      <View style={styles.itemActions}>
-                        <TouchableOpacity activeOpacity={0.88} style={styles.weightButton} onPress={() => openWeightPicker(item.local_id)}>
-                          <Text style={styles.weightLabel}>重量</Text>
-                          <Text style={styles.weightValue}>{Math.round(item.weight_g || 0)}g</Text>
-                          <Text style={styles.weightHint}>点按选择</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity activeOpacity={0.88} style={styles.deleteButton} onPress={() => markAsEdited((prev) => prev.filter((entry) => entry.local_id !== item.local_id))}>
-                          <Trash size={16} color={palette.imperial500} weight="bold" />
-                          <Text style={styles.deleteText}>删除</Text>
-                        </TouchableOpacity>
-                      </View>
-                      {item.notes ? <Text style={styles.note}>{item.notes}</Text> : null}
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-            {recognitionTotals ? (
-              <View style={styles.softCard}>
-                <Text style={styles.softTitle}>识别餐次估算</Text>
-                <Text style={styles.softValue}>
-                  {Math.round(recognitionTotals.calories)} kcal · 蛋白 {formatNutritionValue(recognitionTotals.protein)}g ·
-                  脂肪 {formatNutritionValue(recognitionTotals.fat)}g · 碳水 {formatNutritionValue(recognitionTotals.carbs)}g
+              {(food || item.food_category || item.confidence != null) && (
+                <Text style={[s.meta, { marginLeft: width >= 360 ? 54 : 0 }]}>
+                  {(food ? FOOD_CATEGORY_LABELS[food.category] : item.food_category) || '未分类'}
+                  {item.confidence != null ? ` · 置信度 ${Math.round(item.confidence * 100)}%` : ''}
                 </Text>
-              </View>
-            ) : null}
-
-            {analysisDirty ? (
-              <View style={styles.softCard}>
-                <Text style={styles.helper}>你已经修改了识别结果，建议先更新分析再保存。</Text>
-                <TouchableOpacity activeOpacity={0.88} style={styles.secondaryButton} onPress={handleRefreshAnalysis} disabled={busyMode !== null}>
-                  {busyMode === 'analysis' ? (
-                    <View style={styles.inlineBusyContent}>
-                      <ActivityIndicator color={palette.orange500} />
-                      <Text style={styles.secondaryButtonText}>AI 正在更新分析</Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.secondaryButtonText}>更新分析</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            {analysis?.ai?.analysis && !analysisDirty ? (
-              <View style={styles.analysisCard}>
-                <Text style={styles.analysisTitle}>营养分析</Text>
-                <Text style={styles.analysisLine}>{analysis.ai.analysis.summary}</Text>
-                {analysis.ai.analysis.strengths.map((item) => <Text key={`s-${item}`} style={styles.analysisLine}>优点：{item}</Text>)}
-                {analysis.ai.analysis.risks.map((item) => <Text key={`r-${item}`} style={styles.analysisLine}>风险：{item}</Text>)}
-                {analysis.ai.analysis.next_actions.map((item) => <Text key={`n-${item}`} style={styles.analysisLine}>建议：{item}</Text>)}
-              </View>
-            ) : null}
-
-            <Pressable style={[styles.primaryButton, !editableItems.length && styles.disabled]} onPress={handleSaveMeal} disabled={busyMode !== null || !editableItems.length}>
-              {busyMode === 'save' ? (
-                <View style={styles.buttonBusyContent}>
-                  <ActivityIndicator color={palette.gold50} />
-                  <Text style={styles.primaryButtonText}>正在保存餐次</Text>
+              )}
+              {!!item.notes && <Text style={s.body}>{item.notes}</Text>}
+            </View>
+          );
+        })}
+        {recognitionTotals && (
+          <>
+            <View style={s.between}>
+              <Text style={s.section}>餐次估算</Text>
+              <Text style={s.heading}>{Math.round(recognitionTotals.calories)} 千卡</Text>
+            </View>
+            <Figures
+              items={[
+                [formatNutritionValue(recognitionTotals.protein), '蛋白质 · 克'],
+                [formatNutritionValue(recognitionTotals.fat), '脂肪 · 克'],
+                [formatNutritionValue(recognitionTotals.carbs), '碳水 · 克'],
+              ]}
+            />
+            <View style={s.between}>
+              <Text style={s.section}>营养分析</Text>
+              {busyMode === 'analysis' ? (
+                <View style={s.row}>
+                  <ActivityIndicator color={c.ink} />
+                  <Text style={s.body}>分析中…</Text>
                 </View>
               ) : (
-                <Text style={styles.primaryButtonText}>保存为餐次</Text>
+                <LinkAction label="更新分析" onPress={handleRefreshAnalysis} disabled={busy} />
               )}
-            </Pressable>
-          </View>
-        ) : null}
-      </ScrollView>
-
-      {foodPickerVisible ? (
-        <View style={styles.overlayWrap} pointerEvents="box-none">
-          <Pressable style={styles.modalMask} onPress={closeFoodPicker} />
-          <View style={styles.modalSheetWrap}>
-            <Pressable style={styles.modalSheet} onPress={() => {}}>
-              <View style={styles.sheetHandle} />
-              <View style={styles.modalHeader}>
-                <View style={styles.modalHeaderCopy}>
-                  <Text style={styles.modalTitle}>{foodPickerTarget === 'new' ? '新增食物' : '更换食物'}</Text>
-                  <Text style={styles.modalSubtitle}>从食物目录里选一个更准确的条目。</Text>
+            </View>
+            {analysisDirty && busyMode !== 'analysis' && !errorText && (
+              <Text style={s.body}>食物或重量已修改，请更新分析后再查看建议。</Text>
+            )}
+            {insight && !analysisDirty && (
+              <Reveal>
+                <Note title="食伴小记">
+                  <Text style={s.text}>{insight.summary}</Text>
+                </Note>
+                <View style={{ gap: 6, marginTop: 20 }}>
+                  {insight.strengths.map((item, i) => (
+                    <Text key={i} style={s.body}>
+                      优点　{item}
+                    </Text>
+                  ))}
+                  {insight.risks.map((item, i) => (
+                    <Text key={i} style={s.body}>
+                      留意　{item}
+                    </Text>
+                  ))}
+                  {insight.next_actions.map((item, i) => (
+                    <Text key={i} style={s.body}>
+                      建议　{item}
+                    </Text>
+                  ))}
                 </View>
-                <Pressable style={styles.closeButton} onPress={closeFoodPicker}>
-                  <X size={16} color={palette.stone700} weight="bold" />
-                </Pressable>
-              </View>
-              <View style={styles.searchBox}>
-                <MagnifyingGlass size={16} color={palette.stone500} weight="bold" />
-                <TextInput style={styles.searchInput} value={foodPickerKeyword} onChangeText={setFoodPickerKeyword} placeholder="搜索食物" placeholderTextColor={palette.stone400} />
-              </View>
-              <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
-                <View style={styles.list}>
-                  {foodsByCategory.length === 0 ? <Text style={styles.helper}>没有匹配结果，换个关键词试试。</Text> : null}
-                  {foodsByCategory.map((category) => {
-                    const active = foodPickerCategory === category.value;
-                    return (
-                      <View key={category.value} style={styles.categoryBlock}>
-                        <TouchableOpacity activeOpacity={0.88} style={[styles.categoryCard, active && styles.categoryCardActive]} onPress={() => setFoodPickerCategory(active ? '' : category.value)}>
-                          <View style={styles.categoryCardHeader}>
-                            <View style={styles.categoryCardText}>
-                              <Text style={[styles.categoryName, active && styles.categoryNameActive]}>{category.label}</Text>
-                              <Text style={styles.categoryHint}>{category.hint}</Text>
-                            </View>
-                            <Text style={[styles.categoryCount, active && styles.categoryCountActive]}>{category.foods.length} 项</Text>
-                          </View>
-                        </TouchableOpacity>
-                        {active ? (
-                          <View style={styles.categoryFoodList}>
-                            {category.foods.length === 0 ? (
-                              <Text style={styles.helper}>该分类下没有匹配结果，可以换个分类或关键词。</Text>
-                            ) : (
-                              category.foods.map((food) => (
-                                <TouchableOpacity key={food.id} activeOpacity={0.88} style={styles.foodRow} onPress={() => handleSelectFood(food)}>
-                                  <View style={styles.iconWrap}>{renderFoodIcon(food.icon, palette.orange500, 18)}</View>
-                                  <View style={styles.selectorMain}>
-                                    <Text style={styles.selectorName}>{food.name}</Text>
-                                    <Text style={styles.selectorMeta}>{FOOD_CATEGORY_LABELS[food.category]} · 默认 {food.defaultWeightG}g</Text>
-                                    <Text style={styles.note}>{food.portionHint}</Text>
-                                  </View>
-                                </TouchableOpacity>
-                              ))
-                            )}
-                          </View>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-
-      {weightPickerVisible ? (
-        <View style={styles.overlayWrap} pointerEvents="box-none">
-          <Pressable style={styles.modalMask} onPress={closeWeightPicker} />
-          <View style={styles.modalSheetWrap}>
-            <Pressable style={styles.modalSheet} onPress={() => {}}>
-              <View style={styles.sheetHandle} />
-              <View style={styles.modalHeader}>
-                <View style={styles.modalHeaderCopy}>
-                  <Text style={styles.modalTitle}>调整重量</Text>
-                  <Text style={styles.modalSubtitle}>优先选常用克重，也可以输入自定义数值。</Text>
-                </View>
-                <Pressable style={styles.closeButton} onPress={closeWeightPicker}>
-                  <X size={16} color={palette.stone700} weight="bold" />
-                </Pressable>
-              </View>
-              <Text style={styles.helper}>{weightPickerTargetItem?.display_name || weightPickerTargetItem?.food_name || '当前食物'}</Text>
-              <View style={styles.chipRow}>
-                {FOOD_WEIGHT_OPTIONS.map((weight) => {
-                  const active = Math.round(weightPickerTargetItem?.weight_g || 0) === weight;
-                  return (
-                    <TouchableOpacity key={weight} activeOpacity={0.88} style={[styles.chip, active && styles.chipActive]} onPress={() => applyWeight(weight)}>
-                      <Text style={[styles.chipText, active && styles.chipTextActive]}>{weight}g</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <View style={styles.customWeight}>
-                <TextInput style={styles.customWeightInput} value={customWeightText} onChangeText={setCustomWeightText} keyboardType="numeric" placeholder="自定义克重，例如 135" placeholderTextColor={palette.stone400} />
-                <Pressable style={styles.secondaryButton} onPress={handleApplyCustomWeight}>
-                  <Text style={styles.secondaryButtonText}>应用</Text>
-                </Pressable>
-              </View>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-    </SafeAreaView>
+              </Reveal>
+            )}
+          </>
+        )}
+        {feedback}
+        <Primary
+          label={busyMode === 'save' ? '正在保存…' : '保存为餐次'}
+          onPress={handleSaveMeal}
+          busy={busyMode === 'save'}
+          disabled={busy || !editableItems.length}
+        />
+      </Reveal>
+      {picker?.type === 'food' && (
+        <FoodPicker
+          adding={picker.target === 'new'}
+          category={picker.category}
+          close={closePicker}
+          onSelect={handleSelectFood}
+        />
+      )}
+      {picker?.type === 'weight' && (
+        <WeightPicker
+          close={closePicker}
+          name={picker.item.display_name || picker.item.name}
+          weight={picker.item.weight_g || 0}
+          onSelect={(weight) => {
+            markAsEdited((prev) =>
+              prev.map((item) =>
+                item.local_id === picker.item.local_id ? { ...item, weight_g: weight } : item,
+              ),
+            );
+            closePicker();
+          }}
+        />
+      )}
+    </Page>
   );
 }
 
-function createStyles(palette: Palette) {
-  return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.surface },
-    content: { paddingTop: 20, paddingHorizontal: 20, paddingBottom: 140, gap: 16 },
-    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    backButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.white,
-    },
-    backButtonText: { fontSize: 13, fontWeight: '700', color: palette.stone800 },
-    providerPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: palette.gold50,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-    },
-    providerPillText: { fontSize: 12, fontWeight: '700', color: palette.orange500 },
-    heroCard: {
-      borderRadius: 24,
-      padding: 18,
-      backgroundColor: palette.white,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      gap: 8,
-    },
-    heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: palette.stone900 },
-    heroText: { fontSize: 14, lineHeight: 22, color: palette.stone600 },
-    card: {
-      borderRadius: 24,
-      padding: 18,
-      backgroundColor: palette.white,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      gap: 12,
-    },
-    cardTitle: { fontSize: 18, fontWeight: '800', color: palette.stone900 },
-    mealTypeRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-    },
-    mealTypeCard: {
-      flexBasis: '47%',
-      borderRadius: 20,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.surfaceWarm,
-      gap: 8,
-    },
-    mealTypeIconWrap: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.white,
-    },
-    mealTypeTitle: {
-      fontSize: 16,
-      fontWeight: '800',
-      color: palette.stone900,
-    },
-    mealTypeCaption: {
-      fontSize: 12,
-      color: palette.stone500,
-    },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
-    },
-    chipActive: { backgroundColor: palette.gold50, borderColor: palette.orange500 },
-    chipText: { fontSize: 13, fontWeight: '700', color: palette.stone700 },
-    chipTextActive: { color: palette.orange500 },
-    actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    actionButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      flexBasis: '48%',
-      minHeight: 52,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-    },
-    actionText: { fontSize: 14, fontWeight: '700', color: palette.stone900 },
-    previewCard: {
-      borderRadius: 20,
-      overflow: 'hidden',
-      minHeight: 220,
-      backgroundColor: palette.surfaceWarm,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-    },
-    previewImage: { width: '100%', height: 240 },
-    previewPlaceholder: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 10 },
-    previewHint: { fontSize: 14, color: palette.stone500 },
-    label: { fontSize: 13, fontWeight: '700', color: palette.stone700 },
-    hintInput: {
-      minHeight: 92,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.gold200,
-      backgroundColor: palette.surfaceWarm,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.stone800,
-      textAlignVertical: 'top',
-      shadowColor: palette.gold300,
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 1,
-    },
-    helper: { fontSize: 13, lineHeight: 20, color: palette.stone600 },
-    error: { fontSize: 13, lineHeight: 18, color: palette.imperial500 },
-    primaryButton: {
-      minHeight: 52,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.stone900,
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-    },
-    primaryButtonText: { fontSize: 15, fontWeight: '800', color: palette.gold50 },
-    primaryButtonHint: { fontSize: 11, fontWeight: '600', color: palette.gold100 },
-    buttonBusyContent: {
-      minHeight: 36,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 10,
-    },
-    buttonBusyTextWrap: {
-      flexShrink: 1,
-      alignItems: 'center',
-      gap: 2,
-    },
-    inlineBusyContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-    },
-    secondaryButton: {
-      minHeight: 44,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-      paddingHorizontal: 14,
-    },
-    secondaryButtonText: { fontSize: 14, fontWeight: '700', color: palette.orange500 },
-    resultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    resultHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-    smallPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: palette.surfaceWarm },
-    smallPillText: { fontSize: 12, fontWeight: '700', color: palette.stone700 },
-    addButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-    },
-    addButtonText: { fontSize: 13, fontWeight: '700', color: palette.orange500 },
-    softCard: {
-      gap: 10,
-      borderRadius: 18,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-    },
-    softTitle: { fontSize: 13, fontWeight: '700', color: palette.orange500 },
-    softValue: { fontSize: 14, lineHeight: 22, color: palette.stone800 },
-    list: { gap: 10 },
-    itemCard: {
-      gap: 10,
-      padding: 14,
-      borderRadius: 20,
-      backgroundColor: palette.surfaceWarm,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-    },
-    itemTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    itemTitle: { fontSize: 12, fontWeight: '700', color: palette.stone500 },
-    kcalText: { fontSize: 14, fontWeight: '800', color: palette.orange500 },
-    selector: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-    },
-    iconWrap: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.gold50 },
-    selectorMain: { flex: 1, gap: 4 },
-    selectorName: { fontSize: 16, fontWeight: '800', color: palette.stone900 },
-    selectorMeta: { fontSize: 13, color: palette.stone600 },
-    selectorAction: { fontSize: 13, fontWeight: '700', color: palette.orange500 },
-    itemActions: { flexDirection: 'row', gap: 10 },
-    weightButton: {
-      flex: 1,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      gap: 2,
-    },
-    weightLabel: { fontSize: 12, fontWeight: '700', color: palette.stone500 },
-    weightValue: { fontSize: 18, fontWeight: '800', color: palette.stone900 },
-    weightHint: { fontSize: 12, color: palette.stone500 },
-    deleteButton: {
-      minWidth: 92,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      backgroundColor: palette.rose100,
-      paddingHorizontal: 10,
-      paddingVertical: 12,
-    },
-    deleteText: { fontSize: 12, fontWeight: '700', color: palette.imperial500 },
-    note: { fontSize: 12, lineHeight: 18, color: palette.stone500 },
-    analysisCard: {
-      gap: 6,
-      borderRadius: 18,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.white,
-    },
-    analysisTitle: { fontSize: 15, fontWeight: '800', color: palette.stone900 },
-    analysisLine: { fontSize: 13, lineHeight: 20, color: palette.stone600 },
-    disabled: { opacity: 0.55 },
-    overlayWrap: {
-      ...StyleSheet.absoluteFillObject,
-      zIndex: 40,
-      elevation: 40,
-      justifyContent: 'flex-end',
-    },
-    modalMask: {
-      ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(18, 17, 16, 0.42)',
-    },
-    modalSheetWrap: {
-      justifyContent: 'flex-end',
-    },
-    modalSheet: {
-      maxHeight: '88%',
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      backgroundColor: palette.white,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      paddingHorizontal: 18,
-      paddingTop: 10,
-      paddingBottom: 22,
-      gap: 14,
-    },
-    sheetHandle: {
-      alignSelf: 'center',
-      width: 52,
-      height: 5,
-      borderRadius: 999,
-      backgroundColor: palette.stone300,
-      marginBottom: 4,
-    },
-    modalHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-    modalHeaderCopy: { flex: 1, gap: 4 },
-    modalTitle: { fontSize: 18, fontWeight: '800', color: palette.stone900 },
-    modalSubtitle: { fontSize: 13, lineHeight: 20, color: palette.stone600 },
-    closeButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceWarm },
-    searchBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-    },
-    searchInput: { flex: 1, fontSize: 14, color: palette.stone800 },
-    modalContent: { gap: 14, paddingBottom: 8 },
-    categoryBlock: { gap: 10 },
-    categoryCard: {
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      gap: 3,
-    },
-    categoryCardActive: { borderColor: palette.orange500, backgroundColor: palette.gold50 },
-    categoryCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    categoryCardText: { flex: 1, gap: 3 },
-    categoryCount: { fontSize: 12, fontWeight: '800', color: palette.stone500 },
-    categoryCountActive: { color: palette.orange500 },
-    categoryName: { fontSize: 14, fontWeight: '800', color: palette.stone900 },
-    categoryNameActive: { color: palette.orange500 },
-    categoryHint: { fontSize: 12, color: palette.stone500 },
-    categoryFoodList: {
-      gap: 10,
-      paddingLeft: 12,
-      borderLeftWidth: 2,
-      borderLeftColor: palette.gold200,
-    },
-    foodRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.surfaceWarm,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-    },
-    customWeight: { gap: 10 },
-    customWeightInput: {
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.white,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 14,
-      color: palette.stone900,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  preview: { alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  photo: { width: '100%', height: '100%', borderRadius: 16 },
+  remove: { position: 'absolute', top: 8, right: 8 },
+  choices: { flexDirection: 'row', gap: 54, justifyContent: 'center', marginTop: 18, marginBottom: 28 },
+  choice: { gap: 7, alignItems: 'center' },
+  foot: { flexGrow: 1, justifyContent: 'space-evenly', paddingTop: 24, gap: 22 },
+  delete: { minWidth: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});
