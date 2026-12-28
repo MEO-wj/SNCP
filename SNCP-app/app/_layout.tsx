@@ -246,6 +246,10 @@ export default function RootLayout() {
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="trend"
+          options={{ headerShown: false, animation: reduce ? 'none' : 'fade_from_bottom' }}
+        />
         <Stack.Screen name="recipes/[postId]" options={{ headerShown: false }} />
       </Stack>
       <AppUpdateModal

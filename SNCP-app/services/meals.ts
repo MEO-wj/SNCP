@@ -52,3 +52,20 @@ export async function createMeal(payload: Record<string, unknown>, token: string
 
   return parseJsonResponse<{ meal_id: number; created: boolean }>(resp, '创建餐次失败');
 }
+
+export type MealDay = {
+  date: string;
+  meals: number;
+  totals: Record<'calories' | 'protein' | 'fat' | 'carbs', number> | null;
+};
+
+export async function getMealTrend(token: string, week: number, signal: AbortSignal) {
+  const response = await fetch(`${getApiBaseUrl()}/meals/trend?week=${week}`, {
+    headers: buildAuthHeaders(token),
+    signal,
+  });
+  if (!response.ok) await buildApiError(response, '暂时无法加载饮食趋势');
+  const { days } = await parseJsonResponse<{ days: MealDay[] }>(response, '趋势加载失败');
+  if (!Array.isArray(days) || days.length !== 7) throw new Error('趋势数据不完整');
+  return days;
+}

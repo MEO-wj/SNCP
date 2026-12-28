@@ -45,7 +45,10 @@ export default function HomeScreen() {
       </Reveal>
       <View style={{ gap: 10 }}>
         <Primary label="记录这一餐" onPress={() => router.navigate('/record')} />
-        <LinkAction label="看看推荐食谱" onPress={() => router.navigate('/recommend')} />
+        <View style={[s.row, { justifyContent: 'space-evenly' }]}>
+          <LinkAction label="观看趋势" onPress={() => router.push('/trend')} />
+          <LinkAction label="看看推荐食谱" onPress={() => router.navigate('/recommend')} />
+        </View>
       </View>
     </Page>
   );
