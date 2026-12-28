@@ -5,10 +5,10 @@ import {
   Keyboard,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { JournalInput } from '@/components/journal-input';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -455,7 +455,7 @@ export default function AIRecognizeScreen() {
           <Text style={s.heading}>吃了什么？</Text>
           <Text style={s.meta}>也可以只写文字</Text>
         </View>
-        <TextInput
+        <JournalInput
           multiline
           editable={!busy}
           accessibilityLabel="吃了什么"

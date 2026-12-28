@@ -7,12 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { CaretDown, MagnifyingGlass, X } from 'phosphor-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
+import { JournalInput } from '@/components/journal-input';
 import { Primary, Reveal, RoundKey, Tap } from '@/components/journal';
 import {
   FOOD_CATALOG,
@@ -69,7 +69,7 @@ export function FoodPicker({
     <Sheet title={adding ? '新增食物' : '更换食物'} close={close}>
       <View style={[s.row, s.rule]}>
         <MagnifyingGlass size={18} color={c.secondary} />
-        <TextInput
+        <JournalInput
           style={[s.input, s.fill]}
           value={query}
           onChangeText={setQuery}
@@ -165,7 +165,7 @@ export function WeightPicker({
           ))}
         </View>
         <View style={[s.row, s.rule]}>
-          <TextInput
+          <JournalInput
             value={value}
             selectTextOnFocus
             keyboardType="decimal-pad"

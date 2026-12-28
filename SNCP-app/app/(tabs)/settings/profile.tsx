@@ -1,8 +1,9 @@
 import { useReducedMotion } from 'react-native-reanimated';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { JournalInput } from '@/components/journal-input';
 import { Page, Primary } from '@/components/journal';
 import { PageHeader } from '@/components/page-header';
 import { GBD_CHRONIC_DISEASE_TREE, type GbdChronicDiseaseNode } from '@/constants/gbd-chronic-diseases';
@@ -359,7 +360,7 @@ export default function ProfileDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>身高（厘米）</Text>
-          <TextInput
+          <JournalInput
             style={styles.formInput}
             value={profile.height_cm ? String(profile.height_cm) : ''}
             onChangeText={(text) => setProfile((prev) => ({ ...prev, height_cm: Number(text) || undefined }))}
@@ -371,7 +372,7 @@ export default function ProfileDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>体重（千克）</Text>
-          <TextInput
+          <JournalInput
             style={styles.formInput}
             value={profile.weight_kg ? String(profile.weight_kg) : ''}
             onChangeText={(text) => setProfile((prev) => ({ ...prev, weight_kg: Number(text) || undefined }))}
@@ -544,7 +545,7 @@ export default function ProfileDetailScreen() {
             </View>
 
             <View style={styles.searchBox}>
-              <TextInput
+              <JournalInput
                 style={styles.searchInput}
                 value={chronicSearchKeyword}
                 onChangeText={setChronicSearchKeyword}

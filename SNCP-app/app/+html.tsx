@@ -30,6 +30,13 @@ export default function Html({ children }: PropsWithChildren) {
         <meta name="format-detection" content="telephone=no" />
 
         <ScrollViewStyleReset />
+        <style>{`
+          input:focus, textarea:focus {
+            outline: none !important;
+            box-shadow: none !important;
+            -webkit-tap-highlight-color: transparent;
+          }
+        `}</style>
       </head>
       <body>{children}</body>
     </html>

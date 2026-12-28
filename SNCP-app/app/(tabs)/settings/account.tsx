@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { JournalInput } from '@/components/journal-input';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -211,13 +212,13 @@ export default function AccountDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>手机号</Text>
-          <TextInput value={phone} editable={false} style={[styles.formInput, styles.disabledInput]} />
+          <JournalInput value={phone} editable={false} style={[styles.formInput, styles.disabledInput]} />
         </View>
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>昵称</Text>
           <View style={styles.formInputWithCounter}>
-            <TextInput
+            <JournalInput
               value={displayName}
               onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
               style={styles.formInputText}
@@ -243,7 +244,7 @@ export default function AccountDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>当前</Text>
-          <TextInput
+          <JournalInput
             value={currentPassword}
             onChangeText={setCurrentPassword}
             style={styles.formInput}
@@ -257,7 +258,7 @@ export default function AccountDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>新密码</Text>
-          <TextInput
+          <JournalInput
             value={newPassword}
             onChangeText={setNewPassword}
             style={styles.formInput}
@@ -271,7 +272,7 @@ export default function AccountDetailScreen() {
 
         <View style={styles.formRow}>
           <Text style={styles.formLabel}>确认</Text>
-          <TextInput
+          <JournalInput
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             style={styles.formInput}

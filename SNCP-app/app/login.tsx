@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { JournalInput } from '@/components/journal-input';
 import { LinkAction, Page, Primary, Reveal } from '@/components/journal';
 import { Sketch } from '@/components/journal-art';
 import { useJournal } from '@/hooks/use-journal';
@@ -66,7 +67,7 @@ export default function LoginScreen() {
       </Reveal>
       <View>
         <Text style={s.heading}>手机号</Text>
-        <TextInput
+        <JournalInput
           value={phone}
           onChangeText={setPhone}
           keyboardType="phone-pad"
@@ -79,7 +80,7 @@ export default function LoginScreen() {
 
       <View>
         <Text style={s.heading}>密码</Text>
-        <TextInput
+        <JournalInput
           value={password}
           onChangeText={setPassword}
           placeholder="请输入密码"

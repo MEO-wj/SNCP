@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
+import { JournalInput } from '@/components/journal-input';
 import { Note, Page, Primary, Reveal } from '@/components/journal';
 import { PageHeader } from '@/components/page-header';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -80,7 +81,7 @@ export default function RemindersScreen() {
         ].map(({ label, value, set, hint }) => (
           <View key={label} style={[s.row, s.rule]}>
             <Text style={s.heading}>{label}</Text>
-            <TextInput
+            <JournalInput
               accessibilityLabel={label}
               style={[s.input, s.fill]}
               value={value}

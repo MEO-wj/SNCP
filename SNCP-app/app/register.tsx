@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { JournalInput } from '@/components/journal-input';
 import { LinkAction, Page, Primary, Reveal } from '@/components/journal';
 import { Sketch } from '@/components/journal-art';
 import { useJournal } from '@/hooks/use-journal';
@@ -72,7 +73,7 @@ export default function RegisterScreen() {
       </Reveal>
       <View>
         <Text style={s.heading}>手机号</Text>
-        <TextInput
+        <JournalInput
           value={phone}
           onChangeText={setPhone}
           keyboardType="phone-pad"
@@ -85,7 +86,7 @@ export default function RegisterScreen() {
       <View>
         <Text style={s.heading}>昵称</Text>
         <View style={[s.row, s.rule]}>
-          <TextInput
+          <JournalInput
             value={displayName}
             onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
             placeholder="可填写姓名或称呼"
@@ -99,7 +100,7 @@ export default function RegisterScreen() {
       </View>
       <View>
         <Text style={s.heading}>密码</Text>
-        <TextInput
+        <JournalInput
           value={password}
           onChangeText={setPassword}
           placeholder="请输入密码"

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Text, useWindowDimensions, View } from 'react-native';
+import { JournalInput } from '@/components/journal-input';
 import { useRouter } from 'expo-router';
 import { MagnifyingGlass, X } from 'phosphor-react-native';
 import { JournalHeader, LinkAction, Note, Page, Reveal, Tap } from '@/components/journal';
@@ -74,7 +75,7 @@ export default function RecommendScreen() {
       <JournalHeader title="推荐食谱" />
       <View style={[s.row, s.rule]}>
         <MagnifyingGlass color={c.secondary} size={20} />
-        <TextInput
+        <JournalInput
           accessibilityLabel="搜索食谱"
           placeholder="搜索食谱，比如早餐、低盐"
           placeholderTextColor={c.secondary}
