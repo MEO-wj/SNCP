@@ -44,6 +44,7 @@ export default function RecipeDetailScreen() {
   const postId = typeof params.postId === 'string' ? params.postId : '';
 
   const [recipePost, setRecipePost] = useState<RecipePost | null>(null);
+  const [failedCover, setFailedCover] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState('');
 
@@ -175,9 +176,10 @@ export default function RecipeDetailScreen() {
               <Text style={[s.text, s.fill]}>{step}</Text>
             </View>
           ))}
-          {hasRecipeCover(recipePost) && (
+          {hasRecipeCover(recipePost) && failedCover !== recipePost.coverUrl && (
             <Image
               source={getRecipeCover(recipePost)}
+              onError={() => setFailedCover(recipePost.coverUrl)}
               contentFit="cover"
               accessibilityLabel={recipePost.name}
               style={{ width: '100%', aspectRatio: 1.8, borderRadius: 14 }}

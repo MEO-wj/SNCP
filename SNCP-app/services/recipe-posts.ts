@@ -46,8 +46,6 @@ const DEMO_RECIPE_BASE: Omit<
       '加入南瓜和山药继续煮 15 到 20 分钟，煮到软糯即可。',
       '关火焖 5 分钟后搅匀，适合作为早餐或晚餐。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/12349438/pexels-photo-12349438.jpeg?cs=srgb&dl=pexels-towfiqu-barbhuiya-3440682-12349438.jpg&fm=jpg',
   },
   {
     name: '番茄炒蛋',
@@ -67,8 +65,6 @@ const DEMO_RECIPE_BASE: Omit<
       '用余油翻炒番茄至出汁，再倒回鸡蛋翻匀。',
       '少量调味后撒葱花出锅，适合搭配米饭。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/34227769/pexels-photo-34227769.jpeg?cs=srgb&dl=pexels-novkov-visuals-34227769.jpg&fm=jpg',
   },
   {
     name: '清蒸鲈鱼',
@@ -88,8 +84,6 @@ const DEMO_RECIPE_BASE: Omit<
       '倒掉多余汤汁，铺上葱丝。',
       '淋少量低钠酱油即可，尽量保留鱼本身鲜味。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/33896073/pexels-photo-33896073.jpeg?cs=srgb&dl=pexels-sue-hsu-721218065-33896073.jpg&fm=jpg',
   },
   {
     name: '西兰花虾仁',
@@ -109,8 +103,6 @@ const DEMO_RECIPE_BASE: Omit<
       '加入西兰花翻炒均匀，少量调味即可。',
       '全程少油快炒，适合作为高蛋白配菜。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/29535640/pexels-photo-29535640.jpeg?cs=srgb&dl=pexels-nano-erdozain-120534369-29535640.jpg&fm=jpg',
   },
   {
     name: '冬瓜排骨汤',
@@ -130,8 +122,6 @@ const DEMO_RECIPE_BASE: Omit<
       '加入冬瓜继续煮 15 分钟至透明软熟。',
       '出锅前少量调味，适合搭配杂粮主食。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/12120312/pexels-photo-12120312.jpeg?cs=srgb&dl=pexels-alexeydemidov-12120312.jpg&fm=jpg',
   },
   {
     name: '芹菜香干',
@@ -151,8 +141,6 @@ const DEMO_RECIPE_BASE: Omit<
       '加入芹菜快速翻炒至断生。',
       '少量调味即可，适合作为高纤维家常配菜。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/31960616/pexels-photo-31960616.jpeg?cs=srgb&dl=pexels-zola-palmer-46102499-31960616.jpg&fm=jpg',
   },
   {
     name: '玉米胡萝卜蒸肉饼',
@@ -172,8 +160,6 @@ const DEMO_RECIPE_BASE: Omit<
       '冷水上锅蒸 12 到 15 分钟至熟透。',
       '蒸制更省油，适合家庭长期轮换食用。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/7776548/pexels-photo-7776548.jpeg?cs=srgb&dl=pexels-enginakyurt-7776548.jpg&fm=jpg',
   },
   {
     name: '菠菜豆腐蛋花汤',
@@ -193,8 +179,6 @@ const DEMO_RECIPE_BASE: Omit<
       '加入菠菜煮至断生。',
       '最后少量调味即可，适合作为清淡晚餐配汤。',
     ],
-    coverUrl:
-      'https://images.pexels.com/photos/6066050/pexels-photo-6066050.jpeg?cs=srgb&dl=pexels-alesiakozik-6066050.jpg&fm=jpg',
   },
 ];
 
@@ -219,7 +203,7 @@ function normalizeCoverUrlForDisplay(value: string | undefined | null): string {
     const parsedCoverUrl = new URL(coverUrl);
     const apiUrl = new URL(getApiBaseUrl());
     const isLocalStaticCover =
-      parsedCoverUrl.pathname.startsWith('/static/uploads/') &&
+      parsedCoverUrl.pathname.startsWith('/static/') &&
       ['localhost', '127.0.0.1', '10.0.2.2'].includes(parsedCoverUrl.hostname);
     if (isLocalStaticCover) {
       parsedCoverUrl.protocol = apiUrl.protocol;
@@ -276,15 +260,9 @@ function buildSummary(name: string, tags: string[], steps: string[]): string {
 }
 
 function isRecommendationHintText(value: string): boolean {
-  return [
-    '服务器食谱库',
-    '本地食谱库',
-    '搜索意图',
-    '健康档案',
-    '口味偏好',
-    '候选',
-    '命中',
-  ].some((keyword) => value.includes(keyword));
+  return ['服务器食谱库', '本地食谱库', '搜索意图', '健康档案', '口味偏好', '候选', '命中'].some((keyword) =>
+    value.includes(keyword),
+  );
 }
 
 function normalizeRecipeSummary(value: string | undefined | null): string {
@@ -319,44 +297,6 @@ function findDemoRecipeByName(name: string): RecipePost | undefined {
   return DEMO_RECIPE_BY_NAME.get(normalizeNameForCompare(name));
 }
 
-function findRelatedDemoRecipe(
-  name: string,
-  cuisine: string,
-  tags: string[],
-  suitableFor: string[],
-): RecipePost | undefined {
-  const normalizedName = normalizeNameForCompare(name);
-  const tagSet = new Set([...tags, ...suitableFor].map((item) => normalizeNameForCompare(item)));
-  let bestMatch: RecipePost | undefined;
-  let bestScore = -1;
-
-  DEMO_RECIPE_POSTS.forEach((recipe) => {
-    let score = 0;
-    if (normalizeNameForCompare(recipe.cuisine) === normalizeNameForCompare(cuisine)) {
-      score += 2;
-    }
-    recipe.tags.forEach((tag) => {
-      if (tagSet.has(normalizeNameForCompare(tag))) {
-        score += 2;
-      }
-    });
-    recipe.suitableFor.forEach((item) => {
-      if (tagSet.has(normalizeNameForCompare(item))) {
-        score += 1;
-      }
-    });
-    if (normalizedName && normalizeNameForCompare(recipe.name).includes(normalizedName.slice(0, 2))) {
-      score += 1;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = recipe;
-    }
-  });
-
-  return bestScore > 0 ? bestMatch : undefined;
-}
-
 export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
   return recipes.map((recipe, index) => {
     const name = normalizeText(recipe.name) || `食谱 ${index + 1}`;
@@ -365,7 +305,6 @@ export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
     const suitableFor = normalizeTags(recipe.suitable_for);
     const steps = normalizeSteps(recipe.steps);
     const ingredients = normalizeIngredients(recipe.ingredients);
-    const matchedDemoRecipe = findDemoRecipeByName(name) || findRelatedDemoRecipe(name, cuisine, tags, suitableFor);
 
     return {
       id: `library-${recipe.id}`,
@@ -378,10 +317,11 @@ export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
       summary: buildSummary(name, tags, steps),
       ingredients,
       steps,
-      coverUrl: normalizeCoverUrlForDisplay(recipe.cover_url) || matchedDemoRecipe?.coverUrl,
+      coverIndex: index,
+      // 服务端还混入了负编号的演示食谱，它们的样图并非数据库中对应菜品的照片。
+      coverUrl: Number(recipe.id) < 0 ? undefined : normalizeCoverUrlForDisplay(recipe.cover_url) || undefined,
       sourceUrl: normalizeText(recipe.source_url) || undefined,
       sourceProvider: normalizeText(recipe.source_provider) || undefined,
-      coverIndex: Math.abs(Number(recipe.id) || index),
     };
   });
 }
@@ -424,6 +364,7 @@ export function buildRecommendationPosts(
   recommendations: AiRecommendationItem[],
   libraryPosts: RecipePost[],
 ): RecipePost[] {
+  const libraryById = new Map(libraryPosts.map((post) => [post.id, post]));
   const libraryByName = new Map<string, RecipePost>();
   libraryPosts.forEach((post) => {
     const key = normalizeNameForCompare(post.name);
@@ -441,15 +382,13 @@ export function buildRecommendationPosts(
     const suitableFor = normalizeTags(item.suitable_for);
     const ingredients = normalizeRecommendationIngredients(item.ingredients);
     const steps = normalizeRecommendationSteps(item.steps);
-    const coverUrl = normalizeCoverUrlForDisplay(item.cover_url) || undefined;
     const sourceUrl = normalizeText(item.source_url) || undefined;
     const sourceProvider = normalizeText(item.source_provider) || undefined;
-    const matchedLibraryPost = libraryByName.get(normalizedName);
-    const matchedDemoRecipe =
-      source === 'external'
-        ? undefined
-        : findDemoRecipeByName(name) ||
-          findRelatedDemoRecipe(name, normalizeText(item.cuisine), tags, suitableFor);
+    const matchedLibraryPost =
+      item.recipe_id != null
+        ? libraryById.get(`library-${item.recipe_id}`)
+        : libraryByName.get(normalizedName);
+    const matchedDemoRecipe = source === 'external' ? undefined : findDemoRecipeByName(name);
 
     if (matchedLibraryPost && source !== 'external') {
       const nextLibraryScope =
@@ -459,12 +398,11 @@ export function buildRecommendationPosts(
       return {
         ...matchedLibraryPost,
         libraryScope: nextLibraryScope,
-        summary: matchedLibraryPost.summary || normalizeRecipeSummary(item.summary),
+        summary: normalizeRecipeSummary(item.summary) || matchedLibraryPost.summary,
         tags: tags.length > 0 ? tags : matchedLibraryPost.tags,
         suitableFor: suitableFor.length > 0 ? suitableFor : matchedLibraryPost.suitableFor,
         ingredients: ingredients.length > 0 ? ingredients : matchedLibraryPost.ingredients,
         steps: steps.length > 0 ? steps : matchedLibraryPost.steps,
-        coverUrl: coverUrl || matchedLibraryPost.coverUrl,
         sourceUrl: sourceUrl || matchedLibraryPost.sourceUrl,
         sourceProvider: sourceProvider || matchedLibraryPost.sourceProvider,
       };
@@ -494,10 +432,13 @@ export function buildRecommendationPosts(
       summary,
       ingredients: nextIngredients,
       steps: nextSteps,
-      coverUrl: coverUrl || matchedDemoRecipe?.coverUrl,
+      coverIndex: index,
+      coverUrl:
+        source === 'library' && !libraryPosts.length && Number(item.recipe_id) > 0
+          ? normalizeCoverUrlForDisplay(item.cover_url) || undefined
+          : undefined,
       sourceUrl,
       sourceProvider,
-      coverIndex: index,
     };
   });
 }

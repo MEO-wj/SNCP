@@ -66,8 +66,9 @@ export async function analyzeNutrition(token: string, items: Record<string, unkn
   return parseJsonResponse<AiNutritionResult>(resp, '分析失败');
 }
 
-export async function recommendRecipes(token: string, payload: Record<string, unknown>) {
+export async function recommendRecipes(token: string, payload: Record<string, unknown>, signal?: AbortSignal) {
   const resp = await fetch(`${getApiBaseUrl()}/ai/recommend`, {
+    signal,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

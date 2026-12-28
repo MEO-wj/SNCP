@@ -8,7 +8,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { JournalInput } from '@/components/journal-input';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -24,6 +23,7 @@ import {
   X,
 } from 'phosphor-react-native';
 import Svg, { Path } from 'react-native-svg';
+import { JournalInput } from '@/components/journal-input';
 import {
   Figures,
   JournalHeader,
@@ -35,14 +35,16 @@ import {
   RoundKey,
   Tap,
 } from '@/components/journal';
-import { Dish, Sketch } from '@/components/journal-art';
+import { Sketch } from '@/components/journal-art';
 import { FoodPicker, WeightPicker } from '@/components/meal-picker';
+import { RecipeAvatar } from '@/components/recipe-plate';
 import {
   FOOD_CATALOG,
   FOOD_CATEGORIES,
   type FoodCategory,
   type FoodCatalogItem,
 } from '@/constants/food-catalog';
+import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { analyzeNutrition, recognizeFoods } from '@/services/ai';
@@ -528,8 +530,8 @@ export default function AIRecognizeScreen() {
           const calories = Math.round(scaleNutrition(item.nutrition, item.weight_g).calories);
           return (
             <View key={item.local_id} style={[s.rule, { paddingBottom: 12 }]}>
-              <View style={s.row}>
-                {width >= 360 && <Dish name={name} size={42} />}
+              <View style={[s.row, { gap: 8 }]}>
+                <RecipeAvatar />
                 <Tap
                   disabled={busy}
                   style={s.fill}
@@ -539,7 +541,7 @@ export default function AIRecognizeScreen() {
                   }
                 >
                   <Text style={s.heading}>{name}</Text>
-                  <Text style={s.meta}>更换食物 · {calories} 千卡</Text>
+                  <Text style={s.meta}>{width < 360 ? '更换' : '更换食物'} · {calories} 千卡</Text>
                 </Tap>
                 <Tap
                   disabled={busy}
@@ -563,7 +565,7 @@ export default function AIRecognizeScreen() {
                 </Tap>
               </View>
               {(food || item.food_category || item.confidence != null) && (
-                <Text style={[s.meta, { marginLeft: width >= 360 ? 54 : 0 }]}>
+                <Text style={[s.meta, { marginLeft: t.control.roundKey + 8 }]}>
                   {(food ? FOOD_CATEGORY_LABELS[food.category] : item.food_category) || '未分类'}
                   {item.confidence != null ? ` · 置信度 ${Math.round(item.confidence * 100)}%` : ''}
                 </Text>

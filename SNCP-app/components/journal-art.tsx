@@ -1,12 +1,10 @@
 import { Image, StyleSheet, View } from 'react-native';
-import { Coffee, CookingPot, Cookie, Egg, ForkKnife, Leaf } from 'phosphor-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { butterHatch as t } from '@/constants/tokens';
 
 const companion = require('@/assets/butter-hatch/companion.png');
-const food = require('@/assets/butter-hatch/food.png');
 
-// 坐标取自两张原稿。按原图比例裁切，跨页面复用同一份位图缓存。
+// 按原图比例裁切，跨页面复用同一份位图缓存。
 const frames = {
   meal: [50, 15, 670, 490],
   camera: [776, 40, 690, 466],
@@ -53,73 +51,6 @@ export function Sketch({
           }}
         />
       </View>
-    </View>
-  );
-}
-
-const dishes = [
-  /鱼/,
-  /番茄.*蛋|西红柿.*蛋|炒蛋/,
-  /包子|肉包|菜包|馒头/,
-  /面条|面$|米粉/,
-  /鸡胸|鸡排/,
-  /粥|燕麦/,
-];
-
-// 没有对应线稿时用食材或餐具图标，避免给不相关的菜品配上同一道菜。
-function dishIcon(name: string) {
-  if (/汤|羹|炖|锅/.test(name)) return CookingPot;
-  if (/蛋/.test(name)) return Egg;
-  if (/菜|瓜|蔬|笋|菇|沙拉|果/.test(name)) return Leaf;
-  if (/奶|茶|饮|汁|豆浆/.test(name)) return Coffee;
-  if (/饼|糕|面包/.test(name)) return Cookie;
-  return ForkKnife;
-}
-
-export function Dish({ name, size }: { name: string; size: number }) {
-  const Icon = dishIcon(name);
-  const index = dishes.findIndex((pattern) => pattern.test(name));
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size,
-        overflow: 'hidden',
-        backgroundColor: t.colors.sheet,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {index < 0 ? (
-        <View>
-          <View
-            style={{
-              position: 'absolute',
-              backgroundColor: t.colors.butter,
-              borderRadius: size,
-              width: size * 0.54,
-              height: size * 0.54,
-              top: 4,
-              left: 4,
-            }}
-          />
-          <Icon size={size * 0.56} color={t.colors.ink} />
-        </View>
-      ) : (
-        <Image
-          source={food}
-          fadeDuration={0}
-          resizeMode="stretch"
-          style={{
-            position: 'absolute',
-            width: size * 3,
-            height: size * 2,
-            left: -(index % 3) * size,
-            top: -Math.floor(index / 3) * size,
-          }}
-        />
-      )}
     </View>
   );
 }
