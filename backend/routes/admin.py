@@ -11,11 +11,14 @@ from backend.repository.app_update_repository import AppUpdateRepository
 from backend.repository.admin_dashboard_repository import AdminDashboardRepository
 from backend.repository.health_rule_repository import HealthRuleRepository
 from backend.repository.profile_repository import ProfileRepository
+from backend.repository.recipe_repository import RecipeRepository
+from backend.repository.recipe_source_repository import RecipeSourceRepository
 from backend.repository.user_repository import NotFoundError, UserRepository
 from backend.routes.auth import admin_required, webmaster_required
 from backend.services.app_update_service import AppUpdateService
 from backend.services.ai_channel_service import AiChannelService
 from backend.services.ai_gateway_service import AiGatewayService
+from backend.services.recommendation_agent import RecommendationAgent
 from backend.utils.origin_guard import check_admin_origin
 from backend.utils.request_context import get_request_user_id
 from backend.utils.timezone_context import resolve_request_tzinfo
@@ -28,6 +31,9 @@ profile_repo = ProfileRepository()
 user_repo = UserRepository()
 app_update_service = AppUpdateService(config, AppUpdateRepository())
 ai_channel_service = AiChannelService(config)
+recipe_source_repo = RecipeSourceRepository()
+recipe_repo = RecipeRepository()
+recommendation_agent = RecommendationAgent(recipe_repo=recipe_repo, source_repo=recipe_source_repo)
 
 
 def _user_role_labels(roles: list[str] | None) -> list[str]:
@@ -152,7 +158,6 @@ def get_admin_user_detail(user_id: str):
                     "role_labels": _user_role_labels(target_roles),
                 },
                 "profile": profile_repo.get_profile(target_user_id) or {},
-                "goals": profile_repo.get_goals(target_user_id) or {},
                 "permissions": {
                     "viewer_can_manage_roles": "webmaster" in set(viewer_roles),
                     "can_promote_to_admin": can_promote_to_admin,
@@ -424,8 +429,8 @@ def save_ai_pool(pool_kind: str):
 @bp.route("/ai/pools/<pool_kind>", methods=["GET"])
 @admin_required
 def get_ai_pool(pool_kind: str):
-    if pool_kind not in {"text", "vision"}:
-        return jsonify({"error": "pool_kind 仅支持 text 或 vision"}), 400
+    if pool_kind not in {"text", "vision", "embedding"}:
+        return jsonify({"error": "pool_kind 仅支持 text、vision 或 embedding"}), 400
     channels = ai_channel_service.overview()["channels"]
     deployments = [item for channel in channels for item in channel["deployments"] if item["pool_kind"] == pool_kind]
     return jsonify({"pool_kind": pool_kind, "deployments": deployments}), 200
@@ -439,3 +444,79 @@ def get_ai_pool_usage():
     except ValueError:
         days = 30
     return jsonify(ai_channel_service.repository.get_usage(days)), 200
+
+
+@bp.route("/recipe_sources", methods=["GET"])
+@admin_required
+def list_recipe_sources():
+    return jsonify({"sources": recipe_source_repo.list_sources()}), 200
+
+
+@bp.route("/recipe_sources", methods=["POST"])
+@admin_required
+def create_recipe_source():
+    check_admin_origin(config)
+    try:
+        source = recipe_source_repo.create_source(request.get_json(silent=True) or {}, get_request_user_id(request))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"source": source}), 201
+
+
+@bp.route("/recipe_sources/<int:source_id>", methods=["PATCH"])
+@admin_required
+def update_recipe_source(source_id: int):
+    check_admin_origin(config)
+    try:
+        source = recipe_source_repo.update_source(source_id, request.get_json(silent=True) or {})
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if not source:
+        return jsonify({"error": "来源不存在"}), 404
+    return jsonify({"source": source}), 200
+
+
+@bp.route("/recipe_sources/<int:source_id>", methods=["DELETE"])
+@admin_required
+def delete_recipe_source(source_id: int):
+    check_admin_origin(config)
+    if not recipe_source_repo.delete_source(source_id):
+        return jsonify({"error": "来源不存在"}), 404
+    return jsonify({"deleted": True}), 200
+
+
+@bp.route("/recipe_sources/<int:source_id>/crawl", methods=["POST"])
+@admin_required
+def crawl_recipe_source(source_id: int):
+    check_admin_origin(config)
+    data = request.get_json(silent=True) or {}
+    try:
+        keyword = str(data.get("keyword") or "").strip() or None
+        limit = max(1, min(int(data.get("limit") or 5), 10))
+        result = recommendation_agent.crawl_sources([source_id], keyword=keyword, limit=limit)
+    except Exception as exc:
+        return jsonify({"error": f"抓取失败: {exc}"}), 500
+    return jsonify(result), 200
+
+
+@bp.route("/recipe_sources/crawl_all", methods=["POST"])
+@admin_required
+def crawl_all_recipe_sources():
+    check_admin_origin(config)
+    data = request.get_json(silent=True) or {}
+    try:
+        keyword = str(data.get("keyword") or "").strip() or None
+        limit = max(1, min(int(data.get("limit") or 5), 10))
+        result = recommendation_agent.crawl_sources(None, keyword=keyword, limit=limit)
+    except Exception as exc:
+        return jsonify({"error": f"抓取失败: {exc}"}), 500
+    return jsonify(result), 200
+
+
+@bp.route("/recipes/reindex", methods=["POST"])
+@admin_required
+def reindex_recipe_embeddings():
+    check_admin_origin(config)
+    recipes = recipe_repo.list_recipes(scope="server")
+    count = recommendation_agent.index.sync(recipes, recommendation_agent._embed_fn())
+    return jsonify({"indexed": count}), 200

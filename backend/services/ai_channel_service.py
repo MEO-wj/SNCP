@@ -25,6 +25,7 @@ PROVIDER_MODEL_CATALOG = {
         {"id": "glm-4.6", "owned_by": "zhipu", "capabilities": ["text"]},
         {"id": "glm-4.6v", "owned_by": "zhipu", "capabilities": ["vision"]},
         {"id": "glm-4.6v-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
+        {"id": "embedding-3", "owned_by": "zhipu", "capabilities": ["embedding"]},
         {"id": "glm-4.1v-thinking-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
         {"id": "glm-4v-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
         {"id": "glm-ocr", "owned_by": "zhipu", "capabilities": ["vision"]},
@@ -41,6 +42,8 @@ PROVIDER_MODEL_CATALOG = {
     ],
     "openai": [
         {"id": "gpt-5.4", "owned_by": "openai", "capabilities": ["text", "vision"]},
+        {"id": "text-embedding-3-small", "owned_by": "openai", "capabilities": ["embedding"]},
+        {"id": "text-embedding-3-large", "owned_by": "openai", "capabilities": ["embedding"]},
         {"id": "gpt-5-mini", "owned_by": "openai", "capabilities": ["text", "vision"]},
     ],
 }
@@ -115,8 +118,8 @@ class AiChannelService:
         self.repository.save_credential(channel_id, *encrypted, actor_user_id)
 
     def save_pool(self, pool_kind: str, deployments: Any, actor_user_id: UUID | None) -> None:
-        if pool_kind not in {"text", "vision"}:
-            raise ValueError("pool_kind 仅支持 text 或 vision")
+        if pool_kind not in {"text", "vision", "embedding"}:
+            raise ValueError("pool_kind 仅支持 text、vision 或 embedding")
         if not isinstance(deployments, list):
             raise ValueError("deployments 必须是数组")
         normalized = [self._deployment_payload(item) for item in deployments]
@@ -146,8 +149,8 @@ class AiChannelService:
             raise
 
     def test_all_channels(self, pool_kind: str | None = None) -> dict[str, Any]:
-        if pool_kind not in {None, "text", "vision"}:
-            raise ValueError("pool_kind 仅支持 text 或 vision")
+        if pool_kind not in {None, "text", "vision", "embedding"}:
+            raise ValueError("pool_kind 仅支持 text、vision 或 embedding")
         channels = self.overview()["channels"]
         results: list[dict[str, Any]] = []
         passed = 0
@@ -269,6 +272,9 @@ class AiChannelService:
     def _infer_capabilities(model_id: str) -> list[str]:
         normalized = model_id.lower()
         vision_markers = ("vision", "-vl", "_vl", "4v", "4.6v", "ocr", "image")
+        embedding_markers = ("embedding", "embed", "bge", "text-embed")
+        if any(marker in normalized for marker in embedding_markers):
+            return ["embedding"]
         return ["vision"] if any(marker in normalized for marker in vision_markers) else ["text"]
 
     @staticmethod
@@ -285,8 +291,8 @@ class AiChannelService:
             result["provider_type"] = provider
         if creating:
             pool_kind = str(payload.get("pool_kind") or "").strip().lower()
-            if pool_kind not in {"text", "vision"}:
-                raise ValueError("创建渠道时必须指定 text 或 vision 类型")
+            if pool_kind not in {"text", "vision", "embedding"}:
+                raise ValueError("创建渠道时必须指定 text、vision 或 embedding 类型")
             result["pool_kind"] = pool_kind
         elif "pool_kind" in payload:
             raise ValueError("渠道类型创建后不可修改，请新建对应类型的渠道")

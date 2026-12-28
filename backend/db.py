@@ -72,23 +72,7 @@ def init_db() -> None:
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
         """,
-        """
-        CREATE TABLE IF NOT EXISTS nutrition_goals (
-            user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-            calories_min INT,
-            calories_max INT,
-            protein_min INT,
-            protein_max INT,
-            fat_min INT,
-            fat_max INT,
-            carbs_min INT,
-            carbs_max INT,
-            sodium_max INT,
-            sugar_max INT,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        );
-        """,
+        "DROP TABLE IF EXISTS nutrition_goals;",
         """
         CREATE TABLE IF NOT EXISTS meals (
             id BIGSERIAL PRIMARY KEY,
@@ -119,12 +103,14 @@ def init_db() -> None:
         """
         CREATE TABLE IF NOT EXISTS recipes (
             id BIGSERIAL PRIMARY KEY,
-            user_id UUID REFERENCES users(id) ON DELETE CASCADE,
             name TEXT NOT NULL,
             cuisine TEXT,
             cover_url TEXT,
             source_url TEXT,
             source_provider TEXT,
+            source_site_id BIGINT,
+            external_id TEXT,
+            imported_at TIMESTAMPTZ,
             tags TEXT[] NOT NULL DEFAULT '{}',
             ingredients JSONB NOT NULL DEFAULT '[]'::jsonb,
             steps JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -134,12 +120,39 @@ def init_db() -> None:
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
         """,
-        "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;",
         "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS cover_url TEXT;",
         "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS source_url TEXT;",
         "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS source_provider TEXT;",
+        "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS source_site_id BIGINT;",
+        "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS external_id TEXT;",
+        "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS imported_at TIMESTAMPTZ;",
         "CREATE INDEX IF NOT EXISTS recipes_name_idx ON recipes(name);",
-        "CREATE INDEX IF NOT EXISTS recipes_user_idx ON recipes(user_id, updated_at DESC, id DESC);",
+        "ALTER TABLE recipes DROP COLUMN IF EXISTS user_id;",
+        "DROP INDEX IF EXISTS recipes_user_idx;",
+        "CREATE INDEX IF NOT EXISTS recipes_source_site_idx ON recipes(source_site_id);",
+        "CREATE UNIQUE INDEX IF NOT EXISTS recipes_source_external_uidx ON recipes(source_site_id, external_id) WHERE source_site_id IS NOT NULL AND external_id IS NOT NULL;",
+        """
+        CREATE TABLE IF NOT EXISTS recipe_sources (
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            base_url TEXT NOT NULL,
+            source_type TEXT NOT NULL DEFAULT 'html',
+            enabled BOOLEAN NOT NULL DEFAULT true,
+            description TEXT NOT NULL DEFAULT '',
+            created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            CHECK (source_type IN ('themealdb_api', 'html'))
+        );
+        """,
+        """
+        INSERT INTO recipe_sources (name, base_url, source_type, enabled, description) VALUES
+            ('TheMealDB', 'https://www.themealdb.com/api/json/v1/1', 'themealdb_api', true, '公开食谱 API，可作为英文食谱来源'),
+            ('下厨房', 'https://www.xiachufang.com', 'html', false, '中文家庭食谱站点，需配置页面解析规则后启用'),
+            ('美食杰', 'https://www.meishij.net', 'html', false, '中文家常菜谱站点，需配置页面解析规则后启用'),
+            ('心食谱', 'https://www.xinshipu.com', 'html', false, '中文食谱站点，需配置页面解析规则后启用')
+        ON CONFLICT (name) DO NOTHING;
+        """,
         """
         CREATE TABLE IF NOT EXISTS health_rules (
             id BIGSERIAL PRIMARY KEY,
@@ -207,7 +220,7 @@ def init_db() -> None:
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             UNIQUE(name, pool_kind),
-            CHECK (pool_kind IN ('text', 'vision')),
+            CHECK (pool_kind IN ('text', 'vision', 'embedding')),
             CHECK (provider_type IN ('zhipu', 'minimax', 'deepseek', 'openai', 'openai_compatible')),
             CHECK (status IN ('untested', 'healthy', 'degraded', 'disabled'))
         );
@@ -233,7 +246,7 @@ def init_db() -> None:
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             UNIQUE(channel_id, pool_kind, upstream_model),
-            CHECK (pool_kind IN ('text', 'vision')),
+            CHECK (pool_kind IN ('text', 'vision', 'embedding')),
             CHECK (weight > 0),
             CHECK (timeout_seconds BETWEEN 3 AND 300),
             CHECK (max_retries BETWEEN 0 AND 5),
@@ -260,14 +273,15 @@ def init_db() -> None:
         "ALTER TABLE ai_channels ALTER COLUMN pool_kind SET NOT NULL;",
         "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_name_key;",
         "CREATE UNIQUE INDEX IF NOT EXISTS ai_channels_name_pool_kind_key ON ai_channels(name, pool_kind);",
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_pool_kind_check;",
         """
-        DO $$
-        BEGIN
-            ALTER TABLE ai_channels
-            ADD CONSTRAINT ai_channels_pool_kind_check CHECK (pool_kind IN ('text', 'vision'));
-        EXCEPTION
-            WHEN duplicate_object THEN NULL;
-        END $$;
+        ALTER TABLE ai_channels
+        ADD CONSTRAINT ai_channels_pool_kind_check CHECK (pool_kind IN ('text', 'vision', 'embedding'));
+        """,
+        "ALTER TABLE ai_deployments DROP CONSTRAINT IF EXISTS ai_deployments_pool_kind_check;",
+        """
+        ALTER TABLE ai_deployments
+        ADD CONSTRAINT ai_deployments_pool_kind_check CHECK (pool_kind IN ('text', 'vision', 'embedding'));
         """,
         "CREATE INDEX IF NOT EXISTS ai_deployments_pool_idx ON ai_deployments(pool_kind, enabled, priority);",
         """

@@ -118,7 +118,97 @@ class AiGatewayService:
 
         raise AiPoolUnavailableError("所有 AI 部署均不可用：" + "；".join(errors[-4:]))
 
+
+    def embed_texts(self, texts: list[str], *, timeout_seconds: int | None = None) -> dict[str, Any]:
+        """通过 embedding 号池调用 OpenAI 兼容 /embeddings，返回文本向量。"""
+        if not texts:
+            return {"embeddings": [], "model": "", "provider": "embedding"}
+        candidates = self._ordered_candidates(self.repository.get_candidates("embedding"))
+        if not candidates:
+            raise AiPoolUnavailableError("embedding 号池没有可用部署")
+        request_id = str(uuid4())
+        errors: list[str] = []
+        for candidate in candidates:
+            attempts = max(int(candidate.get("max_retries") or 0), 0) + 1
+            for attempt in range(attempts):
+                started = time.monotonic()
+                try:
+                    data, status_code = self._request_embeddings(candidate, texts, timeout_seconds)
+                    latency_ms = int((time.monotonic() - started) * 1000)
+                    items = data.get("data") or []
+                    items = sorted(items, key=lambda item: int(item.get("index") or 0))
+                    vectors = [item["embedding"] for item in items]
+                    if len(vectors) != len(texts):
+                        raise ValueError(f"embedding 数量不匹配: got {len(vectors)}, expected {len(texts)}")
+                    self.repository.mark_attempt(
+                        request_id, int(candidate["id"]), int(candidate["channel_id"]),
+                        success=True, latency_ms=latency_ms, status_code=status_code,
+                    )
+                    return {
+                        "embeddings": vectors,
+                        "model": data.get("model") or candidate["upstream_model"],
+                        "provider": candidate["provider_type"],
+                        "usage": data.get("usage") or {},
+                    }
+                except Exception as exc:
+                    latency_ms = int((time.monotonic() - started) * 1000)
+                    status_code = self.status_code_from_error(exc)
+                    error_code = self.safe_error(exc)
+                    errors.append(f"{candidate['channel_name']}/{candidate['upstream_model']}: {error_code}")
+                    logger.warning("Embedding 调用失败 request=%s deployment=%s attempt=%s: %s", request_id, candidate["id"], attempt + 1, error_code)
+                    if self._is_retryable(exc) and attempt < attempts - 1:
+                        time.sleep(min(0.5 * (2**attempt), 2.0))
+                        continue
+                    self.repository.mark_attempt(
+                        request_id, int(candidate["id"]), int(candidate["channel_id"]),
+                        success=False, latency_ms=latency_ms, status_code=status_code, error_code=error_code,
+                    )
+                    if not self._is_retryable(exc):
+                        raise RuntimeError(error_code) from exc
+                    break
+        raise AiPoolUnavailableError("所有 embedding 部署均不可用：" + "；".join(errors[-4:]))
+
+    def _request_embeddings(
+        self,
+        candidate: dict[str, Any],
+        texts: list[str],
+        timeout_seconds: int | None = None,
+    ) -> tuple[dict[str, Any], int]:
+        api_key = self.credentials.decrypt(
+            int(candidate["channel_id"]),
+            str(candidate["provider_type"]),
+            bytes(candidate["credential_ciphertext"]),
+            bytes(candidate["credential_nonce"]),
+        )
+        response = requests.post(
+            self._embeddings_url(str(candidate["base_url"])),
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": candidate["upstream_model"], "input": texts},
+            timeout=int(timeout_seconds or candidate.get("timeout_seconds") or 60),
+        )
+        if response.status_code >= 400:
+            detail = self._response_error(response)
+            raise requests.HTTPError(f"HTTP {response.status_code}: {detail}", response=response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("embedding 响应不是 JSON 对象")
+        return data, response.status_code
+
+    @staticmethod
+    def _embeddings_url(base_url: str) -> str:
+        normalized = base_url.rstrip("/")
+        return normalized if normalized.endswith("/embeddings") else f"{normalized}/embeddings"
+
     def test_deployment(self, deployment: dict[str, Any], pool_kind: str) -> dict[str, Any]:
+        if pool_kind == "embedding":
+            started = time.monotonic()
+            data, status_code = self._request_embeddings(deployment, ["测试文本"])
+            return {
+                "ok": True,
+                "status_code": status_code,
+                "latency_ms": int((time.monotonic() - started) * 1000),
+                "model": data.get("model") or deployment["upstream_model"],
+            }
         messages: list[dict[str, Any]] = [{"role": "user", "content": "仅返回 JSON：{\"ok\":true}"}]
         if pool_kind == "vision":
             messages[0]["content"] = [
