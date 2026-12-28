@@ -1,6 +1,7 @@
 ARG PYTHON_IMAGE=python:3.11-slim
 FROM ${PYTHON_IMAGE}
-ARG APT_MIRROR=http://mirrors.aliyun.com
+ARG APT_MIRROR=http://mirrors.tuna.tsinghua.edu.cn
+ARG YOLO_EXTRAS="--extra yolo"
 
 WORKDIR /app/backend
 
@@ -21,7 +22,9 @@ RUN set -eux; \
 RUN pip install --no-cache-dir uv -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev --extra yolo --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+RUN uv sync --frozen --no-dev ${YOLO_EXTRAS} --default-index https://pypi.tuna.tsinghua.edu.cn/simple
+# 锁定 CPU 版 torchvision，避免与 PyPI 版本 ABI 不匹配导致 torchvision::nms 缺失
+RUN if [ -n "${YOLO_EXTRAS}" ]; then uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu --no-deps --reinstall "torchvision==0.27.0+cpu"; fi
 
 COPY backend /app/backend
 COPY ai_end /app/ai_end
