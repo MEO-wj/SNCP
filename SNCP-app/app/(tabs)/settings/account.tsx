@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Camera } from 'phosphor-react-native';
 
-import { AmbientBackground } from '@/components/ambient-background';
+import { Page, Primary } from '@/components/journal';
+import { PageHeader } from '@/components/page-header';
 import { Palette } from '@/constants/palette';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
 import { changeMyPassword, fetchMyAccount, updateMyAccount } from '@/services/account';
 import { setUserProfileRaw } from '@/storage/auth-storage';
@@ -17,10 +16,9 @@ import { DISPLAY_NAME_MAX_UNITS, getDisplayNameUnits, trimDisplayNameToMax } fro
 
 export default function AccountDetailScreen() {
   const router = useRouter();
-  const isDark = useColorScheme() === 'dark';
   const token = useAuthToken();
   const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette, isDark), [isDark, palette]);
+  const styles = useMemo(() => createStyles(palette), [palette]);
 
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
@@ -185,166 +183,127 @@ export default function AccountDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.backText}>返回</Text>
-        </Pressable>
-        <Text style={styles.title}>个人信息</Text>
+    <Page contentStyle={{ gap: 22 }}>
+      <PageHeader title="个人信息" onBack={() => router.back()} />
 
-        <View style={styles.card}>
-          <View style={styles.avatarSection}>
-            <Pressable
-              style={({ pressed }) => [styles.avatarPicker, pressed && styles.avatarPickerPressed]}
-              onPress={handlePickAvatar}
-              accessibilityRole="button"
-              accessibilityLabel="选择头像"
-            >
-              {displayAvatarUrl ? (
-                <Image source={{ uri: displayAvatarUrl }} style={styles.avatarImage} contentFit="cover" />
-              ) : (
-                <Text style={styles.avatarText}>{avatarText}</Text>
-              )}
-              <View style={styles.avatarCameraBadge}>
-                <Camera size={16} color={palette.white} weight="bold" />
-              </View>
-            </Pressable>
-            <View style={styles.avatarTextGroup}>
-              <Text style={styles.avatarTitle}>头像</Text>
-              <Text style={styles.avatarHint}>选择后会压缩裁剪再保存</Text>
-            </View>
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>手机号</Text>
-            <TextInput value={phone} editable={false} style={[styles.formInput, styles.disabledInput]} />
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>昵称</Text>
-            <View style={styles.formInputWithCounter}>
-              <TextInput
-                value={displayName}
-                onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
-                style={styles.formInputText}
-                placeholder="请输入昵称"
-                placeholderTextColor={palette.stone400}
-              />
-              <View style={styles.counterBadge}>
-                <Text style={styles.counterText}>
-                  {displayNameUnits}/{DISPLAY_NAME_MAX_UNITS}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <Text style={styles.helperText}>支持修改头像、昵称和登录密码，手机号暂不支持修改。</Text>
-          {profileErrorText ? <Text style={styles.errorText}>{profileErrorText}</Text> : null}
-        </View>
-
-        <Pressable style={styles.primaryButton} onPress={handleSave} disabled={saving}>
-          <Text style={styles.primaryButtonText}>{saving ? '保存中...' : '保存信息'}</Text>
-        </Pressable>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>修改密码</Text>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>当前</Text>
-            <TextInput
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-              style={styles.formInput}
-              placeholder="请输入当前密码"
-              placeholderTextColor={palette.stone400}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>新密码</Text>
-            <TextInput
-              value={newPassword}
-              onChangeText={setNewPassword}
-              style={styles.formInput}
-              placeholder="请输入新密码"
-              placeholderTextColor={palette.stone400}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>确认</Text>
-            <TextInput
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              style={styles.formInput}
-              placeholder="再输入一次新密码"
-              placeholderTextColor={palette.stone400}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <Text style={styles.helperText}>修改后原密码会立即失效，后续登录请使用新密码。</Text>
-          {passwordErrorText ? <Text style={styles.errorText}>{passwordErrorText}</Text> : null}
-          {passwordSuccessText ? <Text style={styles.successText}>{passwordSuccessText}</Text> : null}
-
+      <View style={styles.card}>
+        <View style={styles.avatarSection}>
           <Pressable
-            style={styles.secondaryPrimaryButton}
-            onPress={handleChangePassword}
-            disabled={passwordSaving}
+            style={({ pressed }) => [styles.avatarPicker, pressed && styles.avatarPickerPressed]}
+            onPress={handlePickAvatar}
+            accessibilityRole="button"
+            accessibilityLabel="选择头像"
           >
-            <Text style={styles.secondaryPrimaryButtonText}>
-              {passwordSaving ? '修改中...' : '修改密码'}
-            </Text>
+            {displayAvatarUrl ? (
+              <Image source={{ uri: displayAvatarUrl }} style={styles.avatarImage} contentFit="cover" />
+            ) : (
+              <Text style={styles.avatarText}>{avatarText}</Text>
+            )}
+            <View style={styles.avatarCameraBadge}>
+              <Camera size={16} color={palette.sticker} weight="bold" />
+            </View>
           </Pressable>
+          <View style={styles.avatarTextGroup}>
+            <Text style={styles.avatarTitle}>头像</Text>
+            <Text style={styles.avatarHint}>选择后会压缩裁剪再保存</Text>
+          </View>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>手机号</Text>
+          <TextInput value={phone} editable={false} style={[styles.formInput, styles.disabledInput]} />
+        </View>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>昵称</Text>
+          <View style={styles.formInputWithCounter}>
+            <TextInput
+              value={displayName}
+              onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
+              style={styles.formInputText}
+              placeholder="请输入昵称"
+              placeholderTextColor={palette.secondary}
+            />
+            <View style={styles.counterBadge}>
+              <Text style={styles.counterText}>
+                {displayNameUnits}/{DISPLAY_NAME_MAX_UNITS}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <Text style={styles.helperText}>支持修改头像、昵称和登录密码，手机号暂不支持修改。</Text>
+        {profileErrorText ? <Text style={styles.errorText}>{profileErrorText}</Text> : null}
+      </View>
+
+      <Primary label={saving ? '保存中…' : '保存信息'} onPress={handleSave} busy={saving} />
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>修改密码</Text>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>当前</Text>
+          <TextInput
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            style={styles.formInput}
+            placeholder="请输入当前密码"
+            placeholderTextColor={palette.secondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>新密码</Text>
+          <TextInput
+            value={newPassword}
+            onChangeText={setNewPassword}
+            style={styles.formInput}
+            placeholder="请输入新密码"
+            placeholderTextColor={palette.secondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>确认</Text>
+          <TextInput
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            style={styles.formInput}
+            placeholder="再输入一次新密码"
+            placeholderTextColor={palette.secondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+
+        <Text style={styles.helperText}>修改后原密码会立即失效，后续登录请使用新密码。</Text>
+        {passwordErrorText ? <Text style={styles.errorText}>{passwordErrorText}</Text> : null}
+        {passwordSuccessText ? <Text style={styles.successText}>{passwordSuccessText}</Text> : null}
+
+        <Primary
+          label={passwordSaving ? '修改中…' : '修改密码'}
+          onPress={handleChangePassword}
+          busy={passwordSaving}
+        />
+      </View>
+    </Page>
   );
 }
 
-function createStyles(palette: Palette, isDark: boolean) {
+function createStyles(palette: Palette) {
   return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: palette.surface,
-    },
-    content: {
-      padding: 20,
-      paddingBottom: 32,
-      gap: 16,
-      flexGrow: 1,
-    },
-    backText: {
-      color: palette.blue500,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    title: {
-      fontSize: 22,
-      fontWeight: '800',
-      color: palette.stone900,
-    },
-    card: {
-      backgroundColor: palette.white,
-      borderRadius: 20,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      gap: 14,
-    },
+    card: { gap: 16 },
     cardTitle: {
       fontSize: 16,
       fontWeight: '800',
-      color: palette.stone850,
+      color: palette.ink,
     },
     avatarSection: {
       flexDirection: 'row',
@@ -356,11 +315,11 @@ function createStyles(palette: Palette, isDark: boolean) {
       width: 76,
       height: 76,
       borderRadius: 999,
-      backgroundColor: palette.surfaceWarm,
+      backgroundColor: palette.sheet,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: palette.stone100,
+      borderColor: palette.hairline,
       position: 'relative',
       overflow: 'visible',
     },
@@ -376,7 +335,7 @@ function createStyles(palette: Palette, isDark: boolean) {
     avatarText: {
       fontSize: 28,
       fontWeight: '800',
-      color: palette.stone800,
+      color: palette.ink,
     },
     avatarCameraBadge: {
       position: 'absolute',
@@ -387,9 +346,9 @@ function createStyles(palette: Palette, isDark: boolean) {
       borderRadius: 999,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: palette.orange500,
+      backgroundColor: palette.ink,
       borderWidth: 2,
-      borderColor: palette.white,
+      borderColor: palette.sticker,
     },
     avatarTextGroup: {
       flex: 1,
@@ -398,11 +357,11 @@ function createStyles(palette: Palette, isDark: boolean) {
     avatarTitle: {
       fontSize: 16,
       fontWeight: '800',
-      color: palette.stone850,
+      color: palette.ink,
     },
     avatarHint: {
       fontSize: 12,
-      color: palette.stone500,
+      color: palette.secondary,
       lineHeight: 17,
     },
     formRow: {
@@ -413,40 +372,38 @@ function createStyles(palette: Palette, isDark: boolean) {
     formLabel: {
       width: 68,
       fontSize: 14,
-      color: palette.stone600,
+      color: palette.secondary,
     },
     formInput: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 12,
+      minHeight: 46,
+      borderBottomWidth: 1,
+      borderColor: palette.hairline,
       paddingHorizontal: 10,
       paddingVertical: 8,
-      fontSize: 14,
-      color: palette.stone800,
-      backgroundColor: palette.surfaceWarm,
+      fontSize: 16,
+      color: palette.ink,
     },
     formInputWithCounter: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 12,
+      borderBottomWidth: 1,
+      borderColor: palette.hairline,
+      minHeight: 46,
       paddingHorizontal: 10,
       paddingVertical: 8,
-      backgroundColor: palette.surfaceWarm,
     },
     formInputText: {
       flex: 1,
       fontSize: 14,
-      color: palette.stone800,
+      color: palette.ink,
       paddingVertical: 0,
     },
     disabledInput: {
-      color: palette.stone500,
-      backgroundColor: palette.stone100,
+      color: palette.secondary,
+      backgroundColor: palette.sheet,
     },
     counterBadge: {
       minWidth: 46,
@@ -455,52 +412,29 @@ function createStyles(palette: Palette, isDark: boolean) {
       borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: palette.gold50,
+      backgroundColor: palette.paper,
       borderWidth: 1,
-      borderColor: palette.gold100,
+      borderColor: palette.sheet,
     },
     counterText: {
       fontSize: 11,
       fontWeight: '700',
-      color: palette.orange500,
+      color: palette.ink,
     },
     helperText: {
       marginTop: 2,
       fontSize: 12,
-      color: palette.stone500,
+      color: palette.secondary,
     },
     errorText: {
       marginTop: 2,
       fontSize: 12,
-      color: palette.imperial500,
+      color: palette.error,
     },
     successText: {
       marginTop: 2,
       fontSize: 12,
-      color: palette.green500,
-    },
-    primaryButton: {
-      backgroundColor: isDark ? palette.orange500 : palette.stone900,
-      borderRadius: 18,
-      paddingVertical: 14,
-      alignItems: 'center',
-    },
-    primaryButtonText: {
-      color: isDark ? palette.surface : palette.gold50,
-      fontSize: 16,
-      fontWeight: '700',
-    },
-    secondaryPrimaryButton: {
-      marginTop: 4,
-      backgroundColor: palette.orange500,
-      borderRadius: 16,
-      paddingVertical: 12,
-      alignItems: 'center',
-    },
-    secondaryPrimaryButtonText: {
-      color: palette.white,
-      fontSize: 15,
-      fontWeight: '700',
+      color: palette.green,
     },
   });
 }

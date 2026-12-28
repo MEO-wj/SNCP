@@ -7,7 +7,8 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
+import { getPalette } from '@/constants/palette';
 import { Asset } from 'expo-asset';
 
 import { useAuthTokenState } from '@/hooks/use-auth-token';
@@ -18,7 +19,7 @@ export default function RootLayout() {
   // 设置SEO元数据（组件级别）
   useEffect(() => {
     // 设置title
-    document.title = '柠芯食伴 - 膳食营养助手';
+    document.title = '拧心食伴 - 膳食营养助手';
 
     // 设置meta标签
     const setMeta = (name: string, content: string) => {
@@ -37,11 +38,11 @@ export default function RootLayout() {
     // iOS Web Clip（添加到主屏幕后全屏打开）
     setMeta('apple-mobile-web-app-capable', 'yes');
     setMeta('apple-mobile-web-app-status-bar-style', 'default');
-    setMeta('apple-mobile-web-app-title', '柠芯食伴');
+    setMeta('apple-mobile-web-app-title', '拧心食伴');
 
     // Android/Chrome 等
     setMeta('mobile-web-app-capable', 'yes');
-    setMeta('theme-color', '#ffffff');
+    setMeta('theme-color', '#F0EAD8');
     setMeta('format-detection', 'telephone=no');
 
     // 设置link标签（Web Clip 图标）
@@ -64,12 +65,12 @@ export default function RootLayout() {
       setLink('oareader-icon', 'icon', iconHref);
 
       const manifest = {
-        name: '柠芯食伴',
-        short_name: '柠芯食伴',
+        name: '拧心食伴',
+        short_name: '拧心食伴',
         start_url: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#ffffff',
+        background_color: '#F0EAD8',
+        theme_color: '#F0EAD8',
         icons: [
           { src: iconHref, sizes: '1024x1024', type: 'image/png', purpose: 'any' },
           { src: iconHref, sizes: '1024x1024', type: 'image/png', purpose: 'maskable' },
@@ -77,7 +78,7 @@ export default function RootLayout() {
       };
 
       manifestObjectUrl = URL.createObjectURL(
-        new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' })
+        new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }),
       );
       setLink('oareader-manifest', 'manifest', manifestObjectUrl);
     } catch {
@@ -91,8 +92,7 @@ export default function RootLayout() {
       viewport.name = 'viewport';
       document.head.appendChild(viewport);
     }
-    viewport.content =
-      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    viewport.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
 
     return () => {
       if (manifestObjectUrl) {
@@ -102,6 +102,8 @@ export default function RootLayout() {
   }, []);
 
   const colorScheme = useColorScheme();
+  const palette = getPalette(colorScheme);
+  const reduce = useReducedMotion();
   const router = useRouter();
   const segments = useSegments();
   const { token, isLoading } = useAuthTokenState();
@@ -127,7 +129,7 @@ export default function RootLayout() {
       meta.content = content;
     };
 
-    setMeta('theme-color', colorScheme === 'dark' ? '#151718' : '#ffffff');
+    setMeta('theme-color', colorScheme === 'dark' ? '#24221D' : '#F0EAD8');
     setMeta('apple-mobile-web-app-status-bar-style', colorScheme === 'dark' ? 'black' : 'default');
   }, [colorScheme, isMounted]);
 
@@ -175,21 +177,29 @@ export default function RootLayout() {
 
   if (!isMounted) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#fff' }}>
-        <ActivityIndicator size="large" color="#000" />
+      <View
+        style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.paper }}
+      >
+        <ActivityIndicator size="large" color={palette.ink} />
       </View>
     );
   }
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack initialRouteName="login">
+      <Stack
+        initialRouteName="login"
+        screenOptions={{
+          animation: reduce ? 'none' : 'default',
+          contentStyle: { backgroundColor: palette.paper },
+        }}
+      >
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="recipes/[postId]" options={{ headerShown: false }} />
       </Stack>
-      <StatusBar style="auto" />
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>
   );
 }

@@ -1,6 +1,17 @@
 import { Stack } from 'expo-router';
-import React from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
+import { usePalette } from '@/hooks/use-palette';
 
 export default function SettingsLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const c = usePalette();
+  const reduce = useReducedMotion();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: reduce ? 'none' : 'default',
+        contentStyle: { backgroundColor: c.paper },
+      }}
+    />
+  );
 }

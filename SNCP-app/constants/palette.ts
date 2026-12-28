@@ -1,4 +1,24 @@
-export type Palette = {
+import { butterHatch } from './tokens';
+
+const lightPaper = { ...butterHatch.colors, error: '#983D2E' };
+type PaperPalette = { [K in keyof typeof lightPaper]: string };
+
+// 深色模式保留图版和套印色，只反转纸面与墨色的明暗关系。
+const darkPaper: PaperPalette = {
+  ...lightPaper,
+  paper: '#24221D',
+  sheet: '#302E27',
+  sticker: '#3A372F',
+  ink: '#F7F5EC',
+  warmInk: '#F0EAD8',
+  secondary: '#CFC7B2',
+  faint: '#ABA38C',
+  hairline: '#615C4E',
+  green: '#78D1BA',
+  error: '#FFB6A4',
+};
+
+export type Palette = PaperPalette & {
   surface: string;
   surfaceWarm: string;
   orange500: string;
@@ -34,6 +54,7 @@ export type Palette = {
 };
 
 export const lightColors: Palette = {
+  ...lightPaper,
   surface: '#FFF7F0',
   surfaceWarm: '#FFF1E3',
   orange500: '#FF8C42',
@@ -69,6 +90,7 @@ export const lightColors: Palette = {
 };
 
 export const darkColors: Palette = {
+  ...darkPaper,
   surface: '#171614',
   surfaceWarm: '#1D1916',
   orange500: '#FF8C42',

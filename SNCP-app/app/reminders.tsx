@@ -1,36 +1,36 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-
-import { AmbientBackground } from '@/components/ambient-background';
+import { Note, Page, Primary, Reveal } from '@/components/journal';
 import { PageHeader } from '@/components/page-header';
-import { Palette } from '@/constants/palette';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { usePalette } from '@/hooks/use-palette';
+import { useJournal } from '@/hooks/use-journal';
 import { createReminder, fetchReminders } from '@/services/reminders';
 import type { Reminder } from '@/types/reminder';
+
+function displayType(value: string) {
+  return value === 'meal' ? '用餐' : value;
+}
 
 export default function RemindersScreen() {
   const router = useRouter();
   const token = useAuthToken();
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette), [palette]);
-
+  const { c, s } = useJournal();
   const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [type, setType] = useState('meal');
+  const [type, setType] = useState('用餐');
   const [time, setTime] = useState('08:00');
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    if (!token) {
-      return;
-    }
+    if (!token) return;
     try {
       const res = await fetchReminders(token);
       setReminders(res.reminders || []);
-    } catch (error) {
-      console.error('[Reminders] failed', error);
+    } catch {
+      setError('提醒列表加载失败，请稍后重试。');
     }
   }, [token]);
 
@@ -39,147 +39,82 @@ export default function RemindersScreen() {
   }, [load]);
 
   const handleAdd = async () => {
-    if (!token) {
+    if (!token || busy) return;
+    setMessage('');
+    setError('');
+    if (!type.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) {
+      setError('请填写提醒类型和有效时间，例如 08:00。');
       return;
     }
+    setBusy(true);
     try {
       await createReminder(token, {
-        reminder_type: type,
-        time_of_day: time,
+        reminder_type: type.trim() === '用餐' ? 'meal' : type.trim(),
+        time_of_day: time.trim(),
         note: note || undefined,
         repeat_days: [1, 2, 3, 4, 5, 6, 7],
         enabled: true,
       });
       setNote('');
+      setMessage('提醒已保存');
       await load();
-    } catch (error) {
-      console.error('[Reminders] create failed', error);
+    } catch {
+      setError('提醒保存失败，请稍后再试。');
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <Page contentStyle={{ gap: 22 }}>
       <Stack.Screen options={{ headerShown: false }} />
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <PageHeader
-          title="提醒设置"
-          subtitle="在这里维护每日提醒时间和备注，减少漏餐与忘记记录的情况。"
-          backLabel="返回我的"
-          eyebrow="功能入口"
-          onBack={() => router.back()}
-        />
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>新增提醒</Text>
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>类型</Text>
-            <TextInput value={type} onChangeText={setType} style={styles.formInput} />
+      <PageHeader title="提醒设置" onBack={() => router.back()} />
+      <Note title="新增提醒">
+        <Text style={s.body}>选择每天提醒的时间，给自己留一句话。</Text>
+      </Note>
+      <View>
+        {[
+          { label: '类型', value: type, set: setType, hint: '用餐' },
+          { label: '时间', value: time, set: setTime, hint: '08:00' },
+          { label: '备注', value: note, set: setNote, hint: '选填，例如记得吃早餐' },
+        ].map(({ label, value, set, hint }) => (
+          <View key={label} style={[s.row, s.rule]}>
+            <Text style={s.heading}>{label}</Text>
+            <TextInput
+              accessibilityLabel={label}
+              style={[s.input, s.fill]}
+              value={value}
+              onChangeText={set}
+              placeholder={hint}
+              placeholderTextColor={c.secondary}
+            />
           </View>
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>时间</Text>
-            <TextInput value={time} onChangeText={setTime} style={styles.formInput} />
+        ))}
+      </View>
+      {!!error && (
+        <Text accessibilityRole="alert" style={s.error}>
+          {error}
+        </Text>
+      )}
+      {!!message && (
+        <Reveal>
+          <Text accessibilityLiveRegion="polite" style={{ color: c.green }}>
+            {message}
+          </Text>
+        </Reveal>
+      )}
+      <Primary label={busy ? '正在保存…' : '保存提醒'} busy={busy} onPress={handleAdd} />
+      <Text style={s.section}>已有提醒</Text>
+      {!reminders.length && !error && <Text style={s.body}>暂无提醒。</Text>}
+      {reminders.map((item) => (
+        <View key={item.id} style={[s.row, s.rule, { paddingBottom: 12 }]}>
+          <View style={s.fill}>
+            <Text style={s.heading}>{displayType(item.reminder_type)}</Text>
+            {!!item.note && <Text style={s.body}>{item.note}</Text>}
           </View>
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>备注</Text>
-            <TextInput value={note} onChangeText={setNote} style={styles.formInput} />
-          </View>
-          <Pressable style={styles.primaryButton} onPress={handleAdd}>
-            <Text style={styles.primaryButtonText}>保存提醒</Text>
-          </Pressable>
+          <Text style={s.title}>{item.time_of_day.slice(0, 5)}</Text>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>已有提醒</Text>
-          {reminders.length === 0 ? (
-            <Text style={styles.emptyText}>暂无提醒，请先添加。</Text>
-          ) : (
-            reminders.map((item) => (
-              <View key={item.id} style={styles.reminderItem}>
-                <Text style={styles.reminderText}>{item.reminder_type}</Text>
-                <Text style={styles.reminderTime}>{item.time_of_day}</Text>
-              </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      ))}
+    </Page>
   );
-}
-
-function createStyles(palette: Palette) {
-  return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: palette.surface,
-    },
-    content: {
-      padding: 20,
-      gap: 16,
-      flexGrow: 1,
-    },
-    card: {
-      backgroundColor: palette.white,
-      borderRadius: 20,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      gap: 12,
-    },
-    cardTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: palette.stone800,
-    },
-    formRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    formLabel: {
-      width: 60,
-      fontSize: 14,
-      color: palette.stone600,
-    },
-    formInput: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 12,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-      fontSize: 14,
-      color: palette.stone800,
-      backgroundColor: palette.surfaceWarm,
-    },
-    primaryButton: {
-      backgroundColor: palette.stone900,
-      borderRadius: 16,
-      paddingVertical: 12,
-      alignItems: 'center',
-    },
-    primaryButtonText: {
-      color: palette.gold50,
-      fontWeight: '700',
-    },
-    emptyText: {
-      color: palette.stone500,
-      fontSize: 14,
-    },
-    reminderItem: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      paddingVertical: 8,
-      borderBottomWidth: 1,
-      borderBottomColor: palette.stone100,
-    },
-    reminderText: {
-      fontSize: 14,
-      color: palette.stone700,
-    },
-    reminderTime: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: palette.stone900,
-    },
-  });
 }

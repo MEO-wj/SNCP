@@ -1,9 +1,10 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import { AmbientBackground } from '@/components/ambient-background';
+import { Page, Primary } from '@/components/journal';
+import { PageHeader } from '@/components/page-header';
 import { GBD_CHRONIC_DISEASE_TREE, type GbdChronicDiseaseNode } from '@/constants/gbd-chronic-diseases';
 import { Palette } from '@/constants/palette';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -42,10 +43,12 @@ function normalizeKeyword(value: string) {
 export default function ProfileDetailScreen() {
   const router = useRouter();
   const token = useAuthToken();
+  const reduce = useReducedMotion();
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
 
   const [profile, setProfile] = useState<HealthProfile>({});
+  const [errorText, setErrorText] = useState('');
   const [saving, setSaving] = useState(false);
   const [yearPickerVisible, setYearPickerVisible] = useState(false);
   const [pendingYear, setPendingYear] = useState<number | undefined>(undefined);
@@ -114,7 +117,10 @@ export default function ProfileDetailScreen() {
   }, []);
 
   const selectedChronicItems = useMemo(
-    () => selectedChronicIds.map((id) => chronicIndex.idToNode.get(id)).filter(Boolean) as GbdChronicDiseaseNode[],
+    () =>
+      selectedChronicIds
+        .map((id) => chronicIndex.idToNode.get(id))
+        .filter(Boolean) as GbdChronicDiseaseNode[],
     [selectedChronicIds, chronicIndex.idToNode],
   );
 
@@ -156,13 +162,16 @@ export default function ProfileDetailScreen() {
     return rows;
   }, [expandedChronicIds]);
 
-  const hasAnyChronicSelected = hasNoChronicDisease || selectedChronicIds.length > 0 || legacyChronicNames.length > 0;
+  const hasAnyChronicSelected =
+    hasNoChronicDisease || selectedChronicIds.length > 0 || legacyChronicNames.length > 0;
 
   useEffect(() => {
     const selectedNames = selectedChronicIds
       .map((id) => chronicIndex.idToNode.get(id)?.name)
       .filter(Boolean) as string[];
-    const nextConditions = hasNoChronicDisease ? [NO_CHRONIC_DISEASE_LABEL] : [...selectedNames, ...legacyChronicNames];
+    const nextConditions = hasNoChronicDisease
+      ? [NO_CHRONIC_DISEASE_LABEL]
+      : [...selectedNames, ...legacyChronicNames];
     setProfile((prev) => {
       const current = prev.chronic_conditions || [];
       const isSame =
@@ -193,33 +202,34 @@ export default function ProfileDetailScreen() {
         sourceNames
           .filter((name) => name !== NO_CHRONIC_DISEASE_LABEL)
           .forEach((name) => {
-          const id = chronicIndex.normalizedNameToId.get(normalizeKeyword(name));
-          if (!id) {
-            unknownNames.push(name);
-            return;
-          }
-          if (!matchedIds.includes(id)) {
-            matchedIds.push(id);
-          }
-        });
+            const id = chronicIndex.normalizedNameToId.get(normalizeKeyword(name));
+            if (!id) {
+              unknownNames.push(name);
+              return;
+            }
+            if (!matchedIds.includes(id)) {
+              matchedIds.push(id);
+            }
+          });
         setSelectedChronicIds(matchedIds);
         setLegacyChronicNames(unknownNames);
         setHasNoChronicDisease(hasNoneSelected);
       })
-      .catch(() => {});
+      .catch(() => setErrorText('健康档案加载失败，请返回后重试。'));
   }, [token, chronicIndex.normalizedNameToId]);
 
   const handleSave = async () => {
     if (!token) {
       return;
     }
+    setErrorText('');
     setSaving(true);
     try {
       const res = await updateProfile(profile, token);
       setProfile(res.profile || {});
       router.back();
     } catch (error) {
-      console.error('[Profile] save failed', error);
+      setErrorText(error instanceof Error ? error.message : '档案保存失败，请稍后重试。');
     } finally {
       setSaving(false);
     }
@@ -315,124 +325,115 @@ export default function ProfileDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.backText}>返回</Text>
-        </Pressable>
-        <Text style={styles.title}>健康档案</Text>
+    <Page contentStyle={{ gap: 22 }}>
+      <PageHeader title="健康档案" onBack={() => router.back()} />
 
-        <View style={styles.card}>
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>性别</Text>
-            <View style={styles.optionGroup}>
-              {GENDER_OPTIONS.map((option) => {
-                const active = profile.gender === option;
-                return (
-                  <Pressable
-                    key={option}
-                    style={[styles.optionChip, active && styles.optionChipActive]}
-                    onPress={() => setProfile((prev) => ({ ...prev, gender: option }))}
-                  >
-                    <Text style={[styles.optionChipText, active && styles.optionChipTextActive]}>
-                      {option}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>出生年份</Text>
-            <Pressable style={styles.formPicker} onPress={openYearPicker}>
-              <Text style={profile.birth_year ? styles.formPickerValue : styles.formPickerPlaceholder}>
-                {profile.birth_year ? String(profile.birth_year) : '请选择出生年份'}
-              </Text>
-              <Text style={styles.formPickerArrow}>›</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>身高(cm)</Text>
-            <TextInput
-              style={styles.formInput}
-              value={profile.height_cm ? String(profile.height_cm) : ''}
-              onChangeText={(text) =>
-                setProfile((prev) => ({ ...prev, height_cm: Number(text) || undefined }))
-              }
-              keyboardType="numeric"
-              placeholder="例如 165"
-              placeholderTextColor={palette.stone400}
-            />
-          </View>
-
-          <View style={styles.formRow}>
-            <Text style={styles.formLabel}>体重(kg)</Text>
-            <TextInput
-              style={styles.formInput}
-              value={profile.weight_kg ? String(profile.weight_kg) : ''}
-              onChangeText={(text) =>
-                setProfile((prev) => ({ ...prev, weight_kg: Number(text) || undefined }))
-              }
-              keyboardType="numeric"
-              placeholder="例如 60"
-              placeholderTextColor={palette.stone400}
-            />
-          </View>
-
-          <View style={styles.sectionBlock}>
-            <Text style={styles.formLabel}>慢性病标签</Text>
-            <View style={styles.tagGroup}>
-              {hasNoChronicDisease ? (
-                <Pressable style={styles.tagChipNone} onPress={toggleNoChronicDisease}>
-                  <Text style={styles.tagChipNoneText}>{NO_CHRONIC_DISEASE_LABEL}</Text>
-                  <Text style={styles.tagChipRemoveText}>×</Text>
-                </Pressable>
-              ) : null}
-
-              {selectedChronicItems.map((item) => (
+      <View style={styles.card}>
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>性别</Text>
+          <View style={styles.optionGroup}>
+            {GENDER_OPTIONS.map((option) => {
+              const active = profile.gender === option;
+              return (
                 <Pressable
-                  key={item.id}
-                  style={styles.tagChipActive}
-                  onPress={() => toggleChronicById(item.id)}
+                  key={option}
+                  style={[styles.optionChip, active && styles.optionChipActive]}
+                  onPress={() => setProfile((prev) => ({ ...prev, gender: option }))}
                 >
-                  <Text style={styles.tagChipActiveText}>{item.name}</Text>
-                  <Text style={styles.tagChipRemoveText}>×</Text>
+                  <Text style={[styles.optionChipText, active && styles.optionChipTextActive]}>{option}</Text>
                 </Pressable>
-              ))}
-
-              {legacyChronicNames.map((item) => (
-                <Pressable
-                  key={`legacy-${item}`}
-                  style={styles.tagChipLegacy}
-                  onPress={() => removeLegacyChronicName(item)}
-                >
-                  <Text style={styles.tagChipLegacyText}>{item}</Text>
-                  <Text style={styles.tagChipRemoveText}>×</Text>
-                </Pressable>
-              ))}
-
-              <Pressable
-                style={[styles.addTagChip, !hasAnyChronicSelected && styles.addTagChipOnly]}
-                onPress={() => setChronicPickerVisible(true)}
-              >
-                <Text style={styles.addTagChipText}>{hasAnyChronicSelected ? '＋ 添加慢性病' : '＋'}</Text>
-              </Pressable>
-            </View>
+              );
+            })}
           </View>
         </View>
 
-        <Pressable style={styles.primaryButton} onPress={handleSave} disabled={saving}>
-          <Text style={styles.primaryButtonText}>{saving ? '保存中...' : '保存档案'}</Text>
-        </Pressable>
-      </ScrollView>
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>出生年份</Text>
+          <Pressable style={styles.formPicker} onPress={openYearPicker}>
+            <Text style={profile.birth_year ? styles.formPickerValue : styles.formPickerPlaceholder}>
+              {profile.birth_year ? String(profile.birth_year) : '请选择出生年份'}
+            </Text>
+            <Text style={styles.formPickerArrow}>›</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>身高（厘米）</Text>
+          <TextInput
+            style={styles.formInput}
+            value={profile.height_cm ? String(profile.height_cm) : ''}
+            onChangeText={(text) => setProfile((prev) => ({ ...prev, height_cm: Number(text) || undefined }))}
+            keyboardType="numeric"
+            placeholder="例如 165"
+            placeholderTextColor={palette.secondary}
+          />
+        </View>
+
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>体重（千克）</Text>
+          <TextInput
+            style={styles.formInput}
+            value={profile.weight_kg ? String(profile.weight_kg) : ''}
+            onChangeText={(text) => setProfile((prev) => ({ ...prev, weight_kg: Number(text) || undefined }))}
+            keyboardType="numeric"
+            placeholder="例如 60"
+            placeholderTextColor={palette.secondary}
+          />
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={styles.formLabel}>慢性病标签</Text>
+          <View style={styles.tagGroup}>
+            {hasNoChronicDisease ? (
+              <Pressable style={styles.tagChipNone} onPress={toggleNoChronicDisease}>
+                <Text style={styles.tagChipNoneText}>{NO_CHRONIC_DISEASE_LABEL}</Text>
+                <Text style={styles.tagChipRemoveText}>×</Text>
+              </Pressable>
+            ) : null}
+
+            {selectedChronicItems.map((item) => (
+              <Pressable
+                key={item.id}
+                style={styles.tagChipActive}
+                onPress={() => toggleChronicById(item.id)}
+              >
+                <Text style={styles.tagChipActiveText}>{item.name}</Text>
+                <Text style={styles.tagChipRemoveText}>×</Text>
+              </Pressable>
+            ))}
+
+            {legacyChronicNames.map((item) => (
+              <Pressable
+                key={`legacy-${item}`}
+                style={styles.tagChipLegacy}
+                onPress={() => removeLegacyChronicName(item)}
+              >
+                <Text style={styles.tagChipLegacyText}>{item}</Text>
+                <Text style={styles.tagChipRemoveText}>×</Text>
+              </Pressable>
+            ))}
+
+            <Pressable
+              style={[styles.addTagChip, !hasAnyChronicSelected && styles.addTagChipOnly]}
+              onPress={() => setChronicPickerVisible(true)}
+            >
+              <Text style={styles.addTagChipText}>{hasAnyChronicSelected ? '＋ 添加慢性病' : '＋'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      {!!errorText && (
+        <Text accessibilityRole="alert" style={{ color: palette.error }}>
+          {errorText}
+        </Text>
+      )}
+      <Primary label={saving ? '保存中…' : '保存档案'} onPress={handleSave} busy={saving} />
 
       <Modal
         visible={yearPickerVisible}
         transparent
-        animationType="fade"
+        animationType={reduce ? 'none' : 'fade'}
         onRequestClose={() => setYearPickerVisible(false)}
       >
         <View style={styles.modalMask}>
@@ -529,7 +530,7 @@ export default function ProfileDetailScreen() {
       <Modal
         visible={chronicPickerVisible}
         transparent
-        animationType="fade"
+        animationType={reduce ? 'none' : 'fade'}
         onRequestClose={() => setChronicPickerVisible(false)}
       >
         <View style={styles.modalMask}>
@@ -548,7 +549,7 @@ export default function ProfileDetailScreen() {
                 value={chronicSearchKeyword}
                 onChangeText={setChronicSearchKeyword}
                 placeholder="搜索慢性病名称"
-                placeholderTextColor={palette.stone400}
+                placeholderTextColor={palette.secondary}
               />
               {chronicSearchKeyword ? (
                 <Pressable onPress={() => setChronicSearchKeyword('')}>
@@ -562,7 +563,12 @@ export default function ProfileDetailScreen() {
               onPress={toggleNoChronicDisease}
             >
               <View style={[styles.selectMarker, hasNoChronicDisease && styles.selectMarkerActive]} />
-              <Text style={[styles.noneChronicButtonText, hasNoChronicDisease && styles.noneChronicButtonTextActive]}>
+              <Text
+                style={[
+                  styles.noneChronicButtonText,
+                  hasNoChronicDisease && styles.noneChronicButtonTextActive,
+                ]}
+              >
                 {NO_CHRONIC_DISEASE_LABEL}
               </Text>
             </Pressable>
@@ -582,7 +588,9 @@ export default function ProfileDetailScreen() {
                       >
                         <View style={[styles.selectMarker, selected && styles.selectMarkerActive]} />
                         <View style={styles.searchResultTextWrap}>
-                          <Text style={[styles.searchResultTitle, selected && styles.searchResultTitleActive]}>
+                          <Text
+                            style={[styles.searchResultTitle, selected && styles.searchResultTitleActive]}
+                          >
                             {item.name}
                           </Text>
                           <Text style={styles.searchResultPath} numberOfLines={1}>
@@ -597,7 +605,10 @@ export default function ProfileDetailScreen() {
                 visibleChronicTreeRows.map((row) => {
                   const selected = selectedChronicIds.includes(row.id);
                   return (
-                    <View key={`tree-${row.id}`} style={[styles.treeRow, { paddingLeft: 8 + row.depth * 16 }]}>
+                    <View
+                      key={`tree-${row.id}`}
+                      style={[styles.treeRow, { paddingLeft: 8 + row.depth * 16 }]}
+                    >
                       {row.hasChildren ? (
                         <Pressable style={styles.expandButton} onPress={() => toggleChronicExpanded(row.id)}>
                           <Text style={styles.expandButtonText}>{row.expanded ? '⌄' : '›'}</Text>
@@ -607,7 +618,9 @@ export default function ProfileDetailScreen() {
                       )}
                       <Pressable style={styles.treeSelectArea} onPress={() => toggleChronicById(row.id)}>
                         <View style={[styles.selectMarker, selected && styles.selectMarkerActive]} />
-                        <Text style={[styles.treeRowText, selected && styles.treeRowTextActive]}>{row.name}</Text>
+                        <Text style={[styles.treeRowText, selected && styles.treeRowTextActive]}>
+                          {row.name}
+                        </Text>
                       </Pressable>
                     </View>
                   );
@@ -617,7 +630,8 @@ export default function ProfileDetailScreen() {
 
             <View style={styles.chronicFooter}>
               <Text style={styles.chronicFooterText}>
-                已选 {selectedChronicIds.length + legacyChronicNames.length + (hasNoChronicDisease ? 1 : 0)} 项
+                已选 {selectedChronicIds.length + legacyChronicNames.length + (hasNoChronicDisease ? 1 : 0)}{' '}
+                项
               </Text>
               <View style={styles.chronicFooterActions}>
                 <Pressable style={styles.footerGhostButton} onPress={clearChronicSelection}>
@@ -631,40 +645,13 @@ export default function ProfileDetailScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </Page>
   );
 }
 
 function createStyles(palette: Palette) {
   return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: palette.surface,
-    },
-    content: {
-      padding: 20,
-      paddingBottom: 32,
-      gap: 16,
-      flexGrow: 1,
-    },
-    backText: {
-      color: palette.blue500,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    title: {
-      fontSize: 22,
-      fontWeight: '800',
-      color: palette.stone900,
-    },
-    card: {
-      backgroundColor: palette.white,
-      borderRadius: 20,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      gap: 10,
-    },
+    card: { gap: 16 },
     formRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -674,9 +661,9 @@ function createStyles(palette: Palette) {
       gap: 10,
     },
     formLabel: {
-      width: 80,
+      width: 86,
       fontSize: 14,
-      color: palette.stone600,
+      color: palette.secondary,
     },
     optionGroup: {
       flex: 1,
@@ -687,59 +674,57 @@ function createStyles(palette: Palette) {
       flex: 1,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
+      borderColor: palette.hairline,
+      backgroundColor: palette.sheet,
       paddingVertical: 9,
       alignItems: 'center',
       justifyContent: 'center',
     },
     optionChipActive: {
-      backgroundColor: palette.stone900,
-      borderColor: palette.stone900,
+      backgroundColor: palette.ink,
+      borderColor: palette.ink,
     },
     optionChipText: {
       fontSize: 13,
       fontWeight: '700',
-      color: palette.stone600,
+      color: palette.secondary,
     },
     optionChipTextActive: {
-      color: palette.white,
+      color: palette.sticker,
     },
     formInput: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 12,
+      minHeight: 46,
+      borderBottomWidth: 1,
+      borderColor: palette.hairline,
       paddingHorizontal: 10,
       paddingVertical: 8,
-      fontSize: 14,
-      color: palette.stone800,
-      backgroundColor: palette.surfaceWarm,
+      fontSize: 16,
+      color: palette.ink,
     },
     formPicker: {
       flex: 1,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 12,
+      minHeight: 46,
+      borderBottomWidth: 1,
+      borderColor: palette.hairline,
       paddingHorizontal: 12,
       paddingVertical: 10,
-      backgroundColor: palette.surfaceWarm,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
     formPickerValue: {
       fontSize: 14,
-      color: palette.stone800,
+      color: palette.ink,
       fontWeight: '600',
     },
     formPickerPlaceholder: {
       fontSize: 14,
-      color: palette.stone400,
+      color: palette.secondary,
     },
     formPickerArrow: {
       fontSize: 20,
-      color: palette.stone400,
+      color: palette.secondary,
       lineHeight: 20,
     },
     tagGroup: {
@@ -750,8 +735,8 @@ function createStyles(palette: Palette) {
     tagChipActive: {
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: palette.gold300,
-      backgroundColor: palette.gold100,
+      borderColor: palette.faint,
+      backgroundColor: palette.sheet,
       paddingHorizontal: 12,
       paddingVertical: 7,
       flexDirection: 'row',
@@ -760,14 +745,14 @@ function createStyles(palette: Palette) {
     },
     tagChipActiveText: {
       fontSize: 13,
-      color: palette.stone900,
+      color: palette.ink,
       fontWeight: '700',
     },
     tagChipLegacy: {
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: palette.stone300,
-      backgroundColor: palette.stone100,
+      borderColor: palette.faint,
+      backgroundColor: palette.hairline,
       paddingHorizontal: 12,
       paddingVertical: 7,
       flexDirection: 'row',
@@ -776,14 +761,14 @@ function createStyles(palette: Palette) {
     },
     tagChipLegacyText: {
       fontSize: 13,
-      color: palette.stone700,
+      color: palette.warmInk,
       fontWeight: '600',
     },
     tagChipNone: {
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: palette.green500,
-      backgroundColor: '#EAF8EA',
+      borderColor: palette.ink,
+      backgroundColor: palette.sheet,
       paddingHorizontal: 12,
       paddingVertical: 7,
       flexDirection: 'row',
@@ -792,19 +777,19 @@ function createStyles(palette: Palette) {
     },
     tagChipNoneText: {
       fontSize: 13,
-      color: palette.green500,
+      color: palette.ink,
       fontWeight: '700',
     },
     tagChipRemoveText: {
       fontSize: 14,
-      color: palette.stone500,
+      color: palette.secondary,
       lineHeight: 14,
     },
     addTagChip: {
       borderRadius: 999,
       borderWidth: 1,
-      borderColor: palette.stone300,
-      backgroundColor: palette.surfaceWarm,
+      borderColor: palette.faint,
+      backgroundColor: palette.sheet,
       paddingHorizontal: 12,
       paddingVertical: 7,
       alignItems: 'center',
@@ -816,18 +801,7 @@ function createStyles(palette: Palette) {
     },
     addTagChipText: {
       fontSize: 13,
-      color: palette.stone700,
-      fontWeight: '700',
-    },
-    primaryButton: {
-      backgroundColor: palette.stone900,
-      borderRadius: 18,
-      paddingVertical: 14,
-      alignItems: 'center',
-    },
-    primaryButtonText: {
-      color: palette.gold50,
-      fontSize: 16,
+      color: palette.warmInk,
       fontWeight: '700',
     },
     modalMask: {
@@ -840,10 +814,10 @@ function createStyles(palette: Palette) {
       ...StyleSheet.absoluteFillObject,
     },
     yearModalCard: {
-      backgroundColor: palette.white,
+      backgroundColor: palette.sticker,
       borderRadius: 20,
       borderWidth: 1,
-      borderColor: palette.stone100,
+      borderColor: palette.hairline,
       maxHeight: '68%',
       padding: 16,
       gap: 12,
@@ -856,19 +830,19 @@ function createStyles(palette: Palette) {
     modalTitle: {
       fontSize: 16,
       fontWeight: '800',
-      color: palette.stone900,
+      color: palette.ink,
     },
     modalCloseText: {
       fontSize: 13,
-      color: palette.blue500,
+      color: palette.ink,
       fontWeight: '600',
     },
     yearWheelContainer: {
       height: YEAR_ITEM_HEIGHT * 5,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
+      borderColor: palette.hairline,
+      backgroundColor: palette.sheet,
       overflow: 'hidden',
     },
     yearWheelContent: {
@@ -880,15 +854,15 @@ function createStyles(palette: Palette) {
       justifyContent: 'center',
     },
     yearWheelItemActive: {
-      backgroundColor: palette.gold100,
+      backgroundColor: palette.sheet,
     },
     yearWheelItemText: {
       fontSize: 18,
-      color: palette.stone500,
+      color: palette.secondary,
       fontWeight: '600',
     },
     yearWheelItemTextActive: {
-      color: palette.stone900,
+      color: palette.ink,
       fontWeight: '800',
     },
     yearWheelCenterMask: {
@@ -899,11 +873,11 @@ function createStyles(palette: Palette) {
       height: YEAR_ITEM_HEIGHT,
       borderTopWidth: 1,
       borderBottomWidth: 1,
-      borderColor: palette.gold300,
+      borderColor: palette.faint,
     },
     yearPreviewText: {
       fontSize: 13,
-      color: palette.stone600,
+      color: palette.secondary,
       textAlign: 'center',
       fontWeight: '600',
     },
@@ -915,28 +889,28 @@ function createStyles(palette: Palette) {
       flex: 1,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.stone100,
+      borderColor: palette.hairline,
+      backgroundColor: palette.hairline,
       paddingVertical: 10,
       alignItems: 'center',
     },
     modalActionButtonPrimary: {
-      backgroundColor: palette.stone900,
-      borderColor: palette.stone900,
+      backgroundColor: palette.ink,
+      borderColor: palette.ink,
     },
     modalActionButtonText: {
       fontSize: 13,
-      color: palette.stone600,
+      color: palette.secondary,
       fontWeight: '700',
     },
     modalActionButtonTextPrimary: {
-      color: palette.gold50,
+      color: palette.paper,
     },
     chronicModalCard: {
-      backgroundColor: palette.white,
+      backgroundColor: palette.sticker,
       borderRadius: 20,
       borderWidth: 1,
-      borderColor: palette.stone100,
+      borderColor: palette.hairline,
       maxHeight: '80%',
       padding: 16,
       gap: 12,
@@ -944,8 +918,8 @@ function createStyles(palette: Palette) {
     searchBox: {
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
+      borderColor: palette.hairline,
+      backgroundColor: palette.sheet,
       paddingHorizontal: 10,
       paddingVertical: 6,
       flexDirection: 'row',
@@ -955,19 +929,19 @@ function createStyles(palette: Palette) {
     searchInput: {
       flex: 1,
       fontSize: 14,
-      color: palette.stone800,
+      color: palette.ink,
       paddingVertical: 4,
     },
     searchClearText: {
       fontSize: 12,
-      color: palette.stone500,
+      color: palette.secondary,
       fontWeight: '600',
     },
     noneChronicButton: {
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: palette.stone200,
-      backgroundColor: palette.surfaceWarm,
+      borderColor: palette.hairline,
+      backgroundColor: palette.sheet,
       paddingHorizontal: 12,
       paddingVertical: 10,
       flexDirection: 'row',
@@ -975,30 +949,30 @@ function createStyles(palette: Palette) {
       gap: 10,
     },
     noneChronicButtonActive: {
-      borderColor: palette.green500,
-      backgroundColor: '#EAF8EA',
+      borderColor: palette.ink,
+      backgroundColor: palette.sheet,
     },
     noneChronicButtonText: {
       fontSize: 14,
-      color: palette.stone700,
+      color: palette.warmInk,
       fontWeight: '700',
     },
     noneChronicButtonTextActive: {
-      color: palette.green500,
+      color: palette.ink,
     },
     chronicList: {
       maxHeight: 380,
       borderWidth: 1,
-      borderColor: palette.stone100,
+      borderColor: palette.hairline,
       borderRadius: 12,
-      backgroundColor: palette.surfaceWarm,
+      backgroundColor: palette.sheet,
     },
     chronicListContent: {
       paddingVertical: 8,
     },
     emptySearchText: {
       fontSize: 13,
-      color: palette.stone500,
+      color: palette.secondary,
       textAlign: 'center',
       paddingVertical: 20,
     },
@@ -1016,7 +990,7 @@ function createStyles(palette: Palette) {
     },
     expandButtonText: {
       fontSize: 14,
-      color: palette.stone500,
+      color: palette.secondary,
       fontWeight: '700',
       lineHeight: 14,
     },
@@ -1036,20 +1010,20 @@ function createStyles(palette: Palette) {
       height: 16,
       borderRadius: 4,
       borderWidth: 1,
-      borderColor: palette.stone300,
-      backgroundColor: palette.white,
+      borderColor: palette.faint,
+      backgroundColor: palette.sticker,
     },
     selectMarkerActive: {
-      backgroundColor: palette.stone900,
-      borderColor: palette.stone900,
+      backgroundColor: palette.ink,
+      borderColor: palette.ink,
     },
     treeRowText: {
       fontSize: 13,
-      color: palette.stone700,
+      color: palette.warmInk,
       flex: 1,
     },
     treeRowTextActive: {
-      color: palette.stone900,
+      color: palette.ink,
       fontWeight: '700',
     },
     searchResultRow: {
@@ -1059,10 +1033,10 @@ function createStyles(palette: Palette) {
       paddingHorizontal: 10,
       paddingVertical: 8,
       borderBottomWidth: 1,
-      borderBottomColor: palette.stone100,
+      borderBottomColor: palette.hairline,
     },
     searchResultRowActive: {
-      backgroundColor: palette.gold50,
+      backgroundColor: palette.paper,
     },
     searchResultTextWrap: {
       flex: 1,
@@ -1070,16 +1044,16 @@ function createStyles(palette: Palette) {
     },
     searchResultTitle: {
       fontSize: 13,
-      color: palette.stone800,
+      color: palette.ink,
       fontWeight: '600',
     },
     searchResultTitleActive: {
-      color: palette.stone900,
+      color: palette.ink,
       fontWeight: '700',
     },
     searchResultPath: {
       fontSize: 11,
-      color: palette.stone500,
+      color: palette.secondary,
     },
     chronicFooter: {
       flexDirection: 'row',
@@ -1089,7 +1063,7 @@ function createStyles(palette: Palette) {
     },
     chronicFooterText: {
       fontSize: 12,
-      color: palette.stone600,
+      color: palette.secondary,
       fontWeight: '600',
     },
     chronicFooterActions: {
@@ -1099,25 +1073,25 @@ function createStyles(palette: Palette) {
     footerGhostButton: {
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: palette.stone200,
+      borderColor: palette.hairline,
       paddingHorizontal: 12,
       paddingVertical: 8,
-      backgroundColor: palette.stone100,
+      backgroundColor: palette.hairline,
     },
     footerGhostButtonText: {
       fontSize: 12,
-      color: palette.stone600,
+      color: palette.secondary,
       fontWeight: '700',
     },
     footerPrimaryButton: {
       borderRadius: 10,
       paddingHorizontal: 14,
       paddingVertical: 8,
-      backgroundColor: palette.stone900,
+      backgroundColor: palette.ink,
     },
     footerPrimaryButtonText: {
       fontSize: 12,
-      color: palette.gold50,
+      color: palette.paper,
       fontWeight: '700',
     },
   });

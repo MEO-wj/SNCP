@@ -3,11 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
+import { getPalette } from '@/constants/palette';
 
 import { AppUpdateModal } from '@/components/app-update-modal';
 import { useAuthTokenState } from '@/hooks/use-auth-token';
-import { reportExitActivityIfNeeded, reportLaunchActivityIfNeeded, reportLogoutActivityIfNeeded, resetRuntimeActivityTracking } from '@/services/activity';
+import {
+  reportExitActivityIfNeeded,
+  reportLaunchActivityIfNeeded,
+  reportLogoutActivityIfNeeded,
+  resetRuntimeActivityTracking,
+} from '@/services/activity';
 import { revokeAdminAppUpdate } from '@/services/admin-dashboard';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { refreshSessionOnForeground } from '@/services/auth';
@@ -29,6 +35,8 @@ function shouldTrackAppActivity(segments: string[]) {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const palette = getPalette(colorScheme);
+  const reduce = useReducedMotion();
   const router = useRouter();
   const segments = useSegments();
   const { token, isLoading, setAuthToken } = useAuthTokenState();
@@ -150,12 +158,7 @@ export default function RootLayout() {
     const checkUpdate = async () => {
       try {
         const result = await checkAndroidAppUpdate();
-        if (
-          cancelled ||
-          !result?.updateEnabled ||
-          !result.downloadUrl ||
-          !result.shouldUpdate
-        ) {
+        if (cancelled || !result?.updateEnabled || !result.downloadUrl || !result.shouldUpdate) {
           return;
         }
         setPendingUpdate(result);
@@ -233,7 +236,13 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack initialRouteName="login">
+      <Stack
+        initialRouteName="login"
+        screenOptions={{
+          animation: reduce ? 'none' : 'default',
+          contentStyle: { backgroundColor: palette.paper },
+        }}
+      >
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -255,7 +264,7 @@ export default function RootLayout() {
         onDismiss={handleDismissUpdate}
         onSupportAction={() => void handleSupportUpdateAction()}
       />
-      <StatusBar style="auto" />
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>
   );
 }

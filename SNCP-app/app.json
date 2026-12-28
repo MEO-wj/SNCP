@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "柠芯食伴",
+    "name": "拧心食伴",
     "slug": "sncp",
     "version": "1.4.2",
     "orientation": "portrait",
@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFF7EE",
+        "backgroundColor": "#F0EAD8",
         "foregroundImage": "./assets/images/app_iron2_adaptive_fg.png"
       },
       "edgeToEdgeEnabled": true,
@@ -57,9 +57,9 @@
           "image": "./assets/images/app_iron2.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFF7EE",
+          "backgroundColor": "#F0EAD8",
           "dark": {
-            "backgroundColor": "#171614"
+            "backgroundColor": "#24221D"
           }
         }
       ]
