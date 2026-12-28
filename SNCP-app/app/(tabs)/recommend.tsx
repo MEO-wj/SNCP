@@ -1,29 +1,24 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
-
-import { AmbientBackground } from '@/components/ambient-background';
-import { RecipeCoverPlaceholder } from '@/components/recipe-cover-placeholder';
-import { colors, Palette } from '@/constants/palette';
+import { MagnifyingGlass, X } from 'phosphor-react-native';
+import { JournalHeader, LinkAction, Note, Page, Reveal, Tap } from '@/components/journal';
+import { RecipePlate } from '@/components/recipe-plate';
+import { butterHatch as t } from '@/constants/tokens';
+import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { usePalette } from '@/hooks/use-palette';
 import { recommendRecipes } from '@/services/ai';
-import {
-  buildRecommendationPosts,
-  cacheRecipePosts,
-  getRecipeCover,
-  hasRecipeCover,
-  type RecipePost,
-} from '@/services/recipe-posts';
+import { buildRecommendationPosts, cacheRecipePosts, type RecipePost } from '@/services/recipe-posts';
 
 export default function RecommendScreen() {
   const router = useRouter();
   const token = useAuthToken();
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette), [palette]);
-
+  const { c, s } = useJournal();
+  const { width, fontScale } = useWindowDimensions();
+  const cols = width < 360 || fontScale > 1.2 ? 2 : 3;
+  const gap = t.spacing.column;
+  const tileWidth = Math.floor((Math.min(width, 560) - 2 * t.spacing.page - (cols - 1) * gap) / cols);
+  const sequence = useRef(0);
   const [keyword, setKeyword] = useState('');
   const [recipes, setRecipes] = useState<RecipePost[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,6 +29,8 @@ export default function RecommendScreen() {
       if (!token) {
         return;
       }
+      Keyboard.dismiss();
+      const request = ++sequence.current;
       setLoading(true);
       setErrorText('');
       try {
@@ -41,15 +38,17 @@ export default function RecommendScreen() {
           ai_enhance: true,
           keyword: nextKeyword || undefined,
         });
+        if (request !== sequence.current) return;
         const posts = buildRecommendationPosts(result.items || [], []);
         cacheRecipePosts(posts);
         setRecipes(posts);
       } catch (error) {
+        if (request !== sequence.current) return;
         console.error('[Recommend] load failed', error);
         setRecipes([]);
         setErrorText(error instanceof Error ? error.message : '推荐加载失败，请稍后重试。');
       } finally {
-        setLoading(false);
+        if (request === sequence.current) setLoading(false);
       }
     },
     [token],
@@ -71,141 +70,74 @@ export default function RecommendScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.searchRow}>
-          <TextInput
-            style={styles.searchInput}
-            value={keyword}
-            onChangeText={setKeyword}
-            placeholder="输入关键词，比如高蛋白、早餐、低盐"
-            placeholderTextColor={palette.stone400}
-            returnKeyType="search"
-            onSubmitEditing={() => void load(keyword)}
-          />
-          <Pressable style={styles.searchButton} onPress={() => void load(keyword)} disabled={loading}>
-            <Text style={styles.searchButtonText}>{loading ? '加载中' : '搜索'}</Text>
-          </Pressable>
-        </View>
-
-        {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
-
-        {loading && recipes.length === 0 ? (
-          <Text style={styles.emptyText}>正在加载推荐结果...</Text>
-        ) : recipes.length === 0 ? (
-          <Text style={styles.emptyText}>当前没有匹配的推荐，可以换个关键词再试试。</Text>
-        ) : (
-          <View style={styles.recipeGrid}>
-            {recipes.map((recipe) => (
-              <View key={recipe.id} style={styles.recipeGridCell}>
-                <Pressable style={styles.recipeCard} onPress={() => handleOpenRecipe(recipe)}>
-                  {hasRecipeCover(recipe) ? (
-                    <Image source={getRecipeCover(recipe)} style={styles.recipeCover} contentFit="cover" />
-                  ) : (
-                    <RecipeCoverPlaceholder compact title={recipe.name} />
-                  )}
-                  <View style={styles.recipeBody}>
-                    <Text style={styles.recipeTitle} numberOfLines={2}>
-                      {recipe.name}
-                    </Text>
-                    <Text style={styles.recipeSummary} numberOfLines={2}>
-                      {recipe.summary}
-                    </Text>
-                  </View>
-                </Pressable>
-              </View>
-            ))}
-          </View>
+    <Page tab>
+      <JournalHeader title="推荐食谱" />
+      <View style={[s.row, s.rule]}>
+        <MagnifyingGlass color={c.secondary} size={20} />
+        <TextInput
+          accessibilityLabel="搜索食谱"
+          placeholder="搜索食谱，比如早餐、低盐"
+          placeholderTextColor={c.secondary}
+          style={[s.input, s.fill]}
+          value={keyword}
+          onChangeText={setKeyword}
+          returnKeyType="search"
+          onSubmitEditing={() => void load(keyword.trim())}
+        />
+        {!!keyword && (
+          <Tap
+            accessibilityLabel="清空搜索"
+            hitSlop={8}
+            onPress={() => {
+              setKeyword('');
+              void load('');
+            }}
+          >
+            <X size={17} color={c.secondary} />
+          </Tap>
         )}
-      </ScrollView>
-    </SafeAreaView>
+        <Tap hitSlop={6} onPress={() => void load(keyword.trim())}>
+          <Text style={s.heading}>搜索</Text>
+        </Tap>
+      </View>
+      <View style={[s.between, { marginTop: 26, marginBottom: 16 }]}>
+        <Text style={s.section}>今天吃什么？</Text>
+        {loading ? <ActivityIndicator color={c.ink} /> : <Text style={s.meta}>共 {recipes.length} 道</Text>}
+      </View>
+      {errorText ? (
+        <View>
+          <Text style={s.error}>{errorText}</Text>
+          <LinkAction label="重新加载" onPress={() => void load(keyword.trim())} />
+        </View>
+      ) : !loading && !recipes.length ? (
+        <Note title="没有找到食谱" book>
+          <Text style={s.body}>换个食材或菜名再试试。</Text>
+        </Note>
+      ) : (
+        <Reveal
+          key={recipes.map((r) => r.id).join(',')}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 20 }}
+        >
+          {recipes.map((recipe) => (
+            <Tap key={recipe.id} style={{ width: tileWidth }} onPress={() => handleOpenRecipe(recipe)}>
+              <RecipePlate recipe={recipe} width={tileWidth} />
+              <Text style={[s.heading, { marginTop: 9, fontSize: t.size.item }]} numberOfLines={2}>
+                {recipe.name}
+              </Text>
+              <Text style={[s.meta, { marginTop: 3 }]} numberOfLines={2}>
+                {recipe.summary}
+              </Text>
+            </Tap>
+          ))}
+        </Reveal>
+      )}
+      {recipes.length > 0 && (
+        <View style={{ marginTop: 26 }}>
+          <Note title="挑一道试试" book>
+            <Text style={s.body}>点开食谱，看看食材和做法。</Text>
+          </Note>
+        </View>
+      )}
+    </Page>
   );
-}
-
-function createStyles(palette: Palette) {
-  return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: colors.surface,
-    },
-    content: {
-      paddingTop: 24,
-      paddingHorizontal: 20,
-      paddingBottom: 140,
-      gap: 16,
-    },
-    searchRow: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    searchInput: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: palette.stone200,
-      borderRadius: 16,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      backgroundColor: palette.white,
-      color: palette.stone800,
-    },
-    searchButton: {
-      paddingHorizontal: 18,
-      borderRadius: 16,
-      backgroundColor: palette.gold500,
-      justifyContent: 'center',
-    },
-    searchButtonText: {
-      color: palette.white,
-      fontWeight: '700',
-    },
-    errorText: {
-      fontSize: 13,
-      color: palette.imperial500,
-    },
-    emptyText: {
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.stone500,
-    },
-    recipeGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      marginHorizontal: -6,
-    },
-    recipeGridCell: {
-      width: '50%',
-      paddingHorizontal: 6,
-      marginBottom: 12,
-    },
-    recipeCard: {
-      borderRadius: 18,
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.white,
-    },
-    recipeCover: {
-      width: '100%',
-      height: 112,
-      backgroundColor: palette.stone100,
-    },
-    recipeBody: {
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      gap: 6,
-      minHeight: 96,
-    },
-    recipeTitle: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: '800',
-      color: palette.stone850,
-    },
-    recipeSummary: {
-      fontSize: 12,
-      lineHeight: 18,
-      color: palette.stone600,
-    },
-  });
 }

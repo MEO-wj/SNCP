@@ -434,7 +434,7 @@ export function buildRecommendationPosts(
   });
 
   return recommendations.map((item, index) => {
-    const name = normalizeText(item.name) || `AI 推荐食谱 ${index + 1}`;
+    const name = normalizeText(item.name) || `智能推荐食谱 ${index + 1}`;
     const normalizedName = normalizeNameForCompare(name);
     const source = normalizeRecipeSource(item.source);
     const tags = normalizeTags(item.tags);
@@ -488,7 +488,7 @@ export function buildRecommendationPosts(
       source,
       libraryScope: item.library_scope,
       name,
-      cuisine: normalizeText(item.cuisine) || matchedDemoRecipe?.cuisine || 'AI 推荐',
+      cuisine: normalizeText(item.cuisine) || matchedDemoRecipe?.cuisine || '智能推荐',
       tags: tags.length > 0 ? tags : matchedDemoRecipe?.tags || [],
       suitableFor: suitableFor.length > 0 ? suitableFor : matchedDemoRecipe?.suitableFor || [],
       summary,

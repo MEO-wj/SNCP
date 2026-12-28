@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Linking, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Link as LinkIcon } from 'phosphor-react-native';
+import { CaretLeft, ArrowSquareOut } from 'phosphor-react-native';
 
-import { AmbientBackground } from '@/components/ambient-background';
-import { RecipeCoverPlaceholder } from '@/components/recipe-cover-placeholder';
-import { colors, Palette } from '@/constants/palette';
+import { Page, LinkAction, RoundKey, Reveal } from '@/components/journal';
+import { RecipePlate } from '@/components/recipe-plate';
+import { butterHatch as t } from '@/constants/tokens';
+import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
-import { usePalette } from '@/hooks/use-palette';
 import {
   getCachedRecipePostById,
   getDemoRecipeById,
@@ -31,7 +30,7 @@ function getSourceLabel(recipePost: RecipePost | null): string {
     return '外部食谱';
   }
   if (recipePost.source === 'ai') {
-    return 'AI 推荐';
+    return '智能推荐';
   }
   return '我的食谱库';
 }
@@ -39,8 +38,8 @@ function getSourceLabel(recipePost: RecipePost | null): string {
 export default function RecipeDetailScreen() {
   const router = useRouter();
   const token = useAuthToken();
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette), [palette]);
+  const { c, s } = useJournal();
+  const { width } = useWindowDimensions();
   const params = useLocalSearchParams<{ postId?: string }>();
   const postId = typeof params.postId === 'string' ? params.postId : '';
 
@@ -80,7 +79,8 @@ export default function RecipeDetailScreen() {
 
     try {
       const library = await fetchRecipes(token);
-      const recipe = mapLibraryRecipesToPosts(library.recipes || []).find((item) => item.id === postId) || null;
+      const recipe =
+        mapLibraryRecipesToPosts(library.recipes || []).find((item) => item.id === postId) || null;
 
       if (!recipe) {
         setRecipePost(null);
@@ -117,256 +117,80 @@ export default function RecipeDetailScreen() {
   const sourceLabel = getSourceLabel(recipePost);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <AmbientBackground variant="home" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <ArrowLeft size={18} color={palette.stone800} />
-          <Text style={styles.backText}>返回</Text>
-        </Pressable>
-
-        {loading ? <Text style={styles.helperText}>正在加载食谱详情...</Text> : null}
-        {!loading && errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
-
-        {recipePost ? (
-          <>
-            <View style={styles.coverCard}>
-              {hasRecipeCover(recipePost) ? (
-                <Image source={getRecipeCover(recipePost)} style={styles.coverImage} contentFit="cover" />
-              ) : (
-                <RecipeCoverPlaceholder title={recipePost.name} />
-              )}
+    <Page>
+      <View style={[s.between, { marginBottom: 28 }]}>
+        <RoundKey
+          label="返回"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/recommend'))}
+        >
+          <CaretLeft size={18} color={c.ink} />
+        </RoundKey>
+        <Text style={s.meta}>推荐食谱</Text>
+        {recipePost?.sourceUrl ? (
+          <RoundKey label="打开来源" onPress={handleOpenSource}>
+            <ArrowSquareOut size={18} color={c.ink} />
+          </RoundKey>
+        ) : (
+          <View style={{ width: t.control.roundKey }} />
+        )}
+      </View>
+      {loading && <Text style={s.body}>正在加载食谱…</Text>}
+      {!!errorText && <Text style={s.error}>{errorText}</Text>}
+      {recipePost && (
+        <Reveal style={{ gap: 20 }}>
+          <View style={[s.row, { gap: 20, paddingHorizontal: 4 }]}>
+            <RecipePlate recipe={recipePost} detail width={Math.min(136, width * 0.32)} />
+            <View style={[s.fill, { gap: 8 }]}>
+              <Text style={s.meta}>{[...new Set([recipePost.cuisine, sourceLabel])].join(' · ')}</Text>
+              <Text style={[s.title, { fontSize: t.size.detail }]}>{recipePost.name}</Text>
+              <Text style={s.body}>{recipePost.summary}</Text>
+              {!!recipePost.tags.length && <Text style={s.meta}>{recipePost.tags.join(' · ')}</Text>}
             </View>
-
-            <View style={styles.card}>
-              <Text style={styles.title}>{recipePost.name}</Text>
-              <Text style={styles.metaText}>
-                {recipePost.cuisine} · {sourceLabel}
-              </Text>
-              <Text style={styles.summaryText}>{recipePost.summary}</Text>
-
-              <View style={styles.tagRow}>
-                {recipePost.tags.map((tag) => (
-                  <View key={tag} style={styles.tagPill}>
-                    <Text style={styles.tagPillText}>{tag}</Text>
-                  </View>
-                ))}
+          </View>
+          {!!recipePost.suitableFor.length && (
+            <Text style={s.body}>适宜人群　{recipePost.suitableFor.join('、')}</Text>
+          )}
+          <View style={[s.between, s.rule, { paddingBottom: 10 }]}>
+            <Text style={s.section}>食材清单</Text>
+            <Text style={s.meta}>共 {recipePost.ingredients.length} 项</Text>
+          </View>
+          {!recipePost.ingredients.length && <Text style={s.body}>暂无具体食材，请参考食谱说明。</Text>}
+          <View>
+            {recipePost.ingredients.map((item, index) => (
+              <View key={index} style={[s.between, s.rule, { paddingVertical: 10 }]}>
+                <Text style={[s.heading, s.fill]}>{item.name}</Text>
+                <Text style={[s.body, { maxWidth: '55%' }]}>
+                  {item.amount?.replace(/(\d)\s*g\b/g, '$1 克').replace(/(\d)\s*ml\b/gi, '$1 毫升')}
+                </Text>
               </View>
-
-              {recipePost.suitableFor.length > 0 ? (
-                <Text style={styles.helperText}>适宜人群：{recipePost.suitableFor.join('、')}</Text>
-              ) : null}
-
-              {recipePost.sourceUrl ? (
-                <Pressable style={styles.sourceButton} onPress={() => void handleOpenSource()}>
-                  <LinkIcon size={16} color={palette.orange500} weight="bold" />
-                  <View style={styles.sourceTextWrap}>
-                    <Text style={styles.sourceTitle}>
-                      来源链接{recipePost.sourceProvider ? ` · ${recipePost.sourceProvider}` : ''}
-                    </Text>
-                    <Text style={styles.sourceText} numberOfLines={2}>
-                      {recipePost.sourceUrl}
-                    </Text>
-                  </View>
-                </Pressable>
-              ) : null}
+            ))}
+          </View>
+          <Text style={s.section}>制作步骤</Text>
+          {!recipePost.steps.length && <Text style={s.body}>暂无具体步骤，请参考食谱说明。</Text>}
+          {recipePost.steps.map((step, index) => (
+            <View style={[s.row, { alignItems: 'flex-start' }]} key={index}>
+              <View style={[s.key, { width: 24, height: 24, backgroundColor: c.paper }]}>
+                <Text style={s.text}>{index + 1}</Text>
+              </View>
+              <Text style={[s.text, s.fill]}>{step}</Text>
             </View>
-
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>食材清单</Text>
-              {recipePost.ingredients.length === 0 ? (
-                <Text style={styles.helperText}>当前推荐暂未提供具体食材，可按推荐说明灵活搭配。</Text>
-              ) : (
-                recipePost.ingredients.map((ingredient) => (
-                  <View key={`${ingredient.name}-${ingredient.amount || ''}`} style={styles.listRow}>
-                    <Text style={styles.listDot}>•</Text>
-                    <Text style={styles.listText}>
-                      {ingredient.name}
-                      {ingredient.amount ? ` ${ingredient.amount}` : ''}
-                    </Text>
-                  </View>
-                ))
-              )}
-            </View>
-
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>制作步骤</Text>
-              {recipePost.steps.length === 0 ? (
-                <Text style={styles.helperText}>当前推荐暂未提供步骤说明。</Text>
-              ) : (
-                recipePost.steps.map((step, index) => (
-                  <View key={`${step}-${index}`} style={styles.stepRow}>
-                    <View style={styles.stepIndex}>
-                      <Text style={styles.stepIndexText}>{index + 1}</Text>
-                    </View>
-                    <Text style={styles.stepText}>{step}</Text>
-                  </View>
-                ))
-              )}
-            </View>
-          </>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+          ))}
+          {hasRecipeCover(recipePost) && (
+            <Image
+              source={getRecipeCover(recipePost)}
+              contentFit="cover"
+              accessibilityLabel={recipePost.name}
+              style={{ width: '100%', aspectRatio: 1.8, borderRadius: 14 }}
+            />
+          )}
+          {!!recipePost.sourceUrl && (
+            <LinkAction
+              label={recipePost.sourceProvider ? `查看来源 · ${recipePost.sourceProvider}` : '查看食谱来源'}
+              onPress={handleOpenSource}
+            />
+          )}
+        </Reveal>
+      )}
+    </Page>
   );
-}
-
-function createStyles(palette: Palette) {
-  return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: colors.surface,
-    },
-    content: {
-      paddingHorizontal: 20,
-      paddingTop: 20,
-      paddingBottom: 40,
-      gap: 14,
-    },
-    backButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      alignSelf: 'flex-start',
-      paddingVertical: 6,
-      paddingHorizontal: 4,
-    },
-    backText: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: palette.stone800,
-    },
-    coverCard: {
-      borderRadius: 24,
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.white,
-    },
-    coverImage: {
-      width: '100%',
-      height: 220,
-      backgroundColor: palette.stone100,
-    },
-    card: {
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: palette.stone100,
-      backgroundColor: palette.white,
-      padding: 16,
-      gap: 10,
-    },
-    title: {
-      fontSize: 24,
-      lineHeight: 32,
-      fontWeight: '800',
-      color: palette.stone900,
-    },
-    metaText: {
-      fontSize: 13,
-      color: palette.stone500,
-    },
-    summaryText: {
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.stone700,
-    },
-    sectionTitle: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: palette.stone900,
-    },
-    helperText: {
-      fontSize: 13,
-      lineHeight: 21,
-      color: palette.stone600,
-    },
-    errorText: {
-      fontSize: 14,
-      color: palette.imperial500,
-    },
-    tagRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-    },
-    tagPill: {
-      borderRadius: 999,
-      backgroundColor: palette.gold50,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-    },
-    tagPillText: {
-      fontSize: 12,
-      color: palette.orange500,
-      fontWeight: '700',
-    },
-    sourceButton: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.gold100,
-      backgroundColor: palette.gold50,
-      padding: 12,
-    },
-    sourceTextWrap: {
-      flex: 1,
-      gap: 4,
-    },
-    sourceTitle: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: palette.orange500,
-    },
-    sourceText: {
-      fontSize: 12,
-      lineHeight: 18,
-      color: palette.stone600,
-    },
-    listRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 8,
-    },
-    listDot: {
-      color: palette.orange500,
-      fontSize: 14,
-      lineHeight: 22,
-      fontWeight: '700',
-      marginTop: 1,
-    },
-    listText: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.stone700,
-    },
-    stepRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-    },
-    stepIndex: {
-      width: 24,
-      height: 24,
-      borderRadius: 12,
-      backgroundColor: palette.gold100,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 1,
-    },
-    stepIndexText: {
-      fontSize: 12,
-      fontWeight: '800',
-      color: palette.orange500,
-    },
-    stepText: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.stone700,
-    },
-  });
 }
