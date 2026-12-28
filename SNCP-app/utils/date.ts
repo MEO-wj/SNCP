@@ -2,9 +2,9 @@ export function formatDateLabel() {
   try {
     return new Intl.DateTimeFormat('zh-CN', {
       weekday: 'long',
-      month: 'numeric',
+      month: 'long',
       day: 'numeric',
-    }).format(new Date());
+    }).format(new Date()).replace('星期', '　星期');
   } catch {
     return new Date().toLocaleDateString();
   }

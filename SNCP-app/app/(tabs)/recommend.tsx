@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { AmbientBackground } from '@/components/ambient-background';
-import { BottomDock } from '@/components/bottom-dock';
 import { RecipeCoverPlaceholder } from '@/components/recipe-cover-placeholder';
 import { colors, Palette } from '@/constants/palette';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -120,14 +119,6 @@ export default function RecommendScreen() {
           </View>
         )}
       </ScrollView>
-
-      <BottomDock
-        activeTab="recommend"
-        onHome={() => router.navigate('/(tabs)')}
-        onRecord={() => router.navigate('/(tabs)/record')}
-        onRecommend={() => router.navigate('/(tabs)/recommend')}
-        onProfile={() => router.navigate('/(tabs)/settings')}
-      />
     </SafeAreaView>
   );
 }

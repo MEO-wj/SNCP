@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
   AppleLogo,
@@ -33,7 +32,6 @@ import {
 } from 'phosphor-react-native';
 
 import { AmbientBackground } from '@/components/ambient-background';
-import { BottomDock } from '@/components/bottom-dock';
 import {
   FOOD_CATALOG,
   FOOD_CATEGORIES,
@@ -120,7 +118,6 @@ function createEditableRecognitionItem(food: FoodCatalogItem, overrides?: Partia
 }
 
 export default function AIRecognizeScreen() {
-  const router = useRouter();
   const token = useAuthToken();
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
@@ -692,14 +689,6 @@ export default function AIRecognizeScreen() {
           </View>
         </View>
       ) : null}
-
-      <BottomDock
-        activeTab="record"
-        onHome={() => router.navigate('/(tabs)')}
-        onRecord={() => router.navigate('/(tabs)/record')}
-        onRecommend={() => router.navigate('/(tabs)/recommend')}
-        onProfile={() => router.navigate('/(tabs)/settings')}
-      />
     </SafeAreaView>
   );
 }

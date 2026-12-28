@@ -1,146 +1,73 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { House, Sparkle, User, Camera } from 'phosphor-react-native';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import { Camera, House, Sparkle, User } from 'phosphor-react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
-import { shadows } from '@/constants/shadows';
-import type { Palette } from '@/constants/palette';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { HapticTab } from '@/components/haptic-tab';
+import { Squiggle } from '@/components/journal-art';
+import { butterHatch as t } from '@/constants/tokens';
 import { usePalette } from '@/hooks/use-palette';
 
-type DockTab = 'home' | 'record' | 'recommend' | 'profile';
+const icons = { index: House, record: Camera, recommend: Sparkle, settings: User };
 
-type BottomDockProps = {
-  activeTab: DockTab;
-  onHome: () => void;
-  onRecord: () => void;
-  onRecommend: () => void;
-  onProfile: () => void;
-};
-
-export function BottomDock({
-  activeTab,
-  onHome,
-  onRecord,
-  onRecommend,
-  onProfile,
-}: BottomDockProps) {
-  const colorScheme = useColorScheme() ?? 'light';
-  const isDark = colorScheme === 'dark';
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette, isDark), [isDark, palette]);
-
+function Marker({ active, color }: { active: boolean; color: string }) {
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scaleX: withTiming(active ? 1 : 0, { duration: t.motion.select }) }],
+  }));
   return (
-    <View pointerEvents="box-none" style={styles.dockWrap}>
-      <BlurView intensity={60} tint={colorScheme === 'dark' ? 'dark' : 'light'} style={styles.dock}>
-        <Pressable
-          style={[styles.dockButton, activeTab === 'home' && styles.dockButtonHome]}
-          onPress={onHome}
-        >
-          <House
-            size={22}
-            color={activeTab === 'home' ? palette.orange500 : palette.stone400}
-            weight={activeTab === 'home' ? 'fill' : 'bold'}
-          />
-          <Text style={[styles.dockLabel, activeTab === 'home' && styles.dockLabelActive]}>
-            首页
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.dockButton, activeTab === 'record' && styles.dockButtonRecord]}
-          onPress={onRecord}
-        >
-          <Camera
-            size={22}
-            color={activeTab === 'record' ? palette.green500 : palette.stone400}
-            weight={activeTab === 'record' ? 'fill' : 'bold'}
-          />
-          <Text style={[styles.dockLabel, activeTab === 'record' && styles.dockLabelActive]}>
-            记录
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.dockButton, activeTab === 'recommend' && styles.dockButtonRecommend]}
-          onPress={onRecommend}
-        >
-          <Sparkle
-            size={22}
-            color={activeTab === 'recommend' ? palette.orange500 : palette.stone400}
-            weight={activeTab === 'recommend' ? 'fill' : 'bold'}
-          />
-          <Text style={[styles.dockLabel, activeTab === 'recommend' && styles.dockLabelActive]}>
-            推荐
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.dockButton, activeTab === 'profile' && styles.dockButtonProfile]}
-          onPress={onProfile}
-        >
-          <User
-            size={22}
-            color={activeTab === 'profile' ? palette.stone800 : palette.stone400}
-            weight={activeTab === 'profile' ? 'fill' : 'bold'}
-          />
-          <Text style={[styles.dockLabel, activeTab === 'profile' && styles.dockLabelActive]}>
-            我的
-          </Text>
-        </Pressable>
-      </BlurView>
+    <Animated.View style={style}>
+      <Squiggle color={color} />
+    </Animated.View>
+  );
+}
+
+export function BottomDock({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+  const c = usePalette();
+  const current = state.routes[state.index];
+  if (current.name === 'settings' && (getFocusedRouteNameFromRoute(current) ?? 'index') !== 'index')
+    return null;
+  return (
+    <View style={{ backgroundColor: c.paper, paddingBottom: Math.max(insets.bottom, 8) }}>
+      <Svg width="100%" height={6} viewBox="0 0 402 6" preserveAspectRatio="none">
+        <Path d={`M-1 3q15 2 29 0${'t29 0'.repeat(14)}`} fill="none" stroke={c.ink} strokeWidth={1.4} />
+      </Svg>
+      <View style={styles.bar}>
+        {state.routes.map((route, i) => {
+          const active = state.index === i;
+          const color = active ? c.ink : c.secondary;
+          const Icon = icons[route.name as keyof typeof icons];
+          const title = descriptors[route.key].options.title;
+          return (
+            <HapticTab
+              key={route.key}
+              style={styles.tab}
+              accessibilityRole="tab"
+              accessibilityLabel={title}
+              accessibilityState={{ selected: active }}
+              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              onPress={() => {
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!active && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+              }}
+            >
+              <Icon size={t.control.tabIcon} color={color} weight={active ? 'bold' : 'regular'} />
+              <Text style={{ fontSize: 12, fontWeight: active ? '600' : '500', color }}>{title}</Text>
+              <Marker active={active} color={color} />
+            </HapticTab>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-function createStyles(colors: Palette, isDark: boolean) {
-  return StyleSheet.create({
-  dockWrap: {
-    position: 'absolute',
-    bottom: 24,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    paddingHorizontal: 20, 
-  },
-  dock: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    flexDirection: 'row',
-    gap: 14,
-    backgroundColor: isDark ? 'rgba(24, 22, 20, 0.9)' : colors.white,
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : colors.stone100,
-    overflow: 'hidden', 
-    ...shadows.dock,
-  },
-  dockButton: {
-    width: 54,
-    height: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  dockButtonHome: {
-    backgroundColor: isDark ? 'rgba(255, 140, 66, 0.14)' : colors.gold50,
-    ...shadows.glowGold,
-  },
-  dockButtonRecord: {
-    backgroundColor: isDark ? 'rgba(76, 175, 80, 0.16)' : colors.warm100,
-  },
-  dockButtonRecommend: {
-    backgroundColor: isDark ? 'rgba(255, 140, 66, 0.14)' : colors.gold50,
-  },
-  dockButtonProfile: {
-    backgroundColor: isDark ? colors.stone200 : colors.stone100,
-    ...shadows.glowStone,
-  },
-  dockLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.stone500,
-  },
-  dockLabelActive: {
-    color: colors.stone800,
-  },
-  });
-}
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 10 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 60, paddingTop: 4 },
+});
