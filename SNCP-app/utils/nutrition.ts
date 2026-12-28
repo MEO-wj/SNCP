@@ -1,4 +1,3 @@
-import type { Meal, MealItem } from '@/types/meal';
 import type { NutritionValues } from '@/types/nutrition';
 
 export const EMPTY_NUTRITION: NutritionValues = {
@@ -44,17 +43,6 @@ export function sumNutritionValues(...values: NutritionValues[]): NutritionValue
     }),
     EMPTY_NUTRITION,
   );
-}
-
-export function sumMealItemsNutrition(items: MealItem[]): NutritionValues {
-  return items.reduce(
-    (acc, item) => sumNutritionValues(acc, scaleNutrition(item.nutrition, item.weight_g)),
-    EMPTY_NUTRITION,
-  );
-}
-
-export function sumMealsNutrition(meals: Meal[]): NutritionValues {
-  return meals.reduce((acc, meal) => sumNutritionValues(acc, sumMealItemsNutrition(meal.items || [])), EMPTY_NUTRITION);
 }
 
 export function formatNutritionValue(value: number, digits = 1) {

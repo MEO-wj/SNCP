@@ -16,22 +16,17 @@ import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
   AppleLogo,
-  ArrowLeft,
   Camera,
-  Coffee,
   Cookie,
   Drop,
   Egg,
   Fire,
   Fish,
-  ForkKnife,
   Image as ImageIcon,
   Leaf,
   MagnifyingGlass,
-  MoonStars,
   Plus,
   Sparkle,
-  SunHorizon,
   Trash,
   UploadSimple,
   X,
@@ -52,59 +47,8 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import { usePalette } from '@/hooks/use-palette';
 import { analyzeNutrition, recognizeFoods } from '@/services/ai';
 import { createMeal } from '@/services/meals';
-import { primeNutritionExperience } from '@/services/nutrition-prime';
-import { notifyNutritionRefresh } from '@/services/nutrition-refresh';
 import type { AiNutritionResult, AiRecognitionResult, AiRecognizedItem } from '@/types/ai';
 import { formatNutritionValue, scaleNutrition, sumNutritionValues } from '@/utils/nutrition';
-
-const MEAL_TYPES = [
-  { value: 'breakfast', label: '早餐' },
-  { value: 'lunch', label: '午餐' },
-  { value: 'dinner', label: '晚餐' },
-  { value: 'snack', label: '加餐' },
-] as const;
-
-type IconComponent = React.ComponentType<any>;
-
-const MEAL_META: Record<
-  (typeof MEAL_TYPES)[number]['value'],
-  {
-    label: string;
-    caption: string;
-    icon: IconComponent;
-    tint: string;
-    surfaceTint: string;
-  }
-> = {
-  breakfast: {
-    label: '早餐',
-    caption: '晨间补能',
-    icon: SunHorizon,
-    tint: '#E38B2F',
-    surfaceTint: 'rgba(255, 209, 102, 0.20)',
-  },
-  lunch: {
-    label: '午餐',
-    caption: '主力进食',
-    icon: ForkKnife,
-    tint: '#D76A4A',
-    surfaceTint: 'rgba(243, 106, 139, 0.12)',
-  },
-  dinner: {
-    label: '晚餐',
-    caption: '轻盈收口',
-    icon: MoonStars,
-    tint: '#7A66D9',
-    surfaceTint: 'rgba(106, 142, 174, 0.16)',
-  },
-  snack: {
-    label: '加餐',
-    caption: '两餐之间',
-    icon: Coffee,
-    tint: '#4E8C63',
-    surfaceTint: 'rgba(76, 175, 80, 0.16)',
-  },
-};
 
 const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = FOOD_CATEGORIES.reduce(
   (acc, item) => ({ ...acc, [item.value]: item.label }),
@@ -182,7 +126,6 @@ export default function AIRecognizeScreen() {
   const styles = useMemo(() => createStyles(palette), [palette]);
   const recognizeLockRef = useRef(false);
 
-  const [mealType, setMealType] = useState<(typeof MEAL_TYPES)[number]['value']>('lunch');
   const [pickedImage, setPickedImage] = useState<PickedImage | null>(null);
   const [hintText, setHintText] = useState('');
   const [recognition, setRecognition] = useState<AiRecognitionResult | null>(null);
@@ -450,7 +393,6 @@ export default function AIRecognizeScreen() {
     try {
       await createMeal(
         {
-          meal_type: mealType,
           eaten_at: new Date().toISOString(),
           client_request_id: `ai-${Date.now().toString(36)}`,
           note: recognition?.scene_summary ? `AI识别: ${recognition.scene_summary}` : 'AI识别导入',
@@ -464,9 +406,9 @@ export default function AIRecognizeScreen() {
         },
         token,
       );
-      notifyNutritionRefresh('meals');
-      void primeNutritionExperience(token);
-      router.replace('/(tabs)/record');
+      setPickedImage(null);
+      setHintText('');
+      resetRecognitionState();
     } catch (error) {
       console.error('[AI] save meal failed', error);
       setErrorText(error instanceof Error ? error.message : '保存识别结果失败。');
@@ -480,48 +422,9 @@ export default function AIRecognizeScreen() {
       <AmbientBackground variant="home" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.topRow}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <ArrowLeft size={18} color={palette.stone800} weight="bold" />
-            <Text style={styles.backButtonText}>返回</Text>
-          </Pressable>
           <View style={styles.providerPill}>
             <Sparkle size={14} color={palette.orange500} weight="fill" />
             <Text style={styles.providerPillText}>AI 识别记餐</Text>
-          </View>
-        </View>
-
-        <View style={styles.heroCard}>
-          <Text style={styles.heroTitle}>先识别，再用选择器修正</Text>
-          <Text style={styles.heroText}>这页支持选择食物、选择克重、补加漏识别项，也更适合补酱料和烹调油。</Text>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>餐次归类</Text>
-          <View style={styles.mealTypeRow}>
-            {MEAL_TYPES.map((option) => {
-              const active = mealType === option.value;
-              const meta = MEAL_META[option.value];
-              const Icon = meta.icon;
-              return (
-                <Pressable
-                  key={option.value}
-                  style={[
-                    styles.mealTypeCard,
-                    active && {
-                      borderColor: meta.tint,
-                      backgroundColor: meta.surfaceTint,
-                    },
-                  ]}
-                  onPress={() => setMealType(option.value)}
-                >
-                  <View style={[styles.mealTypeIconWrap, active && { backgroundColor: meta.tint }]}>
-                    <Icon size={18} color={active ? palette.white : meta.tint} weight="fill" />
-                  </View>
-                  <Text style={styles.mealTypeTitle}>{meta.label}</Text>
-                  <Text style={styles.mealTypeCaption}>{meta.caption}</Text>
-                </Pressable>
-              );
-            })}
           </View>
         </View>
 
@@ -795,7 +698,6 @@ export default function AIRecognizeScreen() {
         onHome={() => router.navigate('/(tabs)')}
         onRecord={() => router.navigate('/(tabs)/record')}
         onRecommend={() => router.navigate('/(tabs)/recommend')}
-        onTrend={() => router.navigate('/(tabs)/trend')}
         onProfile={() => router.navigate('/(tabs)/settings')}
       />
     </SafeAreaView>

@@ -1,5 +1,4 @@
 import { buildAuthHeaders, getApiBaseUrl } from '@/services/api';
-import type { Meal } from '@/types/meal';
 
 async function buildApiError(resp: Response, fallbackMessage: string): Promise<never> {
   let message = fallbackMessage;
@@ -28,26 +27,6 @@ async function parseJsonResponse<T>(resp: Response, fallbackMessage: string): Pr
   }
 }
 
-export async function fetchMealsByDate(date: string, token: string) {
-  let resp: Response;
-  try {
-    resp = await fetch(`${getApiBaseUrl()}/meals?date=${date}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...buildAuthHeaders(token),
-      },
-    });
-  } catch {
-    throw new Error('无法连接后端服务，请检查服务器网络');
-  }
-
-  if (!resp.ok) {
-    await buildApiError(resp, '获取餐次记录失败');
-  }
-
-  return parseJsonResponse<{ date: string; meals: Meal[]; total_count?: number }>(resp, '获取餐次记录失败');
-}
-
 export async function createMeal(payload: Record<string, unknown>, token: string) {
   let resp: Response;
   try {
@@ -72,42 +51,4 @@ export async function createMeal(payload: Record<string, unknown>, token: string
   }
 
   return parseJsonResponse<{ meal_id: number; created: boolean }>(resp, '创建餐次失败');
-}
-
-export async function deleteMeal(mealId: number, token: string) {
-  let resp: Response;
-  try {
-    resp = await fetch(`${getApiBaseUrl()}/meals/${mealId}`, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        ...buildAuthHeaders(token),
-      },
-    });
-  } catch {
-    throw new Error('无法连接后端服务，请检查服务器网络');
-  }
-
-  if (resp.status === 404) {
-    throw new Error('餐次不存在或已被删除');
-  }
-
-  if (!resp.ok) {
-    await buildApiError(resp, '删除餐次失败');
-  }
-
-  if (resp.status === 204) {
-    return;
-  }
-
-  const raw = (await resp.text()).trim();
-  if (!raw) {
-    return;
-  }
-
-  try {
-    JSON.parse(raw);
-  } catch {
-    throw new Error('删除餐次失败：服务返回的不是有效 JSON');
-  }
 }
