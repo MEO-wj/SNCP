@@ -8,8 +8,6 @@ import {
   CaretRight,
   CheckCircle,
   Desktop,
-  Fire,
-  ForkKnife,
   Heartbeat,
   Moon,
   PencilSimpleLine,
@@ -19,16 +17,10 @@ import {
   SquaresFour,
   SunDim,
   TagSimple,
-  Target,
 } from 'phosphor-react-native';
 
 import { AmbientBackground } from '@/components/ambient-background';
 import { BottomDock } from '@/components/bottom-dock';
-import {
-  formatNutritionGoalRange,
-  getDefaultNutritionGoalsSummary,
-  hasConfiguredNutritionGoals,
-} from '@/constants/nutrition-goals';
 import { colors, Palette } from '@/constants/palette';
 import { setAuthToken, useAuthToken } from '@/hooks/use-auth-token';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -38,8 +30,8 @@ import { clearAuthStorage, getUserProfileRaw } from '@/storage/auth-storage';
 import { getThemePreference, setThemePreference as saveThemePreference, type ThemePreference } from '@/storage/theme-storage';
 import { fetchMyAccount } from '@/services/account';
 import { reportLogoutActivityIfNeeded } from '@/services/activity';
-import { fetchGoals, fetchProfile } from '@/services/profile';
-import type { HealthProfile, NutritionGoals } from '@/types/profile';
+import { fetchProfile } from '@/services/profile';
+import type { HealthProfile } from '@/types/profile';
 
 const NO_CHRONIC_DISEASE_LABEL = '无慢性病';
 
@@ -62,18 +54,14 @@ export default function SettingsScreen() {
   const roleSet = new Set(activeUserProfile?.roles || []);
 
   const [profile, setProfile] = useState<HealthProfile>({});
-  const [goals, setGoals] = useState<NutritionGoals>({});
   const [themePreference, setThemePreference] = useState<ThemePreference>('system');
 
-  const loadProfileAndGoals = useCallback(() => {
+  const loadProfile = useCallback(() => {
     if (!token) {
       return;
     }
     fetchProfile(token)
       .then((res) => setProfile(res.profile || {}))
-      .catch(() => {});
-    fetchGoals(token)
-      .then((res) => setGoals(res.goals || {}))
       .catch(() => {});
   }, [token]);
 
@@ -115,10 +103,10 @@ export default function SettingsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadProfileAndGoals();
+      loadProfile();
       loadCachedUserProfile();
       loadAccountProfile();
-    }, [loadAccountProfile, loadCachedUserProfile, loadProfileAndGoals]),
+    }, [loadAccountProfile, loadCachedUserProfile, loadProfile]),
   );
 
   useEffect(() => {
@@ -220,17 +208,6 @@ export default function SettingsScreen() {
     return values.length > 0 ? values.join(' · ') : '未完善，点击填写';
   }, [profile]);
 
-  const goalsSummary = useMemo(() => {
-    const calories = formatNutritionGoalRange(goals.calories_min, goals.calories_max, 'kcal');
-    const protein = formatNutritionGoalRange(goals.protein_min, goals.protein_max, 'g');
-    const values = [
-      calories ? `热量 ${calories}` : '',
-      protein ? `蛋白 ${protein}` : '',
-    ].filter(Boolean);
-    return values.length > 0 ? values.join(' · ') : `默认建议：${getDefaultNutritionGoalsSummary()}`;
-  }, [goals]);
-
-  const hasCustomGoals = useMemo(() => hasConfiguredNutritionGoals(goals), [goals]);
   const healthMetricChips = useMemo(
     () => {
       const chronicConditions = (profile.chronic_conditions || []).filter(Boolean);
@@ -249,30 +226,6 @@ export default function SettingsScreen() {
     },
     [profile],
   );
-  const goalMetricChips = useMemo(
-    () => [
-      {
-        key: 'calories',
-        label: '热量',
-        value: formatNutritionGoalRange(goals.calories_min, goals.calories_max, 'kcal') || '默认',
-        icon: Fire,
-      },
-      {
-        key: 'protein',
-        label: '蛋白',
-        value: formatNutritionGoalRange(goals.protein_min, goals.protein_max, 'g') || '默认',
-        icon: ForkKnife,
-      },
-      {
-        key: 'status',
-        label: '状态',
-        value: hasCustomGoals ? '已设置' : '推荐值',
-        icon: CheckCircle,
-      },
-    ],
-    [goals, hasCustomGoals],
-  );
-
   const displayName = activeUserProfile?.display_name || '未设置昵称';
   const displayPhone = activeUserProfile?.phone || '--';
   const avatarUrl = activeUserProfile?.avatar_url || null;
@@ -417,47 +370,6 @@ export default function SettingsScreen() {
           <View style={styles.entryFooter}>
             <View style={[styles.statusDot, styles.healthStatusDot]} />
             <Text style={styles.entryHint}>点击进入填写</Text>
-          </View>
-        </Pressable>
-
-        <Pressable
-          style={[styles.entryCard, styles.goalsEntryCard]}
-          onPress={() => router.push('/settings/goals')}
-        >
-          <View style={styles.entryHead}>
-            <View style={styles.entryTitleGroup}>
-              <View style={[styles.entryIconBadge, styles.goalsIconBadge]}>
-                <Target size={18} color={palette.green500} weight="fill" />
-              </View>
-              <View style={styles.entryTitleTextGroup}>
-                <Text style={styles.cardTitle}>营养目标</Text>
-                <Text style={styles.entryOverline}>每日摄入范围</Text>
-              </View>
-            </View>
-            <CaretRight size={18} color={palette.stone400} weight="bold" />
-          </View>
-          <Text style={styles.entrySummary} numberOfLines={2}>
-            {goalsSummary}
-          </Text>
-          <View style={styles.entryMetricGrid}>
-            {goalMetricChips.map((item) => {
-              const Icon = item.icon;
-              return (
-                <View key={item.key} style={styles.entryMetricChip}>
-                  <Icon size={16} color={palette.green500} weight="bold" />
-                  <View style={styles.entryMetricTextGroup}>
-                    <Text style={styles.entryMetricLabel}>{item.label}</Text>
-                    <Text style={styles.entryMetricValue} numberOfLines={1}>{item.value}</Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.entryFooter}>
-            <View style={[styles.statusDot, hasCustomGoals ? styles.goalsStatusDot : styles.pendingStatusDot]} />
-            <Text style={styles.entryHint}>
-              {hasCustomGoals ? '点击进入填写' : '未设置时会显示默认建议'}
-            </Text>
           </View>
         </Pressable>
 
@@ -624,7 +536,6 @@ export default function SettingsScreen() {
         onHome={() => router.navigate('/(tabs)')}
         onRecord={() => router.navigate('/(tabs)/record')}
         onRecommend={() => router.navigate('/(tabs)/recommend')}
-        onTrend={() => router.navigate('/(tabs)/trend')}
         onProfile={() => router.navigate('/(tabs)/settings')}
       />
     </SafeAreaView>
@@ -896,9 +807,6 @@ function createStyles(palette: Palette) {
     healthEntryCard: {
       borderColor: palette.stone100,
     },
-    goalsEntryCard: {
-      borderColor: palette.stone100,
-    },
     entryHead: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -926,10 +834,6 @@ function createStyles(palette: Palette) {
     healthIconBadge: {
       backgroundColor: palette.gold100,
       borderColor: palette.gold200,
-    },
-    goalsIconBadge: {
-      backgroundColor: palette.warm100,
-      borderColor: palette.gold100,
     },
     entryOverline: {
       fontSize: 12,
@@ -985,12 +889,6 @@ function createStyles(palette: Palette) {
     },
     healthStatusDot: {
       backgroundColor: palette.orange500,
-    },
-    goalsStatusDot: {
-      backgroundColor: palette.green500,
-    },
-    pendingStatusDot: {
-      backgroundColor: palette.stone400,
     },
     entryHint: {
       fontSize: 12,

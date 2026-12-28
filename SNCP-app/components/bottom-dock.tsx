@@ -1,21 +1,20 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { ChartLineUp, House, Sparkle, User, Camera } from 'phosphor-react-native';
+import { House, Sparkle, User, Camera } from 'phosphor-react-native';
 
 import { shadows } from '@/constants/shadows';
 import type { Palette } from '@/constants/palette';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { usePalette } from '@/hooks/use-palette';
 
-type DockTab = 'home' | 'record' | 'recommend' | 'trend' | 'profile';
+type DockTab = 'home' | 'record' | 'recommend' | 'profile';
 
 type BottomDockProps = {
   activeTab: DockTab;
   onHome: () => void;
   onRecord: () => void;
   onRecommend: () => void;
-  onTrend: () => void;
   onProfile: () => void;
 };
 
@@ -24,7 +23,6 @@ export function BottomDock({
   onHome,
   onRecord,
   onRecommend,
-  onTrend,
   onProfile,
 }: BottomDockProps) {
   const colorScheme = useColorScheme() ?? 'light';
@@ -72,19 +70,6 @@ export function BottomDock({
           />
           <Text style={[styles.dockLabel, activeTab === 'recommend' && styles.dockLabelActive]}>
             推荐
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.dockButton, activeTab === 'trend' && styles.dockButtonTrend]}
-          onPress={onTrend}
-        >
-          <ChartLineUp
-            size={22}
-            color={activeTab === 'trend' ? palette.blue500 : palette.stone400}
-            weight={activeTab === 'trend' ? 'fill' : 'bold'}
-          />
-          <Text style={[styles.dockLabel, activeTab === 'trend' && styles.dockLabelActive]}>
-            趋势
           </Text>
         </Pressable>
         <Pressable
@@ -144,9 +129,6 @@ function createStyles(colors: Palette, isDark: boolean) {
   },
   dockButtonRecommend: {
     backgroundColor: isDark ? 'rgba(255, 140, 66, 0.14)' : colors.gold50,
-  },
-  dockButtonTrend: {
-    backgroundColor: isDark ? 'rgba(106, 142, 174, 0.18)' : colors.rose100,
   },
   dockButtonProfile: {
     backgroundColor: isDark ? colors.stone200 : colors.stone100,
