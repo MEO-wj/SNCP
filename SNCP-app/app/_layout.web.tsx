@@ -9,7 +9,6 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useReducedMotion } from 'react-native-reanimated';
 import { getPalette } from '@/constants/palette';
-import { Asset } from 'expo-asset';
 
 import { useAuthTokenState } from '@/hooks/use-auth-token';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -45,46 +44,6 @@ export default function RootLayout() {
     setMeta('theme-color', '#F0EAD8');
     setMeta('format-detection', 'telephone=no');
 
-    // 设置link标签（Web Clip 图标）
-    const setLink = (id: string, rel: string, href: string) => {
-      let link = document.querySelector(`link#${id}`) as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement('link');
-        link.id = id;
-        link.rel = rel;
-        document.head.appendChild(link);
-      }
-      link.href = href;
-    };
-
-    let manifestObjectUrl: string | null = null;
-
-    try {
-      const iconHref = Asset.fromModule(require('../assets/images/icon-pot-hero.png')).uri;
-      setLink('oareader-apple-touch-icon', 'apple-touch-icon', iconHref);
-      setLink('oareader-icon', 'icon', iconHref);
-
-      const manifest = {
-        name: '拧心食伴',
-        short_name: '拧心食伴',
-        start_url: '/',
-        display: 'standalone',
-        background_color: '#F0EAD8',
-        theme_color: '#F0EAD8',
-        icons: [
-          { src: iconHref, sizes: '1024x1024', type: 'image/png', purpose: 'any' },
-          { src: iconHref, sizes: '1024x1024', type: 'image/png', purpose: 'maskable' },
-        ],
-      };
-
-      manifestObjectUrl = URL.createObjectURL(
-        new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }),
-      );
-      setLink('oareader-manifest', 'manifest', manifestObjectUrl);
-    } catch {
-      // ignore
-    }
-
     // 设置viewport
     let viewport = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
     if (!viewport) {
@@ -93,12 +52,6 @@ export default function RootLayout() {
       document.head.appendChild(viewport);
     }
     viewport.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
-
-    return () => {
-      if (manifestObjectUrl) {
-        URL.revokeObjectURL(manifestObjectUrl);
-      }
-    };
   }, []);
 
   const colorScheme = useColorScheme();

@@ -1,0 +1,13 @@
+{
+  "name": "拧心食伴",
+  "short_name": "拧心食伴",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0EAD8",
+  "theme_color": "#F0EAD8",
+  "icons": [
+    { "src": "/icons/doctor-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/doctor-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/doctor-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F0EAD8",
+        "backgroundColor": "#F8E098",
         "foregroundImage": "./assets/images/app_iron2_adaptive_fg.png"
       },
       "edgeToEdgeEnabled": true,
@@ -54,8 +54,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/app_iron2.png",
-          "imageWidth": 200,
+          "image": "./assets/images/app_iron2_adaptive_fg.png",
+          "imageWidth": 288,
           "resizeMode": "contain",
           "backgroundColor": "#F0EAD8",
           "dark": {
