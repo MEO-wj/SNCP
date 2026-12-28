@@ -33,7 +33,6 @@ node_modules/
 dist/
 web-build/
 
-
 # Native
 .kotlin/
 *.orig.*
@@ -94,3 +93,9 @@ deep_learning/data/
 vector_store/
 .pgvector/
 docs/**/*.zip
+
+# YOLO 训练运行产物
+train/data/
+train/runs/
+
+ai_end/data/recipe_index.sqlite
