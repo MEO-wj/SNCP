@@ -1,7 +1,7 @@
 // AI 渠道：按文本与视觉能力分栏管理渠道、模型和路由参数。
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrainCircuit, CloudDownload, Eye, Gauge, KeyRound, Plus, Power, RotateCw, Search, Settings2, ShieldCheck, Trash2, TriangleAlert, Zap } from 'lucide-react';
+import { BrainCircuit, CloudDownload, Database, Eye, Gauge, KeyRound, Plus, Power, RotateCw, Search, Settings2, ShieldCheck, Trash2, TriangleAlert, Zap } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createAiChannel, deleteAiChannel, discoverAiChannelModels, fetchAiPool, fetchAiUsage, saveAiPool, testAiChannel, testAllAiChannels, updateAiChannel } from '../api/admin';
@@ -15,6 +15,7 @@ const STATUS_LABELS = { healthy: '正常', degraded: '异常', untested: '待测
 const KIND_COPY = {
   text: { label: '文本渠道', short: '文本', description: '营养分析、食谱推荐和结构化内容生成', icon: BrainCircuit },
   vision: { label: '视觉渠道', short: '视觉', description: '食物识别、图片解析和食谱草稿生成', icon: Eye },
+  embedding: { label: 'Embedding 渠道', short: '向量', description: '食谱向量化与语义检索', icon: Database },
 };
 type ChannelForm = { name: string; provider_type: AiProviderType; base_url: string; credential: string };
 type ChannelSettingsTab = 'models' | 'routing' | 'connection';
@@ -44,6 +45,7 @@ export default function AiPoolPage() {
   const [form, setForm] = useState<ChannelForm>(EMPTY_CHANNEL);
   const [textRows, setTextRows] = useState<AiDeployment[]>([]);
   const [visionRows, setVisionRows] = useState<AiDeployment[]>([]);
+  const [embeddingRows, setEmbeddingRows] = useState<AiDeployment[]>([]);
   const [settingsChannel, setSettingsChannel] = useState<AiChannel | null>(null);
   const [settingsTab, setSettingsTab] = useState<ChannelSettingsTab>('models');
   const [connectionForm, setConnectionForm] = useState<ChannelConnectionForm>({ name: '', base_url: '', credential: '' });
@@ -61,6 +63,7 @@ export default function AiPoolPage() {
     if (!poolQuery.data) return;
     setTextRows(poolQuery.data.channels.flatMap((channel) => channel.deployments.filter((item) => item.pool_kind === 'text')));
     setVisionRows(poolQuery.data.channels.flatMap((channel) => channel.deployments.filter((item) => item.pool_kind === 'vision')));
+    setEmbeddingRows(poolQuery.data.channels.flatMap((channel) => channel.deployments.filter((item) => item.pool_kind === 'embedding')));
   }, [poolQuery.data]);
 
   const refresh = () => {
@@ -68,7 +71,7 @@ export default function AiPoolPage() {
     void queryClient.invalidateQueries({ queryKey: ['ai-pool-usage'] });
     void queryClient.invalidateQueries({ queryKey: ['overview'] });
   };
-  const rowsForKind = (kind: AiPoolKind) => kind === 'text' ? textRows : visionRows;
+  const rowsForKind = (kind: AiPoolKind) => kind === 'text' ? textRows : kind === 'vision' ? visionRows : embeddingRows;
 
   const createMutation = useMutation({
     mutationFn: createAiChannel,
@@ -266,8 +269,8 @@ export default function AiPoolPage() {
         <section className="manual-model-panel">
           <div><strong>手动新增模型</strong><span>上游没有模型发现接口时，直接填写调用所需的模型标识。</span></div>
           <div className="manual-model-fields">
-            <Field label="模型标识" optional><input value={manualModel} placeholder={activeKind === 'vision' ? '例如 glm-4.6v' : '例如 gpt-5-mini'} onChange={(event) => setManualModel(event.target.value)} /></Field>
-            <Field label="渠道能力" hint="渠道类型创建后固定，不能跨池导入。"><select value={settingsChannel?.pool_kind ?? activeKind} disabled><option value="text">文本模型</option><option value="vision">视觉模型</option></select></Field>
+            <Field label="模型标识" optional><input value={manualModel} placeholder={activeKind === 'vision' ? '例如 glm-4.6v' : activeKind === 'embedding' ? '例如 text-embedding-3-small' : '例如 gpt-5-mini'} onChange={(event) => setManualModel(event.target.value)} /></Field>
+            <Field label="渠道能力" hint="渠道类型创建后固定，不能跨池导入。"><select value={settingsChannel?.pool_kind ?? activeKind} disabled><option value="text">文本模型</option><option value="vision">视觉模型</option><option value="embedding">向量模型</option></select></Field>
           </div>
         </section>
         <div className="dialog-actions"><Button variant="secondary" onClick={() => setSettingsChannel(null)}>关闭</Button><Button disabled={!selectedCount || importMutation.isPending} onClick={() => importMutation.mutate()}><CloudDownload size={15} />{importMutation.isPending ? '导入中…' : `导入 ${selectedCount} 个模型`}</Button></div>

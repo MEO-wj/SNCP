@@ -17,6 +17,7 @@ import {
   updateServerRecipe,
 } from '../api/admin';
 import { Button, Card, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '../components/ui';
+import ExternalRecipeSources from '../components/ExternalRecipeSources';
 import type { AiRecipeDraft, Recipe, RecipeIngredient } from '../types';
 
 type FormState = {
@@ -342,6 +343,8 @@ export default function RecipesPage() {
         <div className="toolbar-spacer" />
         <Button onClick={openCreate}>新增食谱</Button>
       </div>
+
+      <ExternalRecipeSources />
 
       <Card>
         {isLoading ? (

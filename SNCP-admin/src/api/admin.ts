@@ -11,6 +11,8 @@ import type {
   Recipe,
   RecipePayload,
   RecipesResponse,
+  RecipeSource,
+  RecipeCrawlResult,
   RoleChangeResponse,
   SaveAppUpdatePayload,
   UserDetailResponse,
@@ -115,6 +117,32 @@ export async function extractRecipeDraftFromImage(
     method: 'POST',
     body: payload,
   });
+}
+
+// ---------- 外部食谱来源 ----------
+
+export async function fetchRecipeSources(): Promise<{ sources: RecipeSource[] }> {
+  return apiRequest<{ sources: RecipeSource[] }>('/api/admin/recipe_sources');
+}
+
+export async function createRecipeSource(payload: { name: string; base_url: string; source_type: 'themealdb_api' | 'html'; enabled?: boolean; description?: string }): Promise<{ source: RecipeSource }> {
+  return apiRequest<{ source: RecipeSource }>('/api/admin/recipe_sources', { method: 'POST', body: payload });
+}
+
+export async function updateRecipeSource(sourceId: number, payload: Partial<Pick<RecipeSource, 'name' | 'base_url' | 'source_type' | 'enabled' | 'description'>>): Promise<{ source: RecipeSource }> {
+  return apiRequest<{ source: RecipeSource }>(`/api/admin/recipe_sources/${sourceId}`, { method: 'PATCH', body: payload });
+}
+
+export async function deleteRecipeSource(sourceId: number): Promise<{ deleted: boolean }> {
+  return apiRequest<{ deleted: boolean }>(`/api/admin/recipe_sources/${sourceId}`, { method: 'DELETE' });
+}
+
+export async function crawlRecipeSource(sourceId: number, keyword?: string): Promise<RecipeCrawlResult> {
+  return apiRequest<RecipeCrawlResult>(`/api/admin/recipe_sources/${sourceId}/crawl`, { method: 'POST', body: { keyword: keyword || null, limit: 5 } });
+}
+
+export async function crawlAllRecipeSources(keyword?: string): Promise<RecipeCrawlResult> {
+  return apiRequest<RecipeCrawlResult>('/api/admin/recipe_sources/crawl_all', { method: 'POST', body: { keyword: keyword || null, limit: 5 } });
 }
 
 // ---------- 应用更新 ----------

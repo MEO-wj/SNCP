@@ -200,6 +200,23 @@ export type RecipesResponse = {
   recipes: Recipe[];
 };
 
+export type RecipeSource = {
+  id: number;
+  name: string;
+  base_url: string;
+  source_type: 'themealdb_api' | 'html';
+  enabled: boolean;
+  description: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type RecipeCrawlResult = {
+  imported: { recipe_id: number | string; name: string; created: boolean }[];
+  errors: string[];
+  sources: string[];
+};
+
 export type RecipePayload = {
   name: string;
   cuisine?: string | null;
@@ -273,7 +290,7 @@ export type SaveAppUpdatePayload = {
 };
 
 export type AiProviderType = 'zhipu' | 'minimax' | 'deepseek' | 'openai' | 'openai_compatible';
-export type AiPoolKind = 'text' | 'vision';
+export type AiPoolKind = 'text' | 'vision' | 'embedding';
 
 export type AiDeployment = {
   id?: number;
