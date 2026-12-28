@@ -10,6 +10,19 @@ from backend.db import db_session
 
 
 class MealRepository:
+    def trend_items(self, user_id: UUID, start: datetime, stop: datetime) -> list[dict[str, Any]]:
+        """只读统计所需的字段，同一餐的多种食物共用一个餐次编号。"""
+        with db_session() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT m.id AS meal_id, m.eaten_at, i.weight_g, i.nutrition
+                FROM meals m JOIN meal_items i ON i.meal_id = m.id
+                WHERE m.user_id = %s AND m.eaten_at >= %s AND m.eaten_at < %s
+                """,
+                (user_id, start, stop),
+            )
+            return cur.fetchall()
+
     def create_meal(
         self,
         user_id: UUID,

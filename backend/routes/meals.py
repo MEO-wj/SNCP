@@ -1,20 +1,65 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 
 from backend.repository.meal_repository import MealRepository
 from backend.routes.auth import login_required
 from backend.services.cache_service import bump_user_state_version
+from backend.services.nutrition_service import sum_nutrition
 from backend.utils.request_context import get_request_user_id
-from backend.utils.timezone_context import resolve_request_tzinfo
+from backend.utils.timezone_context import (
+    get_request_local_date,
+    local_date_span_to_utc_range,
+    resolve_request_tzinfo,
+    to_local_date,
+)
 
 bp = Blueprint("meals", __name__)
 
 meal_repo = MealRepository()
 
 VALID_MEAL_TYPES = {"breakfast", "lunch", "dinner", "snack"}
+
+
+@bp.get("/trend")
+@login_required
+def meal_trend():
+    user_id = get_request_user_id(request)
+    if not user_id:
+        return jsonify({"error": "用户信息缺失"}), 400
+
+    today = get_request_local_date(request)
+    tz = resolve_request_tzinfo(request)
+    try:
+        week = int(request.args.get("week", "0"))
+        if week < 0:
+            raise ValueError
+        end = today - timedelta(weeks=week)
+        start = end - timedelta(days=6)
+        bounds = local_date_span_to_utc_range(start, end, tz)
+    except (ValueError, OverflowError):
+        return jsonify({"error": "请指定有效的历史周数"}), 400
+
+    # 按客户端时区切日。夏令时切换时，一个本地日未必有 24 小时。
+    groups = defaultdict(list)
+    for row in meal_repo.trend_items(user_id, *bounds):
+        groups[to_local_date(row["eaten_at"], tz)].append(row)
+
+    days = []
+    for offset in range(7):
+        day = start + timedelta(days=offset)
+        items = groups[day]
+        totals = sum_nutrition(items)
+        days.append({
+            "date": day.isoformat(),
+            "meals": len({item["meal_id"] for item in items}),
+            "totals": {k: round(totals[k], 2) for k in ("calories", "protein", "fat", "carbs")}
+            if items else None,
+        })
+    return jsonify({"days": days})
 
 
 def _infer_meal_type(local_hour: int) -> str:
