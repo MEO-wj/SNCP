@@ -35,16 +35,15 @@ SNCP-app/
 
 ### 主功能 Tab
 
-- `app/(tabs)/index.tsx`：今日看板
+- `app/(tabs)/index.tsx` 提供记餐、观看趋势和食谱推荐入口
 - `app/(tabs)/record.tsx`：记餐
 - `app/(tabs)/recommend.tsx`：推荐
-- `app/(tabs)/trend.tsx`：趋势
 - `app/(tabs)/settings/index.tsx`：个人中心
 
 ### 业务页面
 
-- `app/ai-recognize.tsx`
-- `app/meal-history.tsx`
+- `app/trend.tsx` 按七天查看已记录的饮食趋势
+- `components/ai-recognize-screen.tsx` 识别并记录餐食
 - `app/reminders.tsx`
 - `app/recipes/[postId].tsx`
 
@@ -59,8 +58,7 @@ App 内管理后台已下线，管理能力迁移到独立 Web 后台 `SNCP-admi
 - `services/auth.ts`：前台会话刷新
 - `services/account.ts`：当前用户信息和密码修改
 - `services/profile.ts`：健康档案与目标
-- `services/meals.ts`：餐次
-- `services/dashboard.ts`：看板与趋势
+- `services/meals.ts` 保存餐次并按用户当地日期查询饮食趋势
 - `services/recipes.ts`：食谱
 - `services/reminders.ts`：提醒
 - `services/admin-dashboard.ts`：仅保留管理员撤销应用更新的接口
