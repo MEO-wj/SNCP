@@ -190,11 +190,10 @@ def health_check() -> tuple[Any, int]:
     }), 200
 
 # 导入并注册路由
-from backend.routes import auth, ai, dashboard, meals, profile, recipes, reminders, admin, update
+from backend.routes import auth, ai, meals, profile, recipes, reminders, admin, update
 
 app.register_blueprint(auth.bp, url_prefix="/api/auth")
 app.register_blueprint(ai.bp, url_prefix="/api/ai")
-app.register_blueprint(dashboard.bp, url_prefix="/api/dashboard")
 app.register_blueprint(meals.bp, url_prefix="/api/meals")
 app.register_blueprint(profile.bp, url_prefix="/api/profile")
 app.register_blueprint(recipes.bp, url_prefix="/api/recipes")

@@ -46,53 +46,6 @@ def build_macro_ratio(totals: dict[str, float]) -> dict[str, float]:
     }
 
 
-def default_goals() -> dict[str, int]:
-    return {
-        "calories_min": 1600,
-        "calories_max": 2200,
-        "protein_min": 50,
-        "protein_max": 90,
-        "fat_min": 40,
-        "fat_max": 70,
-        "carbs_min": 180,
-        "carbs_max": 300,
-        "sodium_max": 2000,
-        "sugar_max": 50,
-    }
-
-
-def build_goal_checks(totals: dict[str, float], goals: dict[str, Any]) -> list[dict[str, Any]]:
-    checks = []
-    for key, label in [
-        ("calories", "热量"),
-        ("protein", "蛋白质"),
-        ("fat", "脂肪"),
-        ("carbs", "碳水"),
-        ("sodium", "钠"),
-        ("sugar", "糖"),
-    ]:
-        value = totals.get(key, 0.0)
-        min_key = f"{key}_min"
-        max_key = f"{key}_max"
-        min_val = goals.get(min_key)
-        max_val = goals.get(max_key)
-        status = "ok"
-        if min_val is not None and value < float(min_val):
-            status = "low"
-        if max_val is not None and value > float(max_val):
-            status = "high"
-        checks.append(
-            {
-                "name": label,
-                "value": round(value, 1),
-                "min": min_val,
-                "max": max_val,
-                "status": status,
-            }
-        )
-    return checks
-
-
 def build_health_warnings(
     items: list[dict[str, Any]], health_tags: list[str], rules: list[dict[str, Any]]
 ) -> list[str]:
@@ -113,32 +66,8 @@ def build_health_warnings(
     return warnings
 
 
-def build_suggestions(goal_checks: list[dict[str, Any]]) -> list[str]:
-    suggestions = []
-    for check in goal_checks:
-        if check["status"] == "high":
-            suggestions.append(f"{check['name']}偏高，建议适当减少。")
-        elif check["status"] == "low":
-            suggestions.append(f"{check['name']}偏低，建议适当补充。")
-    return suggestions
-
-
-def compute_rule_score(goal_checks: list[dict[str, Any]]) -> int:
-    score = 100
-    for check in goal_checks:
-        if check.get("status") == "high":
-            score -= 10
-        elif check.get("status") == "low":
-            score -= 6
-    return max(0, min(score, 100))
-
-
 __all__ = [
     "sum_nutrition",
     "build_macro_ratio",
-    "default_goals",
-    "build_goal_checks",
     "build_health_warnings",
-    "build_suggestions",
-    "compute_rule_score",
 ]

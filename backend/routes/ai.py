@@ -13,6 +13,7 @@ from backend.repository.health_rule_repository import HealthRuleRepository
 from backend.repository.meal_repository import MealRepository
 from backend.repository.profile_repository import ProfileRepository
 from backend.repository.recipe_repository import RecipeRepository
+from backend.services.recommendation_agent import RecommendationAgent
 from backend.routes.auth import login_required
 from backend.services.cache_service import (
     get_global_recipe_library_version,
@@ -21,11 +22,8 @@ from backend.services.cache_service import (
     set_recipe_recommend_cache,
 )
 from backend.services.nutrition_service import (
-    build_goal_checks,
     build_health_warnings,
     build_macro_ratio,
-    build_suggestions,
-    default_goals,
     sum_nutrition,
 )
 from backend.services.recipe_cover_service import (
@@ -44,6 +42,7 @@ rule_repo = HealthRuleRepository()
 recipe_repo = RecipeRepository()
 meal_repo = MealRepository()
 dashboard_repo = AdminDashboardRepository()
+recommendation_agent = RecommendationAgent(recipe_repo=recipe_repo)
 
 
 def _image_payload_or_400(data: dict):
@@ -127,31 +126,10 @@ def _normalize_recipe_cover_items(items: list[dict]) -> list[dict]:
 
 def _normalize_recommend_result(result: dict) -> dict:
     normalized = dict(result)
-    for key in ("items", "recipes", "local_recipes", "server_recipes"):
+    for key in ("items", "recipes", "server_recipes"):
         if isinstance(normalized.get(key), list):
             normalized[key] = _normalize_recipe_cover_items(normalized[key])
     return normalized
-
-
-def _recipe_name_key(recipe: dict) -> str:
-    return "".join(str(recipe.get("name") or "").split()).lower()
-
-
-def _prefer_local_recipes_by_name(recipes: list[dict]) -> list[dict]:
-    by_name: dict[str, dict] = {}
-    order: list[str] = []
-    for recipe in recipes:
-        key = _recipe_name_key(recipe)
-        if not key:
-            continue
-        existing_recipe = by_name.get(key)
-        if existing_recipe is None:
-            by_name[key] = recipe
-            order.append(key)
-            continue
-        if recipe.get("library_scope") == "local" and existing_recipe.get("library_scope") != "local":
-            by_name[key] = recipe
-    return [by_name[key] for key in order]
 
 
 def _extract_ai_meta(value):
@@ -266,37 +244,28 @@ def analyze_nutrition():
 
     user_id = get_request_user_id(request)
     profile = profile_repo.get_profile(user_id) if user_id else None
-    goals = profile_repo.get_goals(user_id) if user_id else None
     health_tags = (profile or {}).get("chronic_conditions") or []
     rules = rule_repo.list_rules()
 
     totals = sum_nutrition(items)
     macro_ratio = build_macro_ratio(totals)
-    goal_values = goals or default_goals()
-    goal_checks = build_goal_checks(totals, goal_values)
     warnings = build_health_warnings(items, health_tags, rules)
-    suggestions = build_suggestions(goal_checks)
 
     ai_result = ai_service.analyze_nutrition(
         {
             "date": date.today().isoformat(),
             "items": items,
             "profile": profile or {},
-            "goals": goal_values,
             "totals": totals,
             "macro_ratio": macro_ratio,
-            "goal_checks": goal_checks,
             "warnings": warnings,
-            "suggestions": suggestions,
         }
     )
 
     response_payload = {
         "totals": totals,
         "macro_ratio": macro_ratio,
-        "goal_checks": goal_checks,
         "warnings": warnings,
-        "suggestions": suggestions,
         "ai": ai_result,
     }
     _log_ai_usage_if_available(
@@ -324,20 +293,10 @@ def recommend_recipes():
         return jsonify(_strip_private_fields(_normalize_recommend_result(cached_result))), 200
 
     profile = profile_repo.get_profile(user_id) if user_id else None
-    goals = profile_repo.get_goals(user_id) if user_id else None
     recent_meals = meal_repo.list_recent_meals(user_id, limit=12) if user_id else []
     rules = rule_repo.list_rules()
-    local_recipes = _normalize_recipe_cover_items(
-        recipe_repo.list_recipes(
-            user_id=user_id,
-            keyword=data.get("keyword"),
-            tag=data.get("tag"),
-            scope="local",
-        )
-    )
     server_recipes = _normalize_recipe_cover_items(
         recipe_repo.list_recipes(
-            user_id=user_id,
             keyword=data.get("keyword"),
             tag=data.get("tag"),
             scope="server",
@@ -347,25 +306,21 @@ def recommend_recipes():
         **data,
         "library_only": True,
         "prefer_external": False,
-        "prefer_local_library": True,
         "allow_server_library": True,
         "recommendation_limit": data.get("recommendation_limit") or 16,
     }
-    recommendation_recipes = _prefer_local_recipes_by_name([*local_recipes, *server_recipes])
     result = ai_service.recommend_recipes(
         {
             "profile": profile or {},
-            "goals": goals or default_goals(),
             "rules": rules,
-            "recipes": recommendation_recipes,
+            "recipes": server_recipes,
             "recent_meals": recent_meals,
             "context": context,
         }
     )
     result = {
         **result,
-        "recipes": [*local_recipes, *server_recipes],
-        "local_recipes": local_recipes,
+        "recipes": server_recipes,
         "server_recipes": server_recipes,
     }
     _log_ai_usage_if_available(
@@ -377,3 +332,25 @@ def recommend_recipes():
     if user_id and _should_cache_recommend_result(result, data):
         set_recipe_recommend_cache(user_id, recommend_version, data, public_result)
     return jsonify(public_result), 200
+
+
+@bp.route("/agent/recommend", methods=["POST"])
+@login_required
+def agent_recommend_recipes():
+    """推荐 Agent 入口：本地 LiteRec 检索为主，条件满足时调用外部抓取工具。"""
+    data = request.get_json(silent=True) or {}
+    user_id = get_request_user_id(request)
+    recipes = _normalize_recipe_cover_items(
+        recipe_repo.list_recipes(keyword=None, tag=None, scope="all")
+    )
+    payload = {
+        **data,
+        "profile": profile_repo.get_profile(user_id) if user_id else {},
+        "rules": rule_repo.list_rules(),
+        "recipes": recipes,
+        "recommendation_limit": data.get("recommendation_limit") or 8,
+    }
+    result = recommendation_agent.recommend(payload)
+    if isinstance(result.get("items"), list):
+        result["items"] = _normalize_recipe_cover_items(result["items"])
+    return jsonify(_strip_private_fields(result)), 200

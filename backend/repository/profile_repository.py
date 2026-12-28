@@ -58,64 +58,6 @@ class ProfileRepository:
             conn.commit()
         return row
 
-    def get_goals(self, user_id: UUID) -> dict[str, Any] | None:
-        with db_session() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT user_id, calories_min, calories_max, protein_min, protein_max,
-                       fat_min, fat_max, carbs_min, carbs_max, sodium_max, sugar_max,
-                       created_at, updated_at
-                FROM nutrition_goals
-                WHERE user_id = %s
-                """,
-                (user_id,),
-            )
-            row = cur.fetchone()
-        return row
-
-    def upsert_goals(self, user_id: UUID, payload: dict[str, Any]) -> dict[str, Any]:
-        with db_session() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO nutrition_goals (
-                    user_id, calories_min, calories_max, protein_min, protein_max,
-                    fat_min, fat_max, carbs_min, carbs_max, sodium_max, sugar_max,
-                    created_at, updated_at
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
-                ON CONFLICT (user_id)
-                DO UPDATE SET
-                    calories_min = EXCLUDED.calories_min,
-                    calories_max = EXCLUDED.calories_max,
-                    protein_min = EXCLUDED.protein_min,
-                    protein_max = EXCLUDED.protein_max,
-                    fat_min = EXCLUDED.fat_min,
-                    fat_max = EXCLUDED.fat_max,
-                    carbs_min = EXCLUDED.carbs_min,
-                    carbs_max = EXCLUDED.carbs_max,
-                    sodium_max = EXCLUDED.sodium_max,
-                    sugar_max = EXCLUDED.sugar_max,
-                    updated_at = now()
-                RETURNING user_id, calories_min, calories_max, protein_min, protein_max,
-                          fat_min, fat_max, carbs_min, carbs_max, sodium_max, sugar_max,
-                          created_at, updated_at
-                """,
-                (
-                    user_id,
-                    payload.get("calories_min"),
-                    payload.get("calories_max"),
-                    payload.get("protein_min"),
-                    payload.get("protein_max"),
-                    payload.get("fat_min"),
-                    payload.get("fat_max"),
-                    payload.get("carbs_min"),
-                    payload.get("carbs_max"),
-                    payload.get("sodium_max"),
-                    payload.get("sugar_max"),
-                ),
-            )
-            row = cur.fetchone()
-            conn.commit()
-        return row
 
 
 __all__ = ["ProfileRepository"]

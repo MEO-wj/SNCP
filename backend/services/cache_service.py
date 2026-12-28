@@ -8,7 +8,6 @@ from uuid import UUID
 from flask import current_app
 
 DEFAULT_VERSION = 0
-DASHBOARD_TTL_SECONDS = 60 * 60 * 6
 RECOMMEND_TTL_SECONDS = 60 * 60 * 6
 RECOMMEND_STRATEGY_VERSION = "library-only-ai-top16-v1"
 GLOBAL_RECIPE_LIBRARY_VERSION_KEY = "nutrition:recipe-library:global-version"
@@ -58,14 +57,6 @@ def bump_global_recipe_library_version() -> int:
         return int(client.incr(GLOBAL_RECIPE_LIBRARY_VERSION_KEY))
     except Exception:
         return DEFAULT_VERSION + 1
-
-
-def get_dashboard_today_cache(user_id: UUID | str, day: str, version: int) -> dict[str, Any] | None:
-    return _get_json(_dashboard_today_key(user_id, day, version))
-
-
-def set_dashboard_today_cache(user_id: UUID | str, day: str, version: int, payload: dict[str, Any]) -> None:
-    _set_json(_dashboard_today_key(user_id, day, version), payload, DASHBOARD_TTL_SECONDS)
 
 
 def get_recipe_recommend_cache(
@@ -122,10 +113,6 @@ def _get_redis_client():
 
 def _state_version_key(user_id: UUID | str) -> str:
     return f"nutrition:state-version:{user_id}"
-
-
-def _dashboard_today_key(user_id: UUID | str, day: str, version: int) -> str:
-    return f"nutrition:dashboard:today:{user_id}:{day}:v{version}"
 
 
 def _recipe_recommend_key(user_id: UUID | str, version: int, payload: dict[str, Any]) -> str:
