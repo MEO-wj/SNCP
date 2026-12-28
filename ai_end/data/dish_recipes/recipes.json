@@ -1,0 +1,2802 @@
+[
+  {
+    "dish_id": "stinky_tofu",
+    "name_zh": "臭豆腐",
+    "model_class_id": 37,
+    "legacy_label_key": null,
+    "serving_g": 200,
+    "ingredients": [
+      {
+        "id": "tofu-firm",
+        "grams": 150
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 20
+      },
+      {
+        "id": "chili-powder",
+        "grams": 5
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "cilantro",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "distilled-vinegar",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "以卤水豆腐坯油炸近似臭豆腐，发酵卤水不计，蘸水按辣椒粉、酱油、醋计。"
+  },
+  {
+    "dish_id": "pumpkin_pancake",
+    "name_zh": "南瓜饼",
+    "model_class_id": 66,
+    "legacy_label_key": null,
+    "serving_g": 225,
+    "ingredients": [
+      {
+        "id": "pumpkin",
+        "grams": 120
+      },
+      {
+        "id": "rice-flour-white",
+        "grams": 60
+      },
+      {
+        "id": "sugar",
+        "grams": 15
+      },
+      {
+        "id": "mung-beans-cooked",
+        "grams": 18
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 12
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取豆沙馅南瓜饼为代表；糯米粉以粘米粉替代，豆沙以绿豆沙替代，按少油煎炸计。"
+  },
+  {
+    "dish_id": "salt_pepper_shrimp",
+    "name_zh": "椒盐虾",
+    "model_class_id": 62,
+    "legacy_label_key": null,
+    "serving_g": 180,
+    "ingredients": [
+      {
+        "id": "shrimp-fried",
+        "grams": 150
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "chili-pepper",
+        "grams": 4
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "salt",
+        "grams": 2
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 8
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "以裹粉炸虾仁近似整只椒盐虾，椒盐按蒜蓉、辣椒爆炒收尾计。"
+  },
+  {
+    "dish_id": "braised_pork_rice",
+    "name_zh": "卤肉饭",
+    "model_class_id": 34,
+    "legacy_label_key": null,
+    "serving_g": 450,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "pork-belly-raw",
+        "grams": 90
+      },
+      {
+        "id": "egg",
+        "grams": 30
+      },
+      {
+        "id": "bok-choy",
+        "grams": 40
+      },
+      {
+        "id": "onion",
+        "grams": 25
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "sugar",
+        "grams": 7
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "台式卤肉饭；红葱头酥以洋葱近似，配半个卤蛋与烫青菜。"
+  },
+  {
+    "dish_id": "chaozhou_oyster_omelet",
+    "name_zh": "蚝烙",
+    "model_class_id": 35,
+    "legacy_label_key": null,
+    "serving_g": 255,
+    "ingredients": [
+      {
+        "id": "oyster",
+        "grams": 80
+      },
+      {
+        "id": "egg",
+        "grams": 90
+      },
+      {
+        "id": "cornstarch",
+        "grams": 25
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "cilantro",
+        "grams": 5
+      },
+      {
+        "id": "fish-sauce",
+        "grams": 10
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 25
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "潮汕蚝烙；红薯粉以玉米淀粉替代，蘸鱼露，煎制用油偏多。"
+  },
+  {
+    "dish_id": "fried_dough_stick",
+    "name_zh": "油条",
+    "model_class_id": 58,
+    "legacy_label_key": null,
+    "serving_g": 125,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 100
+      },
+      {
+        "id": "baking-powder",
+        "grams": 2
+      },
+      {
+        "id": "salt",
+        "grams": 1
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 17
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "两根油条约125克，吸油量并入计；传统矾碱膨松剂以泡打粉替代。"
+  },
+  {
+    "dish_id": "chili_oil_wonton",
+    "name_zh": "红油抄手",
+    "model_class_id": 25,
+    "legacy_label_key": null,
+    "serving_g": 220,
+    "ingredients": [
+      {
+        "id": "wonton-wrapper",
+        "grams": 60
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 90
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 10
+      },
+      {
+        "id": "chili-powder",
+        "grams": 5
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "cilantro",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "十个装；红油以辣椒粉加熟油近似，调味按酱油、糖、醋、蒜计。"
+  },
+  {
+    "dish_id": "kung_pao_chicken",
+    "name_zh": "宫保鸡丁",
+    "model_class_id": 57,
+    "legacy_label_key": "kung_pao_chicken",
+    "serving_g": 260,
+    "ingredients": [
+      {
+        "id": "chicken-thigh",
+        "grams": 150
+      },
+      {
+        "id": "peanut",
+        "grams": 20
+      },
+      {
+        "id": "chili-pepper",
+        "grams": 4
+      },
+      {
+        "id": "scallion",
+        "grams": 15
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sugar",
+        "grams": 8
+      },
+      {
+        "id": "distilled-vinegar",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 5
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 20
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "家庭版糊辣荔枝口，鸡腿肉按生重计，干辣椒爆香用油较多。"
+  },
+  {
+    "dish_id": "taiwanese_oyster_omelet",
+    "name_zh": "蚵仔煎",
+    "model_class_id": 45,
+    "legacy_label_key": null,
+    "serving_g": 275,
+    "ingredients": [
+      {
+        "id": "oyster",
+        "grams": 70
+      },
+      {
+        "id": "egg",
+        "grams": 100
+      },
+      {
+        "id": "cornstarch",
+        "grams": 30
+      },
+      {
+        "id": "bok-choy",
+        "grams": 25
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "fish-sauce",
+        "grams": 5
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 20
+      },
+      {
+        "id": "hoisin-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "台湾蚵仔煎；红薯粉以玉米淀粉替代，甜辣酱以海鲜酱加糖近似。"
+  },
+  {
+    "dish_id": "xiaolongbao",
+    "name_zh": "小笼包",
+    "model_class_id": 30,
+    "legacy_label_key": null,
+    "serving_g": 230,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 80
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 110
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 12
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 8
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "六只装；皮冻汤汁不计重，按调味肉馅灌汤口径近似。"
+  },
+  {
+    "dish_id": "glutinous_oil_rice",
+    "name_zh": "油饭",
+    "model_class_id": 36,
+    "legacy_label_key": null,
+    "serving_g": 340,
+    "ingredients": [
+      {
+        "id": "short-grain-rice",
+        "grams": 200
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 55
+      },
+      {
+        "id": "shiitake",
+        "grams": 20
+      },
+      {
+        "id": "shrimp-moist",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 10
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 10
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "台式糯米油饭；糯米以短粒米近似，干虾米以水煮虾仁近似。"
+  },
+  {
+    "dish_id": "lions_head_meatballs",
+    "name_zh": "狮子头",
+    "model_class_id": 63,
+    "legacy_label_key": null,
+    "serving_g": 290,
+    "ingredients": [
+      {
+        "id": "pork-belly-raw",
+        "grams": 70
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 80
+      },
+      {
+        "id": "waterchestnut",
+        "grams": 25
+      },
+      {
+        "id": "egg-raw",
+        "grams": 15
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 60
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 12
+      },
+      {
+        "id": "salt",
+        "grams": 2
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "清炖狮子头；按肥瘦三七开剁馅，马蹄碎增脆，垫大白菜慢炖。"
+  },
+  {
+    "dish_id": "zhajiang_noodles",
+    "name_zh": "炸酱面",
+    "model_class_id": 56,
+    "legacy_label_key": null,
+    "serving_g": 355,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 180
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 60
+      },
+      {
+        "id": "hoisin-sauce",
+        "grams": 25
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "cucumber",
+        "grams": 50
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 15
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "老北京炸酱面；甜面酱以海鲜酱近似，配黄瓜丝生食。"
+  },
+  {
+    "dish_id": "twice_cooked_pork",
+    "name_zh": "回锅肉",
+    "model_class_id": 24,
+    "legacy_label_key": null,
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "pork-belly-raw",
+        "grams": 150
+      },
+      {
+        "id": "cabbage",
+        "grams": 80
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 30
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "miso",
+        "grams": 10
+      },
+      {
+        "id": "chili-powder",
+        "grams": 2
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "郫县豆瓣以味噌加辣椒粉近似发酵豆瓣的咸辣，蒜苗以卷心菜替代。"
+  },
+  {
+    "dish_id": "shacha_meat_skewers",
+    "name_zh": "沙茶肉串",
+    "model_class_id": 42,
+    "legacy_label_key": null,
+    "serving_g": 210,
+    "ingredients": [
+      {
+        "id": "pork-tenderloin",
+        "grams": 160
+      },
+      {
+        "id": "peanut-butter",
+        "grams": 12
+      },
+      {
+        "id": "fish-sauce",
+        "grams": 10
+      },
+      {
+        "id": "chili-powder",
+        "grams": 4
+      },
+      {
+        "id": "garlic-powder",
+        "grams": 3
+      },
+      {
+        "id": "sugar",
+        "grams": 8
+      },
+      {
+        "id": "honey",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 8
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "沙茶腌料以花生酱、鱼露、辣椒粉、蒜粉近似，炭烤刷薄油。"
+  },
+  {
+    "dish_id": "rice_noodle_roll",
+    "name_zh": "肠粉",
+    "model_class_id": 52,
+    "legacy_label_key": null,
+    "serving_g": 170,
+    "ingredients": [
+      {
+        "id": "rice-flour-white",
+        "grams": 70
+      },
+      {
+        "id": "cornstarch",
+        "grams": 10
+      },
+      {
+        "id": "egg-raw",
+        "grams": 50
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 18
+      },
+      {
+        "id": "sugar",
+        "grams": 4
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取鸡蛋肠粉为代表；米浆以粘米粉加淀粉调制，浇豉油汁。"
+  },
+  {
+    "dish_id": "beef_rice_bowl",
+    "name_zh": "牛肉盖饭",
+    "model_class_id": 19,
+    "legacy_label_key": null,
+    "serving_g": 400,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "beef-round",
+        "grams": 90
+      },
+      {
+        "id": "onion",
+        "grams": 40
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "sugar",
+        "grams": 7
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 8
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "盖饭版洋葱牛肉；肥牛片以牛后腿瘦肉近似，酱汁按酱油、糖计。"
+  },
+  {
+    "dish_id": "minced_pork_noodles",
+    "name_zh": "肉燥拌面",
+    "model_class_id": 43,
+    "legacy_label_key": null,
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 180
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 70
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "onion",
+        "grams": 10
+      },
+      {
+        "id": "sugar",
+        "grams": 6
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 8
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 10
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "台式肉燥干拌面；油葱酥以洋葱近似，酱汁咸甜口。"
+  },
+  {
+    "dish_id": "di_san_xian",
+    "name_zh": "地三鲜",
+    "model_class_id": 26,
+    "legacy_label_key": null,
+    "serving_g": 380,
+    "ingredients": [
+      {
+        "id": "potato",
+        "grams": 130
+      },
+      {
+        "id": "eggplant",
+        "grams": 130
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 50
+      },
+      {
+        "id": "garlic",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sugar",
+        "grams": 7
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 30
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "东北地三鲜；青椒以红甜椒近似，土豆、茄子过油后合烧。"
+  },
+  {
+    "dish_id": "yuxiang_eggplant",
+    "name_zh": "鱼香茄子",
+    "model_class_id": 59,
+    "legacy_label_key": null,
+    "serving_g": 300,
+    "ingredients": [
+      {
+        "id": "eggplant",
+        "grams": 160
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 40
+      },
+      {
+        "id": "chili-powder",
+        "grams": 5
+      },
+      {
+        "id": "garlic",
+        "grams": 10
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 11
+      },
+      {
+        "id": "sugar",
+        "grams": 11
+      },
+      {
+        "id": "distilled-vinegar",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 30
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "泡椒以辣椒粉替代，鱼香味按糖、醋、酱油、蒜姜调出，茄子吸油多。"
+  },
+  {
+    "dish_id": "beef_noodle_soup",
+    "name_zh": "牛肉面",
+    "model_class_id": 3,
+    "legacy_label_key": "beef_noodle",
+    "serving_g": 350,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 150
+      },
+      {
+        "id": "beef-round",
+        "grams": 100
+      },
+      {
+        "id": "radish",
+        "grams": 60
+      },
+      {
+        "id": "scallion",
+        "grams": 15
+      },
+      {
+        "id": "cilantro",
+        "grams": 5
+      },
+      {
+        "id": "salt",
+        "grams": 4
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 6
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取清炖萝卜牛肉面为代表，汤以水为主不计重，牛肉按生重计。"
+  },
+  {
+    "dish_id": "pickled_cabbage_fish",
+    "name_zh": "酸菜鱼",
+    "model_class_id": 39,
+    "legacy_label_key": null,
+    "serving_g": 360,
+    "ingredients": [
+      {
+        "id": "tilapia",
+        "grams": 180
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 80
+      },
+      {
+        "id": "distilled-vinegar",
+        "grams": 15
+      },
+      {
+        "id": "chili-pepper",
+        "grams": 5
+      },
+      {
+        "id": "chili-powder",
+        "grams": 3
+      },
+      {
+        "id": "garlic",
+        "grams": 10
+      },
+      {
+        "id": "ginger",
+        "grams": 8
+      },
+      {
+        "id": "scallion",
+        "grams": 12
+      },
+      {
+        "id": "egg-white",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 10
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 25
+      },
+      {
+        "id": "salt",
+        "grams": 2
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "四川酸菜以醋腌大白菜近似，草鱼以罗非鱼替代，鱼片用蛋清浆制。"
+  },
+  {
+    "dish_id": "eight_treasure_rice",
+    "name_zh": "八宝饭",
+    "model_class_id": 67,
+    "legacy_label_key": null,
+    "serving_g": 310,
+    "ingredients": [
+      {
+        "id": "short-grain-rice",
+        "grams": 180
+      },
+      {
+        "id": "butter",
+        "grams": 8
+      },
+      {
+        "id": "sugar",
+        "grams": 25
+      },
+      {
+        "id": "mung-beans-cooked",
+        "grams": 50
+      },
+      {
+        "id": "dates",
+        "grams": 15
+      },
+      {
+        "id": "raisins",
+        "grams": 10
+      },
+      {
+        "id": "walnut",
+        "grams": 10
+      },
+      {
+        "id": "peanut",
+        "grams": 7
+      },
+      {
+        "id": "pumpkin-seeds",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "糯米以短粒米近似、猪油以黄油替代、蜜枣以椰枣替代、豆沙以绿豆沙替代。"
+  },
+  {
+    "dish_id": "hot_pot",
+    "name_zh": "火锅",
+    "model_class_id": 28,
+    "legacy_label_key": null,
+    "serving_g": 500,
+    "ingredients": [
+      {
+        "id": "beef-round",
+        "grams": 120
+      },
+      {
+        "id": "tofu-soft",
+        "grams": 100
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 120
+      },
+      {
+        "id": "white-mushroom",
+        "grams": 50
+      },
+      {
+        "id": "rice-noodles",
+        "grams": 60
+      },
+      {
+        "id": "chili-powder",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 10
+      },
+      {
+        "id": "garlic",
+        "grams": 9
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取单人清汤涮牛肉锅为单一代表；粉丝以米粉替代，汤底以水为主不计重，蘸料按酱油、麻油计。"
+  },
+  {
+    "dish_id": "tianjin_rice",
+    "name_zh": "天津面",
+    "model_class_id": 4,
+    "legacy_label_key": "tensin_noodle",
+    "serving_g": 400,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "crab",
+        "grams": 50
+      },
+      {
+        "id": "egg-raw",
+        "grams": 90
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "cornstarch",
+        "grams": 6
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 6
+      },
+      {
+        "id": "salt",
+        "grams": 3
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按日式中华料理天津饭口径：蟹肉滑蛋盖饭，勾芡汁并入计。"
+  },
+  {
+    "dish_id": "roast_duck",
+    "name_zh": "烤鸭",
+    "model_class_id": 27,
+    "legacy_label_key": null,
+    "serving_g": 230,
+    "ingredients": [
+      {
+        "id": "duck-roasted",
+        "grams": 120
+      },
+      {
+        "id": "wheat-flour",
+        "grams": 45
+      },
+      {
+        "id": "hoisin-sauce",
+        "grams": 15
+      },
+      {
+        "id": "scallion",
+        "grams": 15
+      },
+      {
+        "id": "cucumber",
+        "grams": 30
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按片皮鸭带饼吃法计；荷叶饼以面粉薄饼近似，甜面酱以海鲜酱替代。"
+  },
+  {
+    "dish_id": "three_cup_chicken",
+    "name_zh": "三杯鸡",
+    "model_class_id": 60,
+    "legacy_label_key": null,
+    "serving_g": 230,
+    "ingredients": [
+      {
+        "id": "chicken-thigh",
+        "grams": 160
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "ginger",
+        "grams": 10
+      },
+      {
+        "id": "garlic",
+        "grams": 10
+      },
+      {
+        "id": "sugar",
+        "grams": 6
+      },
+      {
+        "id": "cilantro",
+        "grams": 5
+      },
+      {
+        "id": "chili-pepper",
+        "grams": 4
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "米酒一杯不入营养表故略去，九层塔以香菜替代，麻油姜片爆香。"
+  },
+  {
+    "dish_id": "spring_rolls",
+    "name_zh": "春卷",
+    "model_class_id": 51,
+    "legacy_label_key": null,
+    "serving_g": 215,
+    "ingredients": [
+      {
+        "id": "wonton-wrapper",
+        "grams": 50
+      },
+      {
+        "id": "cabbage",
+        "grams": 60
+      },
+      {
+        "id": "carrot",
+        "grams": 30
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 40
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 15
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取猪肉蔬菜炸春卷为代表；春卷皮以馄饨皮近似，炸制吸油并入。"
+  },
+  {
+    "dish_id": "hainanese_chicken_rice_boxed",
+    "name_zh": "海南鸡饭（带饭）",
+    "model_class_id": 38,
+    "legacy_label_key": null,
+    "serving_g": 500,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 250
+      },
+      {
+        "id": "chicken-thigh",
+        "grams": 160
+      },
+      {
+        "id": "cucumber",
+        "grams": 40
+      },
+      {
+        "id": "ginger",
+        "grams": 10
+      },
+      {
+        "id": "scallion",
+        "grams": 15
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "便当版海南鸡饭；白斩鸡按带皮鸡腿生重计，姜蓉酱油蘸料并入。"
+  },
+  {
+    "dish_id": "mapo_tofu",
+    "name_zh": "麻婆豆腐",
+    "model_class_id": 10,
+    "legacy_label_key": "spicy_chili_flavored_tofu",
+    "serving_g": 300,
+    "ingredients": [
+      {
+        "id": "tofu-soft",
+        "grams": 200
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 40
+      },
+      {
+        "id": "miso",
+        "grams": 8
+      },
+      {
+        "id": "chili-powder",
+        "grams": 3
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 6
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "郫县豆瓣以味噌加辣椒粉近似，花椒麻味不计，按家常版计。"
+  },
+  {
+    "dish_id": "braised_beef_noodle_soup",
+    "name_zh": "红烧牛肉面",
+    "model_class_id": 33,
+    "legacy_label_key": null,
+    "serving_g": 410,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 150
+      },
+      {
+        "id": "beef-flank-braised",
+        "grams": 110
+      },
+      {
+        "id": "tomato",
+        "grams": 50
+      },
+      {
+        "id": "onion",
+        "grams": 30
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "chili-powder",
+        "grams": 4
+      },
+      {
+        "id": "garlic",
+        "grams": 6
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "bok-choy",
+        "grams": 30
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "红烧底按番茄、洋葱加发酵豆瓣（味噌类）近似，牛肉按炖熟重计。"
+  },
+  {
+    "dish_id": "sweet_sour_spare_ribs",
+    "name_zh": "糖醋排骨",
+    "model_class_id": 7,
+    "legacy_label_key": null,
+    "serving_g": 340,
+    "ingredients": [
+      {
+        "id": "pork-loin",
+        "grams": 220
+      },
+      {
+        "id": "sugar",
+        "grams": 25
+      },
+      {
+        "id": "ketchup",
+        "grams": 20
+      },
+      {
+        "id": "balsamic-vinegar",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 15
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 25
+      },
+      {
+        "id": "garlic",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "肋排以猪排瘦肉替代；糖醋汁按糖、香醋（黑醋）、番茄酱近似。"
+  },
+  {
+    "dish_id": "cantonese_fried_noodles",
+    "name_zh": "炒面（粤式）",
+    "model_class_id": 55,
+    "legacy_label_key": null,
+    "serving_g": 330,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 180
+      },
+      {
+        "id": "cabbage",
+        "grams": 60
+      },
+      {
+        "id": "carrot",
+        "grams": 30
+      },
+      {
+        "id": "scallion",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "oyster-sauce",
+        "grams": 10
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 15
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取豉油皇炒面为单一代表；豆芽以卷心菜丝替代，蚝油提鲜。"
+  },
+  {
+    "dish_id": "mooncake",
+    "name_zh": "月饼",
+    "model_class_id": 31,
+    "legacy_label_key": null,
+    "serving_g": 160,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 60
+      },
+      {
+        "id": "honey",
+        "grams": 20
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 12
+      },
+      {
+        "id": "mung-beans-cooked",
+        "grams": 55
+      },
+      {
+        "id": "sugar",
+        "grams": 8
+      },
+      {
+        "id": "egg",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取广式绿豆蓉月饼一枚为单一代表；莲蓉以绿豆沙替代，转化糖浆以蜂蜜近似。"
+  },
+  {
+    "dish_id": "rice",
+    "name_zh": "米饭",
+    "model_class_id": 0,
+    "legacy_label_key": "rice",
+    "serving_g": 200,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 200
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "一碗普通白米饭，按蒸煮熟重200克计。"
+  },
+  {
+    "dish_id": "steamed_pork_bun",
+    "name_zh": "肉包子",
+    "model_class_id": 53,
+    "legacy_label_key": null,
+    "serving_g": 205,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 90
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 60
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 25
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "ginger",
+        "grams": 4
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "sugar",
+        "grams": 4
+      },
+      {
+        "id": "salt",
+        "grams": 1
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取猪肉大葱包为代表，两个约205克，发面用糖并入。"
+  },
+  {
+    "dish_id": "stir_fried_seasonal_vegetables",
+    "name_zh": "炒时蔬",
+    "model_class_id": 40,
+    "legacy_label_key": null,
+    "serving_g": 200,
+    "ingredients": [
+      {
+        "id": "bok-choy",
+        "grams": 180
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 10
+      },
+      {
+        "id": "salt",
+        "grams": 2
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "取蒜蓉炒小白菜为单一代表做法，时令叶菜统一按小白菜计。"
+  },
+  {
+    "dish_id": "hot_sour_soup",
+    "name_zh": "酸辣汤",
+    "model_class_id": 68,
+    "legacy_label_key": null,
+    "serving_g": 210,
+    "ingredients": [
+      {
+        "id": "tofu-soft",
+        "grams": 80
+      },
+      {
+        "id": "egg-raw",
+        "grams": 25
+      },
+      {
+        "id": "shiitake",
+        "grams": 15
+      },
+      {
+        "id": "bamboo-shoots",
+        "grams": 20
+      },
+      {
+        "id": "carrot",
+        "grams": 15
+      },
+      {
+        "id": "distilled-vinegar",
+        "grams": 15
+      },
+      {
+        "id": "chili-powder",
+        "grams": 3
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 15
+      },
+      {
+        "id": "sesame-oil",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 7
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "白胡椒辣味不计，按家常木耳笋丝做法以香菇、竹笋近似。"
+  },
+  {
+    "dish_id": "beef_potato_stew",
+    "name_zh": "土豆炖牛肉",
+    "model_class_id": 8,
+    "legacy_label_key": "seasoned_beef_with_potatoes",
+    "serving_g": 400,
+    "ingredients": [
+      {
+        "id": "beef-flank-braised",
+        "grams": 120
+      },
+      {
+        "id": "potato",
+        "grams": 150
+      },
+      {
+        "id": "carrot",
+        "grams": 50
+      },
+      {
+        "id": "onion",
+        "grams": 40
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 15
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "家常红烧炖法；牛肉按炖熟重计，土豆、胡萝卜吸汁并入。"
+  },
+  {
+    "dish_id": "egg_roll",
+    "name_zh": "蛋卷",
+    "model_class_id": 13,
+    "legacy_label_key": "egg_roll",
+    "serving_g": 140,
+    "ingredients": [
+      {
+        "id": "egg-raw",
+        "grams": 120
+      },
+      {
+        "id": "sugar",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "沿用旧模型 egg_roll 口径，按日式厚蛋烧（甜口鸡蛋卷）计。"
+  },
+  {
+    "dish_id": "char_siu_rice",
+    "name_zh": "叉烧饭",
+    "model_class_id": 46,
+    "legacy_label_key": null,
+    "serving_g": 355,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "pork-shoulder-roasted",
+        "grams": 90
+      },
+      {
+        "id": "honey",
+        "grams": 10
+      },
+      {
+        "id": "hoisin-sauce",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 4
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "叉烧以烤猪肩肉近似，叉烧酱以海鲜酱加蜂蜜近似，按一份带饭计。"
+  },
+  {
+    "dish_id": "hainanese_chicken_rice",
+    "name_zh": "海南鸡饭",
+    "model_class_id": 1,
+    "legacy_label_key": null,
+    "serving_g": 400,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 200
+      },
+      {
+        "id": "chicken-thigh-skin-roasted",
+        "grams": 150
+      },
+      {
+        "id": "cucumber",
+        "grams": 30
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 6
+      },
+      {
+        "id": "ginger",
+        "grams": 6
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "白切鸡以带皮烤鸡腿近似，鸡饭汤不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "fried_rice",
+    "name_zh": "炒饭",
+    "model_class_id": 2,
+    "legacy_label_key": "fried_rice",
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "egg-raw",
+        "grams": 50
+      },
+      {
+        "id": "carrot",
+        "grams": 20
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 12
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按鸡蛋胡萝卜炒饭计，配料变化大；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "fried_noodles",
+    "name_zh": "炒面",
+    "model_class_id": 5,
+    "legacy_label_key": "fried_noodles",
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 200
+      },
+      {
+        "id": "cabbage",
+        "grams": 50
+      },
+      {
+        "id": "carrot",
+        "grams": 20
+      },
+      {
+        "id": "onion",
+        "grams": 15
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 12
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 5
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 18
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按素炒面计，荤料另计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "jiaozi",
+    "name_zh": "饺子",
+    "model_class_id": 6,
+    "legacy_label_key": null,
+    "serving_g": 200,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 80
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 70
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 40
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按猪肉白菜水饺计，约 10 只；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "ginger_pork_saute",
+    "name_zh": "姜炒猪肉",
+    "model_class_id": 9,
+    "legacy_label_key": null,
+    "serving_g": 205,
+    "ingredients": [
+      {
+        "id": "pork-lean-cooked",
+        "grams": 150
+      },
+      {
+        "id": "ginger",
+        "grams": 15
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 12
+      },
+      {
+        "id": "soybean-oil-cooking",
+        "grams": 15
+      },
+      {
+        "id": "sugar",
+        "grams": 3
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按姜丝炒瘦肉计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "cabbage_roll",
+    "name_zh": "卷心菜卷",
+    "model_class_id": 11,
+    "legacy_label_key": null,
+    "serving_g": 220,
+    "ingredients": [
+      {
+        "id": "cabbage",
+        "grams": 80
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 90
+      },
+      {
+        "id": "onion",
+        "grams": 15
+      },
+      {
+        "id": "egg-raw",
+        "grams": 15
+      },
+      {
+        "id": "tomato",
+        "grams": 15
+      },
+      {
+        "id": "salt",
+        "grams": 2
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按猪肉洋葱白菜卷计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "fried_egg",
+    "name_zh": "煎蛋",
+    "model_class_id": 12,
+    "legacy_label_key": "fried_eggs",
+    "serving_g": 60,
+    "ingredients": [
+      {
+        "id": "egg-raw",
+        "grams": 55
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按一只煎蛋计，油量偏少；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "pepper_pork_shreds",
+    "name_zh": "青椒肉丝",
+    "model_class_id": 14,
+    "legacy_label_key": null,
+    "serving_g": 220,
+    "ingredients": [
+      {
+        "id": "pork-lean-cooked",
+        "grams": 120
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 70
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 5
+      },
+      {
+        "id": "soybean-oil-cooking",
+        "grams": 10
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按青椒炒瘦肉丝计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "braised_pork_belly",
+    "name_zh": "红烧肉",
+    "model_class_id": 15,
+    "legacy_label_key": null,
+    "serving_g": 250,
+    "ingredients": [
+      {
+        "id": "pork-belly-raw",
+        "grams": 200
+      },
+      {
+        "id": "sugar",
+        "grams": 20
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 20
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按五花肉红烧计，糖油偏多；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "braised_prawns",
+    "name_zh": "油焖大虾",
+    "model_class_id": 16,
+    "legacy_label_key": null,
+    "serving_g": 200,
+    "ingredients": [
+      {
+        "id": "shrimp-moist",
+        "grams": 170
+      },
+      {
+        "id": "sugar",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "ginger",
+        "grams": 4
+      },
+      {
+        "id": "scallion",
+        "grams": 4
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 4
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按油焖整虾计，虾以水煮虾仁近似；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "shumai",
+    "name_zh": "烧卖",
+    "model_class_id": 17,
+    "legacy_label_key": "steamed_meat_dumpling",
+    "serving_g": 150,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 40
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 80
+      },
+      {
+        "id": "shrimp-moist",
+        "grams": 20
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按猪肉虾仁烧卖计，约 6 只；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "chinese_soup",
+    "name_zh": "中式汤",
+    "model_class_id": 18,
+    "legacy_label_key": "chinese_soup",
+    "serving_g": 151,
+    "ingredients": [
+      {
+        "id": "napa-cabbage",
+        "grams": 60
+      },
+      {
+        "id": "tofu-soft",
+        "grams": 50
+      },
+      {
+        "id": "egg-raw",
+        "grams": 30
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "salt",
+        "grams": 3
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 3
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按白菜豆腐蛋花汤计，汤水不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "mixed_rice",
+    "name_zh": "什锦饭",
+    "model_class_id": 20,
+    "legacy_label_key": "mixed_rice",
+    "serving_g": 330,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 200
+      },
+      {
+        "id": "chicken-thigh-roasted",
+        "grams": 50
+      },
+      {
+        "id": "carrot",
+        "grams": 25
+      },
+      {
+        "id": "green-peas",
+        "grams": 20
+      },
+      {
+        "id": "corn-kernels",
+        "grams": 20
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 7
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按鸡肉什锦炒饭计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "rice_vermicelli",
+    "name_zh": "米粉",
+    "model_class_id": 21,
+    "legacy_label_key": null,
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "rice-noodles",
+        "grams": 220
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 50
+      },
+      {
+        "id": "mung-bean-sprouts",
+        "grams": 20
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 12
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按瘦肉炒米粉计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "noodle_soup",
+    "name_zh": "汤面",
+    "model_class_id": 22,
+    "legacy_label_key": null,
+    "serving_g": 303,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 180
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 50
+      },
+      {
+        "id": "egg-raw",
+        "grams": 50
+      },
+      {
+        "id": "scallion",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按青菜鸡蛋汤面计，汤水不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "chop_suey",
+    "name_zh": "炒杂烩",
+    "model_class_id": 23,
+    "legacy_label_key": null,
+    "serving_g": 300,
+    "ingredients": [
+      {
+        "id": "cabbage",
+        "grams": 80
+      },
+      {
+        "id": "carrot",
+        "grams": 40
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 40
+      },
+      {
+        "id": "onion",
+        "grams": 30
+      },
+      {
+        "id": "chicken-thigh-roasted",
+        "grams": 60
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "soybean-oil-cooking",
+        "grams": 15
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按鸡肉蔬菜杂炒计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "dongpo_pork",
+    "name_zh": "东坡肉",
+    "model_class_id": 29,
+    "legacy_label_key": null,
+    "serving_g": 260,
+    "ingredients": [
+      {
+        "id": "pork-belly-raw",
+        "grams": 200
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 25
+      },
+      {
+        "id": "sugar",
+        "grams": 20
+      },
+      {
+        "id": "ginger",
+        "grams": 8
+      },
+      {
+        "id": "scallion",
+        "grams": 7
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按黄酒炖五花肉计，黄酒未计入；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "egg_tart",
+    "name_zh": "蛋挞",
+    "model_class_id": 32,
+    "legacy_label_key": null,
+    "serving_g": 100,
+    "ingredients": [
+      {
+        "id": "wheat-flour",
+        "grams": 40
+      },
+      {
+        "id": "egg-raw",
+        "grams": 30
+      },
+      {
+        "id": "milk",
+        "grams": 25
+      },
+      {
+        "id": "sugar",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按两只葡式蛋挞计，酥皮油量未计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "oyster_sauce_beef",
+    "name_zh": "蚝油牛肉",
+    "model_class_id": 41,
+    "legacy_label_key": null,
+    "serving_g": 250,
+    "ingredients": [
+      {
+        "id": "beef-flank-braised",
+        "grams": 150
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 50
+      },
+      {
+        "id": "oyster-sauce",
+        "grams": 15
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "soybean-oil-cooking",
+        "grams": 15
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按青椒蚝油牛肉计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "braised_pork_knuckle",
+    "name_zh": "卤猪脚",
+    "model_class_id": 44,
+    "legacy_label_key": null,
+    "serving_g": 280,
+    "ingredients": [
+      {
+        "id": "pork-leg-roasted",
+        "grams": 230
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 25
+      },
+      {
+        "id": "sugar",
+        "grams": 15
+      },
+      {
+        "id": "ginger",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "卤水以猪后腿肉近似，卤汁不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "roast_duck_rice",
+    "name_zh": "烤鸭饭",
+    "model_class_id": 47,
+    "legacy_label_key": null,
+    "serving_g": 380,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 220
+      },
+      {
+        "id": "duck-roasted",
+        "grams": 120
+      },
+      {
+        "id": "scallion",
+        "grams": 10
+      },
+      {
+        "id": "hoisin-sauce",
+        "grams": 15
+      },
+      {
+        "id": "cucumber",
+        "grams": 15
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按一份烤鸭带饭计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "crispy_rice_pork",
+    "name_zh": "锅巴肉",
+    "model_class_id": 48,
+    "legacy_label_key": null,
+    "serving_g": 280,
+    "ingredients": [
+      {
+        "id": "rice",
+        "grams": 100
+      },
+      {
+        "id": "pork-tenderloin",
+        "grams": 100
+      },
+      {
+        "id": "tomato",
+        "grams": 30
+      },
+      {
+        "id": "sugar",
+        "grams": 10
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "cornstarch",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 20
+      },
+      {
+        "id": "scallion",
+        "grams": 4
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "锅巴以油炸米饭近似，按糖醋肉片盖锅巴计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "wonton_soup",
+    "name_zh": "馄饨汤",
+    "model_class_id": 49,
+    "legacy_label_key": null,
+    "serving_g": 186,
+    "ingredients": [
+      {
+        "id": "wonton-wrapper",
+        "grams": 60
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 80
+      },
+      {
+        "id": "napa-cabbage",
+        "grams": 30
+      },
+      {
+        "id": "scallion",
+        "grams": 6
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 6
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 4
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按猪肉白菜馄饨约 8 只计，汤水不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "dry_noodles",
+    "name_zh": "干烧面",
+    "model_class_id": 50,
+    "legacy_label_key": null,
+    "serving_g": 320,
+    "ingredients": [
+      {
+        "id": "egg-noodles",
+        "grams": 220
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 50
+      },
+      {
+        "id": "cabbage",
+        "grams": 30
+      },
+      {
+        "id": "chili-powder",
+        "grams": 4
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 8
+      },
+      {
+        "id": "peanut-oil",
+        "grams": 8
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按肉末干拌面计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "tangyuan",
+    "name_zh": "汤圆",
+    "model_class_id": 54,
+    "legacy_label_key": null,
+    "serving_g": 150,
+    "ingredients": [
+      {
+        "id": "rice-flour-white",
+        "grams": 100
+      },
+      {
+        "id": "sugar",
+        "grams": 20
+      },
+      {
+        "id": "peanut",
+        "grams": 25
+      },
+      {
+        "id": "sesame-seeds-whole",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按花生汤圆约 8 只计，糯米粉以粘米粉近似，汤水不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "home_style_tofu",
+    "name_zh": "家常豆腐",
+    "model_class_id": 61,
+    "legacy_label_key": null,
+    "serving_g": 280,
+    "ingredients": [
+      {
+        "id": "tofu-firm",
+        "grams": 180
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 40
+      },
+      {
+        "id": "red-bell-pepper",
+        "grams": 25
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "soybean-oil-cooking",
+        "grams": 15
+      },
+      {
+        "id": "garlic",
+        "grams": 5
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按青椒肉片烧豆腐计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "winter_melon_soup",
+    "name_zh": "冬瓜汤",
+    "model_class_id": 64,
+    "legacy_label_key": null,
+    "serving_g": 251,
+    "ingredients": [
+      {
+        "id": "winter-melon",
+        "grams": 180
+      },
+      {
+        "id": "pork-lean-cooked",
+        "grams": 60
+      },
+      {
+        "id": "scallion",
+        "grams": 5
+      },
+      {
+        "id": "salt",
+        "grams": 3
+      },
+      {
+        "id": "sesame-oil-cooking",
+        "grams": 3
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按冬瓜排骨汤计，汤水不计；该类识别置信度较低。"
+  },
+  {
+    "dish_id": "steamed_spare_ribs",
+    "name_zh": "蒸排骨",
+    "model_class_id": 65,
+    "legacy_label_key": null,
+    "serving_g": 220,
+    "ingredients": [
+      {
+        "id": "pork-tenderloin",
+        "grams": 180
+      },
+      {
+        "id": "black-beans",
+        "grams": 10
+      },
+      {
+        "id": "garlic",
+        "grams": 8
+      },
+      {
+        "id": "soy-sauce",
+        "grams": 10
+      },
+      {
+        "id": "cornstarch",
+        "grams": 6
+      },
+      {
+        "id": "scallion",
+        "grams": 6
+      }
+    ],
+    "confidence": "medium",
+    "source": "人工整理，参考常见做法；营养素来自 USDA SR Legacy",
+    "note": "按豆豉蒸排骨计，排骨以猪里脊近似；该类识别置信度较低。"
+  }
+]

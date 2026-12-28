@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SNCP · 菜品识别与营养估算</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 4%;max-width:1200px;background:#f5f6ef;color:#173e38;font:16px/1.6 system-ui}small{letter-spacing:2px;font-weight:bold}h1{margin:8px 0 4px;font-size:30px}.sub{color:#5a7067;margin:0 0 22px}main{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:20px}section,aside{background:white;padding:22px;border-radius:22px}section{display:grid;place-items:center;min-height:320px;border:2px dashed #bbcfc7;margin-bottom:20px}canvas{max-width:100%;height:auto;border-radius:10px}#hint{color:#7b8f87}aside h2{font-size:18px;margin:0 0 14px}label{display:block;margin:10px 0}input[type=range],input[type=number],input[type=file]{width:100%;margin:6px 0;accent-color:#126855}input[type=number]{padding:8px;border:1px solid #cfdcd5;border-radius:10px;font:inherit}button{background:#126855;color:white;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:bold;cursor:pointer;width:100%;margin-top:10px}button:disabled{opacity:.5}button.secondary{background:#dff1e7;color:#164d40}output{float:right}p[role=status]{min-height:24px;color:#3d5a52}.dish{border-top:1px solid #e6ece7;padding:12px 0}.dish:first-of-type{border-top:0;padding-top:0}.dish h3{margin:0;font-size:17px}.dish h3 span{color:#7b8f87;font-weight:normal;font-size:14px;margin-left:8px}.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#fff1e3;color:#a5561a;margin-left:6px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:14px;margin-top:6px}.grid b{color:#173e38}.grid i{color:#7b8f87;font-style:normal;font-size:12px}.note{font-size:13px;color:#7b8f87;margin-top:6px}footer{margin-top:18px;color:#5a7067;font-size:14px}@media(max-width:860px){main{grid-template-columns:1fr}section{min-height:200px}}
+</style>
+<small>SNCP　/　自训练 YOLOv8n · 69 类　→　标准配方 →　USDA 营养素</small>
+<h1>菜品识别与营养估算</h1>
+<p class="sub">上传一张餐食照片，识别出整盘菜后按标准配方估算蛋白质、脂肪、碳水等含量</p>
+<main>
+<div>
+<section><span id="hint">选择一张餐食照片预览<br><small>可从 train/data/uec256_chinese_full/images/val/ 选验证图</small></span><canvas hidden></canvas></section>
+<form>
+<label>餐食照片<input type="file" required accept="image/jpeg,image/png,image/webp" name="image"></label>
+<label>置信度阈值<output>25%</output><input name="conf" type="range" min="0.01" max="0.99" step="0.01" value="0.25"></label>
+<label>这盘菜的份量（克，留空用配方默认）<input name="grams" type="number" min="1" max="3000" step="10" placeholder="例如 300"></label>
+<button disabled>开始识别</button><p role="status">支持 JPG、PNG、WebP</p>
+</form>
+</div>
+<aside><h2>识别结果</h2><div id="results"><p class="note">识别后在这里显示菜品与营养估算</p></div></aside>
+</main>
+<footer>图片仅在本机处理。营养按标准配方和 USDA 食材成分表换算，区间为点估计 ±20%，仅供参考。识别置信度低的菜品请结合分数解读营养结果。</footer>
+<script>
+const form=document.querySelector('form'), file=form.elements.image, conf=form.elements.conf, grams=form.elements.grams;
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d'), msg=document.querySelector('p[role=status]'), results=document.querySelector('#results');
+const button=form.querySelector('button'); let photo;
+const UNIT={calories:'千卡',protein:'克',fat:'克',carbs:'克',fiber:'克',sodium:'毫克',sugar:'克'}, LABEL={calories:'热量',protein:'蛋白质',fat:'脂肪',carbs:'碳水',fiber:'膳食纤维',sodium:'钠',sugar:'糖'};
+const fmt=(v,u)=>u==='毫克'?Math.round(v).toLocaleString():v.toFixed(1);
+function draw(items=[]){
+  const w=canvas.width,h=canvas.height,size=Math.max(14,Math.round(w/32));
+  ctx.drawImage(photo,0,0,w,h);ctx.font=`bold ${size}px sans-serif`;ctx.lineWidth=Math.max(2,size/7);
+  for(const {name,score,box:[x,y,r,b]} of items){
+    const label=`${name} ${Math.round(score*100)}%`,width=ctx.measureText(label).width+12,left=Math.max(0,Math.min(x*w,w-width)),top=Math.max(0,y*h-size*1.6);
+    ctx.strokeStyle='#ff762e';ctx.strokeRect(x*w,y*h,(r-x)*w,(b-y)*h);ctx.fillStyle='#153d36';ctx.fillRect(left,top,width,size*1.6);ctx.fillStyle='white';ctx.fillText(label,left+6,top+size*1.18);
+  }
+}
+function render(items){
+  if(!items.length){results.innerHTML='<p class="note">未检测到菜品，可降低阈值重试</p>';return}
+  results.innerHTML=items.map(({name,score,nutrition})=>{
+    const head=`<div class="dish"><h3>${name}<span>${Math.round(score*100)}%</span>${nutrition?'':'<span class="badge">暂无配方</span>'}</h3>`;
+    if(!nutrition)return head+'<p class="note">这道菜尚未配标准配方，暂不做营养估算。</p></div>';
+    const g=nutrition.grams,rows=Object.keys(LABEL).map(k=>{const [lo,hi]=nutrition.range[k];return `<div>${LABEL[k]}</div><div><b>${fmt(nutrition.total[k],UNIT[k])}</b> ${UNIT[k]}<br><i>${fmt(lo,UNIT[k])} – ${fmt(hi,UNIT[k])}</i></div>`}).join('');
+    return head+`<p class="note">按 ${g} 克计 · 配方置信度 ${nutrition.confidence}</p><div class="grid">${rows}</div></div>`;
+  }).join('');
+}
+conf.oninput=()=>{document.querySelector('output').value=Math.round(conf.value*100)+'%';if(photo){draw();msg.textContent='请重新识别'}};
+grams.oninput=()=>{if(photo){msg.textContent='份量已修改，请重新识别'}};
+file.onchange=async()=>{
+  button.disabled=true;photo?.close();photo=null;canvas.hidden=true;document.querySelector('#hint').hidden=false;
+  const selected=file.files[0];if(!selected)return;
+  if(selected.size>11*1024*1024){msg.textContent='请选择 11 MB 以内的图片';return}
+  try{const bitmap=await createImageBitmap(selected);if(file.files[0]!==selected){bitmap.close();return}
+    photo=bitmap;canvas.width=photo.width;canvas.height=photo.height;document.querySelector('#hint').hidden=true;canvas.hidden=false;draw();button.disabled=false;msg.textContent='图片已就绪';
+  }catch{msg.textContent='无法预览图片'}
+};
+form.onsubmit=async event=>{
+  event.preventDefault();const body=new FormData(form);button.disabled=file.disabled=conf.disabled=grams.disabled=true;
+  draw();msg.textContent='正在本机识别…';
+  try{const response=await fetch('/predict',{method:'POST',body});const data=await response.json();if(!response.ok)throw Error(data.error);
+    draw(data.detections);render(data.detections);const n=data.detections.length,withRecipe=data.detections.filter(d=>d.nutrition).length;
+    msg.textContent=n?`检测到 ${n} 个目标，其中 ${withRecipe} 个有营养估算`:'未检测到菜品，可尝试降低阈值';
+  }catch(err){msg.textContent='识别失败：'+err.message;results.innerHTML=''}
+  finally{button.disabled=file.disabled=conf.disabled=grams.disabled=false}
+};
+</script></html>

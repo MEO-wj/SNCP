@@ -23,7 +23,7 @@ RECIPE_RECOMMENDATION_SKILL_SPEC = dedent(
     6. 所有面向用户展示的内容必须是简体中文。
 
     选择规则：
-    1. 结合 profile.chronic_conditions、allergies、taste_preferences、goals 和 rules 判断适配性。
+    1. 结合 profile.chronic_conditions、allergies、taste_preferences 和 rules 判断适配性。
     2. 对过敏和禁忌信息严格回避；如果食谱食材命中过敏项，不要推荐。
     3. 如果 keyword 或 tag 存在，优先选择名称、标签、适宜人群、食材与搜索意图相关的服务器食谱。
     4. 最多返回 16 个食谱，按适配度从高到低排序；如果服务器食谱库没有合适结果，可以返回空 items，不要补外部或生成内容。
@@ -42,7 +42,6 @@ def _compact_payload_for_model(payload: dict[str, Any]) -> dict[str, Any]:
     recipes = payload.get("recipes") or []
     return {
         "profile": payload.get("profile") or {},
-        "goals": payload.get("goals") or {},
         "rules": payload.get("rules") or [],
         "context": payload.get("context") or {},
         "recent_meals": payload.get("recent_meals") or [],

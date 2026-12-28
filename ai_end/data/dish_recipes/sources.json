@@ -1,0 +1,42 @@
+[
+  {
+    "name": "USDA FoodData Central（SR Legacy / Foundation Foods）",
+    "url": "https://fdc.nal.usda.gov/download-datasets/",
+    "license": "美国联邦政府作品，公有领域（17 U.S.C. §105），页面未附单独许可证文件",
+    "accessible": "2026-12-26 经代理实测：下载页 HTTP 200；全量包 FoodData_Central_csv_2026-10-29.zip 与 SR Legacy 归档 sr28abxl.zip 经 Range 请求均返回 zip 文件头（HTTP 206），批量下载可用",
+    "covers_chinese_dishes": false,
+    "usage": "食材级每 100g 营养素基准库，recipes.json 中食材统一挂 usda_fdc_id 换算营养；美国食物体系为主，中餐特有食材覆盖不全，需人工对照中国食物成分表补录"
+  },
+  {
+    "name": "FAO/INFOODS 各国食物成分表目录",
+    "url": "https://www.fao.org/food-composition/tables-and-databases/en",
+    "license": "目录本身为 FAO 公开网页；收录的各国表许可各不相同，FAO 不直接分发数据",
+    "accessible": "2026-12-26 经代理实测：HTTP 200；旧路径 /infoods/infoods/tables-and-databases/en/ 已 404 迁移",
+    "covers_chinese_dishes": true,
+    "usage": "只做索引：收录中国相关条目 11 条（含 2019 版中国食物成分表第 6 版第二册，标注 Print-only），用于定位各国官方成分表入口，不作数据源"
+  },
+  {
+    "name": "中国食物成分表（标准版第 6 版）",
+    "url": "https://www.fao.org/food-composition/tables-and-databases/detail/(china--2019)-china-food-composition-table--standard-edition-6-release-2/en",
+    "license": "北京大学医学出版社出版物，版权保护；无官方开放电子数据，FAO 条目标注 Print-only / Printed book",
+    "accessible": "2026-12-26 经代理实测：FAO 详情页 HTTP 200；官方购书入口 https://nlc.chinanutri.cn/fq/ HTTP 200，无数据下载接口",
+    "covers_chinese_dishes": true,
+    "usage": "最权威的中餐食材成分表但为印刷版，仅人工整理配方时对照使用；GitHub 等第三方转录项目未经验证、无授权，不可作为权威来源"
+  },
+  {
+    "name": "Recipes5k（巴塞罗那大学 CVUB，Kaggle 镜像 terry9a9/recipes5k）",
+    "url": "https://www.kaggle.com/datasets/terry9a9/recipes5k",
+    "license": "未附明确开源许可证，官方按学术研究用途发布，商用需谨慎",
+    "accessible": "2026-12-26 经代理实测：Kaggle 镜像页 HTTP 200（annotations 已拉取至本地）；官方页 http://www.ub.edu/cvub/recipes5k/ 301 后超时（HTTP 000）",
+    "covers_chinese_dishes": false,
+    "usage": "实测统计：661 条类目去重后 402 个基础菜名，中餐关键词仅命中 15 类（约 3.7%），其中 9 类为日式 Gyoza、1 类为墨西哥 Fried Rice Nachos，真正中式仅酸辣汤一族 6 类；kung pao / chow mein / wonton / spring roll / tofu / fried noodle 全部 0 命中，与项目 41 类高置信中餐零重叠；annotations 仅食材名列表无克数，仅作背景参考"
+  },
+  {
+    "name": "RecipeNLG（实际仓库 github.com/Glorf/recipenlg）",
+    "url": "https://github.com/Glorf/recipenlg",
+    "license": "仓库无 LICENSE 文件（master/main 分支均实测 404），许可证不明确",
+    "accessible": "2026-12-26 经代理实测：任务指定仓库 LykosNik/recipeNLG 为 GitHub 404（不存在）；实际仓库 Glorf/recipenlg README HTTP 200；官方数据站 recipenlg.cs.put.poznan.pl 直连与代理均超时（HTTP 000），全量包未能验证",
+    "covers_chinese_dishes": false,
+    "usage": "223 万条英文食谱，食材为自由文本加计量文字（无标准克数）；来源为英文食谱网站爬取，推断中餐覆盖极低（未做全量实测统计）；仅作菜品做法文本参考，不作营养配比来源"
+  }
+]

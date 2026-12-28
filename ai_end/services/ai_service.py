@@ -47,84 +47,28 @@ class AIService:
         image_url: str | None = None,
         hint_text: str | None = None,
     ) -> dict[str, Any]:
-        yolo_reference = self._detect_with_yolo(image_base64=image_base64, image_url=image_url)
-        if self._should_block_on_yolo_reference(yolo_reference, has_image=bool(image_base64 or image_url)):
-            return self._build_yolo_blocked_result(yolo_reference)
+        """识图优先且仅使用本地自训练 69 类菜品模型；无图时按提示词做本地匹配。"""
+        if image_base64 or image_url:
+            from ai_end.services.local_dish_recognition import recognize
 
-        if self.config.ai_food_recognition_url:
-            payload = {"image_base64": image_base64, "image_url": image_url, "hint_text": hint_text}
-            headers = {"Content-Type": "application/json"}
-            if self.config.ai_food_recognition_key:
-                headers["Authorization"] = f"Bearer {self.config.ai_food_recognition_key}"
-
-            response = requests.post(
-                self.config.ai_food_recognition_url,
-                json=payload,
-                headers=headers,
-                timeout=30,
-            )
-            response.raise_for_status()
-            data = response.json()
-            normalized = self._normalize_recognition_items(data.get("items") or data.get("foods") or [])
-            return self._with_yolo_verification(
-                {
-                    "items": normalized,
-                    "provider": "remote",
-                    "message": data.get("message"),
-                    "scene_summary": data.get("scene_summary"),
-                },
-                yolo_reference,
-            )
-
-        if self._ai_available("vision") and (image_base64 or image_url):
-            try:
-                return self._recognize_with_zhipu(
-                    image_base64=image_base64,
-                    image_url=image_url,
-                    hint_text=hint_text,
-                    yolo_reference=yolo_reference,
-                )
-            except Exception as exc:  # pragma: no cover
-                local_items = build_local_hint_matches(hint_text)
-                if local_items:
-                    return self._with_yolo_verification(
-                        {
-                            "items": local_items,
-                            "provider": "local",
-                            "message": f"AI 视觉识别暂时不可用，已根据提示词给出近似匹配结果: {exc}",
-                            "scene_summary": hint_text or "",
-                        },
-                        yolo_reference,
-                    )
-                return self._with_yolo_verification(
-                    {
-                        "items": [],
-                        "provider": "local",
-                        "message": f"AI 视觉识别暂时不可用，请稍后重试: {exc}",
-                    },
-                    yolo_reference,
-                )
-
+            result = recognize(image_base64=image_base64, image_url=image_url)
+            if result.get("items"):
+                return result
+            if not hint_text:
+                return result
         local_items = build_local_hint_matches(hint_text)
         if local_items:
-            return self._with_yolo_verification(
-                {
-                    "items": local_items,
-                    "provider": "local",
-                    "message": "当前未配置视觉模型，已根据提示词给出近似匹配结果。",
-                    "scene_summary": hint_text or "",
-                },
-                yolo_reference,
-            )
-
-        return self._with_yolo_verification(
-            {
-                "items": [],
-                "provider": "local",
-                "message": "未配置食物识别服务。可设置 ZHIPU_API_KEY 启用图片识别，或先输入提示词做本地匹配。",
-            },
-            yolo_reference,
-        )
+            return {
+                "items": local_items,
+                "provider": "local-hint",
+                "message": "已根据提示词在本地食物目录中匹配。",
+                "scene_summary": hint_text or "",
+            }
+        return {
+            "items": [],
+            "provider": "local-yolo",
+            "message": "本地模型未识别到菜品，请上传包含完整餐盘的清晰照片，或输入菜品提示词。",
+        }
 
     def _detect_with_yolo(self, *, image_base64: str | None, image_url: str | None) -> dict[str, Any] | None:
         if not self.config.yolo_food_enabled:
@@ -375,7 +319,6 @@ class AIService:
         recommendation_limit = self._recommendation_limit(payload)
         return {
             "profile": self._compact_recommendation_profile(payload.get("profile") or {}),
-            "goals": self._compact_recommendation_goals(payload.get("goals") or {}),
             "rules": self._compact_recommendation_rules(payload.get("rules") or [], payload),
             "recent_meals": self._compact_recommendation_meals(payload.get("recent_meals") or []),
             "recipes": self._recommendation_candidates_for_ai(payload),
@@ -403,22 +346,6 @@ class AIService:
             "allergies": profile.get("allergies") or [],
             "taste_preferences": profile.get("taste_preferences") or [],
         }
-
-    @staticmethod
-    def _compact_recommendation_goals(goals: dict[str, Any]) -> dict[str, Any]:
-        keys = [
-            "calories_min",
-            "calories_max",
-            "protein_min",
-            "protein_max",
-            "fat_min",
-            "fat_max",
-            "carbs_min",
-            "carbs_max",
-            "sodium_max",
-            "sugar_max",
-        ]
-        return {key: goals.get(key) for key in keys if goals.get(key) is not None}
 
     @staticmethod
     def _compact_recommendation_meals(meals: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -520,10 +447,7 @@ class AIService:
             normalized_name = self._normalize_recipe_name(recipe.get("name"))
             if not normalized_name:
                 continue
-            existing_recipe = by_name.get(normalized_name)
-            if existing_recipe is None or (
-                recipe.get("library_scope") == "local" and existing_recipe.get("library_scope") != "local"
-            ):
+            if normalized_name not in by_name:
                 by_name[normalized_name] = recipe
         by_id = {str(recipe.get("id")): recipe for recipe in library_candidates if recipe.get("id") is not None}
         selected: list[dict[str, Any]] = []
@@ -792,14 +716,11 @@ class AIService:
 
     def _build_local_analysis(self, payload: dict[str, Any]) -> dict[str, Any]:
         totals = payload.get("totals") or {}
-        goal_checks = payload.get("goal_checks") or []
         warnings = payload.get("warnings") or []
-        suggestions = payload.get("suggestions") or []
         macro_ratio = payload.get("macro_ratio") or {}
         protein_ratio = float(macro_ratio.get("protein") or 0.0)
         fat_ratio = float(macro_ratio.get("fat") or 0.0)
         carbs_ratio = float(macro_ratio.get("carbs") or 0.0)
-        rule_score = self._coerce_score(payload.get("rule_score"), default=80)
 
         highlights: list[str] = []
         if (totals.get("protein") or 0) >= 25:
@@ -809,14 +730,9 @@ class AIService:
         if 0.2 <= fat_ratio <= 0.35:
             highlights.append("脂肪供能占比处于相对合理区间。")
         if not highlights:
-            highlights.append("这餐的营养结构比较基础，建议结合全天目标一起看。")
+            highlights.append("这餐的营养结构比较基础，建议结合全天饮食结构一起看。")
 
         risks: list[str] = []
-        for check in goal_checks:
-            if check.get("status") == "high":
-                risks.append(f"{check.get('name')}偏高，后续餐次可适当回调。")
-            elif check.get("status") == "low":
-                risks.append(f"{check.get('name')}偏低，下一餐可有意识补足。")
         if fat_ratio > 0.35:
             risks.append("脂肪供能占比偏高，全天结构容易偏油。")
         if protein_ratio < 0.15:
@@ -825,11 +741,11 @@ class AIService:
             risks.append("碳水供能占比偏低，容易影响全天能量分配。")
         risks.extend(warnings[:3])
 
-        next_actions = suggestions[:3]
+        next_actions: list[str] = []
         if fat_ratio > 0.35:
-            next_actions.insert(0, "下一餐优先换成瘦肉、豆制品或清淡做法，主动压低脂肪占比。")
+            next_actions.append("下一餐优先换成瘦肉、豆制品或清淡做法，主动压低脂肪占比。")
         if protein_ratio < 0.15:
-            next_actions.insert(0, "适当增加鱼虾、鸡胸肉、鸡蛋或豆制品，提高蛋白占比。")
+            next_actions.append("适当增加鱼虾、鸡胸肉、鸡蛋或豆制品，提高蛋白占比。")
         if not next_actions:
             next_actions = [
                 "优先保证优质蛋白和蔬菜的搭配。",
@@ -837,7 +753,7 @@ class AIService:
                 "把总热量分散到三餐和必要加餐中。",
             ]
 
-        score = rule_score
+        score = 80
         if fat_ratio > 0.4:
             score -= 18
         elif fat_ratio > 0.35:
@@ -861,7 +777,7 @@ class AIService:
 
     def _normalize_analysis_result(self, data: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
         normalized: dict[str, Any] = {
-            "score": self._coerce_score(data.get("score"), default=self._coerce_score(payload.get("rule_score"), default=80)),
+            "score": self._coerce_score(data.get("score"), default=80),
             "summary": str(data.get("summary") or "").strip(),
             "strengths": self._coerce_string_list(data.get("strengths")),
             "risks": self._coerce_string_list(data.get("risks")),
@@ -869,7 +785,7 @@ class AIService:
         }
 
         if not normalized["summary"]:
-            normalized["summary"] = "已结合营养目标和摄入结构生成建议。"
+            normalized["summary"] = "已结合当前摄入结构生成建议。"
         if not normalized["strengths"]:
             normalized["strengths"] = ["已结合当天摄入情况生成综合判断。"]
         if not normalized["next_actions"]:
@@ -931,17 +847,13 @@ class AIService:
 
             score = 0
             reasons: list[str] = []
-            library_scope = str(recipe.get("library_scope") or "server").strip().lower()
+            library_scope = "server"
 
             if keyword and (keyword in name_lower or any(keyword in tag for tag in tags_lower)):
                 score += 3
                 reasons.append("和当前搜索意图相关")
-            if library_scope == "local":
-                score += 4
-                reasons.append("优先命中你的本地食谱库")
-            elif library_scope == "server":
-                score += 1
-                reasons.append("可从服务器食谱库补充选择")
+            score += 1
+            reasons.append("可从服务器食谱库补充选择")
             if health_tags.intersection(suitable_for):
                 score += 4
                 reasons.append("适合当前健康档案")
@@ -1043,20 +955,13 @@ class AIService:
             normalized_name = self._normalize_recipe_name(recipe.get("name"))
             if not normalized_name:
                 continue
-            existing_recipe = lookup.get(normalized_name)
-            if existing_recipe is None or (
-                recipe.get("library_scope") == "local" and existing_recipe.get("library_scope") != "local"
-            ):
+            if normalized_name not in lookup:
                 lookup[normalized_name] = recipe
         for recipe in rule_candidates:
             normalized_name = self._normalize_recipe_name(recipe.get("name"))
             if not normalized_name:
                 continue
-            existing_recipe = lookup.get(normalized_name, {})
-            if existing_recipe.get("library_scope") == "local" and recipe.get("library_scope") != "local":
-                lookup[normalized_name] = {**recipe, **existing_recipe}
-            else:
-                lookup[normalized_name] = {**existing_recipe, **recipe}
+            lookup[normalized_name] = {**lookup.get(normalized_name, {}), **recipe}
         return lookup
 
     def _ensure_recommendation_source_mix(

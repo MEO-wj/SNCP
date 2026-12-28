@@ -1,0 +1,4700 @@
+{
+  "unit": "每 100 克可食部",
+  "nutrients": [
+    "calories",
+    "protein",
+    "fat",
+    "carbs",
+    "fiber",
+    "sodium",
+    "sugar"
+  ],
+  "source": "USDA FoodData Central SR Legacy（公有领域）",
+  "source_files": [
+    "SNCP-app/constants/food-catalog.ts",
+    "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip"
+  ],
+  "count": 234,
+  "ingredients": [
+    {
+      "id": "rice",
+      "name_zh": "米饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168930,
+        "description": "Rice, white, medium-grain, cooked, unenriched"
+      },
+      "per_100g": {
+        "calories": 130.0,
+        "protein": 2.4,
+        "fat": 0.2,
+        "carbs": 28.6,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "brown-rice",
+      "name_zh": "糙米饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169704,
+        "description": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 123.0,
+        "protein": 2.7,
+        "fat": 1.0,
+        "carbs": 25.6,
+        "fiber": 1.6,
+        "sodium": 4.0,
+        "sugar": 0.2
+      }
+    },
+    {
+      "id": "short-grain-rice",
+      "name_zh": "短粒米饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168932,
+        "description": "Rice, white, short-grain, cooked, unenriched"
+      },
+      "per_100g": {
+        "calories": 130.0,
+        "protein": 2.4,
+        "fat": 0.2,
+        "carbs": 28.7,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "rice-noodles",
+      "name_zh": "米粉/米线",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168914,
+        "description": "Rice noodles, cooked"
+      },
+      "per_100g": {
+        "calories": 108.0,
+        "protein": 1.8,
+        "fat": 0.2,
+        "carbs": 24.0,
+        "fiber": 1.0,
+        "sodium": 19.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pasta",
+      "name_zh": "意面",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168928,
+        "description": "Pasta, cooked, unenriched, without added salt"
+      },
+      "per_100g": {
+        "calories": 158.0,
+        "protein": 5.8,
+        "fat": 0.9,
+        "carbs": 30.9,
+        "fiber": 1.8,
+        "sodium": 1.0,
+        "sugar": 0.6
+      }
+    },
+    {
+      "id": "egg-noodles",
+      "name_zh": "鸡蛋面",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168919,
+        "description": "Noodles, egg, cooked, enriched, with added salt"
+      },
+      "per_100g": {
+        "calories": 138.0,
+        "protein": 4.5,
+        "fat": 2.1,
+        "carbs": 25.2,
+        "fiber": 1.2,
+        "sodium": 165.0,
+        "sugar": 0.4
+      }
+    },
+    {
+      "id": "bulgur",
+      "name_zh": "布格麦饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170287,
+        "description": "Bulgur, cooked"
+      },
+      "per_100g": {
+        "calories": 83.0,
+        "protein": 3.1,
+        "fat": 0.2,
+        "carbs": 18.6,
+        "fiber": 4.5,
+        "sodium": 5.0,
+        "sugar": 0.1
+      }
+    },
+    {
+      "id": "barley",
+      "name_zh": "大麦饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170285,
+        "description": "Barley, pearled, cooked"
+      },
+      "per_100g": {
+        "calories": 123.0,
+        "protein": 2.3,
+        "fat": 0.4,
+        "carbs": 28.2,
+        "fiber": 3.8,
+        "sodium": 3.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "couscous",
+      "name_zh": "库斯库斯",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169700,
+        "description": "Couscous, cooked"
+      },
+      "per_100g": {
+        "calories": 112.0,
+        "protein": 3.8,
+        "fat": 0.2,
+        "carbs": 23.2,
+        "fiber": 1.4,
+        "sodium": 5.0,
+        "sugar": 0.1
+      }
+    },
+    {
+      "id": "quinoa",
+      "name_zh": "藜麦饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168917,
+        "description": "Quinoa, cooked"
+      },
+      "per_100g": {
+        "calories": 120.0,
+        "protein": 4.4,
+        "fat": 1.9,
+        "carbs": 21.3,
+        "fiber": 2.8,
+        "sodium": 7.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "millet",
+      "name_zh": "小米饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168871,
+        "description": "Millet, cooked"
+      },
+      "per_100g": {
+        "calories": 119.0,
+        "protein": 3.5,
+        "fat": 1.0,
+        "carbs": 23.7,
+        "fiber": 1.3,
+        "sodium": 2.0,
+        "sugar": 0.1
+      }
+    },
+    {
+      "id": "buckwheat",
+      "name_zh": "荞麦饭",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170686,
+        "description": "Buckwheat groats, roasted, cooked"
+      },
+      "per_100g": {
+        "calories": 92.0,
+        "protein": 3.4,
+        "fat": 0.6,
+        "carbs": 19.9,
+        "fiber": 2.7,
+        "sodium": 4.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "oatmeal",
+      "name_zh": "燕麦粥",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171662,
+        "description": "Cereals, oats, instant, fortified, plain, prepared with water (boiling water added or microwaved)"
+      },
+      "per_100g": {
+        "calories": 68.0,
+        "protein": 2.4,
+        "fat": 1.4,
+        "carbs": 11.7,
+        "fiber": 1.7,
+        "sodium": 49.0,
+        "sugar": 0.5
+      }
+    },
+    {
+      "id": "oats-dry",
+      "name_zh": "燕麦片",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169705,
+        "description": "Oats (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 389.0,
+        "protein": 16.9,
+        "fat": 6.9,
+        "carbs": 66.3,
+        "fiber": 10.6,
+        "sodium": 2.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "whole-wheat-bread",
+      "name_zh": "全麦面包",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172688,
+        "description": "Bread, whole-wheat, commercially prepared"
+      },
+      "per_100g": {
+        "calories": 252.0,
+        "protein": 12.4,
+        "fat": 3.5,
+        "carbs": 42.7,
+        "fiber": 6.0,
+        "sodium": 455.0,
+        "sugar": 4.3
+      }
+    },
+    {
+      "id": "white-bread",
+      "name_zh": "白吐司",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174924,
+        "description": "Bread, white, commercially prepared (includes soft bread crumbs)"
+      },
+      "per_100g": {
+        "calories": 266.0,
+        "protein": 8.8,
+        "fat": 3.3,
+        "carbs": 49.4,
+        "fiber": 2.7,
+        "sodium": 490.0,
+        "sugar": 5.7
+      }
+    },
+    {
+      "id": "rye-bread",
+      "name_zh": "黑麦面包",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172684,
+        "description": "Bread, rye"
+      },
+      "per_100g": {
+        "calories": 259.0,
+        "protein": 8.5,
+        "fat": 3.3,
+        "carbs": 48.3,
+        "fiber": 5.8,
+        "sodium": 603.0,
+        "sugar": 3.9
+      }
+    },
+    {
+      "id": "whole-wheat-pita",
+      "name_zh": "全麦皮塔饼",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174916,
+        "description": "Bread, pita, whole-wheat"
+      },
+      "per_100g": {
+        "calories": 262.0,
+        "protein": 9.8,
+        "fat": 1.7,
+        "carbs": 55.9,
+        "fiber": 6.1,
+        "sodium": 421.0,
+        "sugar": 2.9
+      }
+    },
+    {
+      "id": "plain-bagel",
+      "name_zh": "原味贝果",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175049,
+        "description": "Bagels, plain, enriched, without calcium propionate (includes onion, poppy, sesame)"
+      },
+      "per_100g": {
+        "calories": 275.0,
+        "protein": 10.5,
+        "fat": 1.6,
+        "carbs": 53.4,
+        "fiber": 2.3,
+        "sodium": 534.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "english-muffin",
+      "name_zh": "英式松饼",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172828,
+        "description": "English muffins, plain, unenriched, with calcium propionate (includes sourdough)"
+      },
+      "per_100g": {
+        "calories": 235.0,
+        "protein": 7.7,
+        "fat": 1.8,
+        "carbs": 46.0,
+        "fiber": 2.7,
+        "sodium": 464.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "corn-tortilla",
+      "name_zh": "玉米饼",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173241,
+        "description": "Tortillas, ready-to-bake or -fry, corn, without added salt"
+      },
+      "per_100g": {
+        "calories": 222.0,
+        "protein": 5.7,
+        "fat": 2.5,
+        "carbs": 46.6,
+        "fiber": 5.2,
+        "sodium": 11.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "wonton-wrapper",
+      "name_zh": "馄饨皮",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172802,
+        "description": "Wonton wrappers (includes egg roll wrappers)"
+      },
+      "per_100g": {
+        "calories": 291.0,
+        "protein": 9.8,
+        "fat": 1.5,
+        "carbs": 57.9,
+        "fiber": 1.8,
+        "sodium": 572.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "potato",
+      "name_zh": "土豆",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170438,
+        "description": "Potatoes, boiled, cooked in skin, flesh, without salt"
+      },
+      "per_100g": {
+        "calories": 87.0,
+        "protein": 1.9,
+        "fat": 0.1,
+        "carbs": 20.1,
+        "fiber": 1.8,
+        "sodium": 4.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "sweet-potato",
+      "name_zh": "红薯",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168483,
+        "description": "Sweet potato, cooked, baked in skin, flesh, without salt"
+      },
+      "per_100g": {
+        "calories": 90.0,
+        "protein": 2.0,
+        "fat": 0.1,
+        "carbs": 20.7,
+        "fiber": 3.3,
+        "sodium": 36.0,
+        "sugar": 6.5
+      }
+    },
+    {
+      "id": "corn-kernels",
+      "name_zh": "玉米粒",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168399,
+        "description": "Corn, sweet, yellow, frozen, kernels cut off cob, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 81.0,
+        "protein": 2.5,
+        "fat": 0.7,
+        "carbs": 19.3,
+        "fiber": 2.4,
+        "sodium": 1.0,
+        "sugar": 3.1
+      }
+    },
+    {
+      "id": "hominy",
+      "name_zh": "玉米碱水粒",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169701,
+        "description": "Hominy, canned, white"
+      },
+      "per_100g": {
+        "calories": 72.0,
+        "protein": 1.5,
+        "fat": 0.9,
+        "carbs": 14.3,
+        "fiber": 2.5,
+        "sodium": 267.0,
+        "sugar": 1.5
+      }
+    },
+    {
+      "id": "chicken-breast",
+      "name_zh": "鸡胸肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171477,
+        "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 165.0,
+        "protein": 31.0,
+        "fat": 3.6,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 74.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chicken-thigh",
+      "name_zh": "鸡腿肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172388,
+        "description": "Chicken, broilers or fryers, thigh, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 179.0,
+        "protein": 24.8,
+        "fat": 8.2,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 106.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "turkey-breast",
+      "name_zh": "火鸡胸肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171501,
+        "description": "Turkey breast, pre-basted, meat and skin, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 126.0,
+        "protein": 22.2,
+        "fat": 3.5,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 397.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "duck-meat",
+      "name_zh": "鸭肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172411,
+        "description": "Duck, domesticated, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 201.0,
+        "protein": 23.5,
+        "fat": 11.2,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 65.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "beef-sirloin",
+      "name_zh": "西冷牛排",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168634,
+        "description": "Beef, top sirloin, steak, separable lean only, trimmed to 0\\\" fat, all grades, cooked, broiled"
+      },
+      "per_100g": {
+        "calories": 183.0,
+        "protein": 30.6,
+        "fat": 5.8,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 64.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "beef-round",
+      "name_zh": "牛后腿肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170228,
+        "description": "Beef, round, eye of round roast, boneless, separable lean and fat, trimmed to 0\\\" fat, all grades, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 167.0,
+        "protein": 29.7,
+        "fat": 4.5,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 67.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pork-tenderloin",
+      "name_zh": "猪里脊",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168250,
+        "description": "Pork, fresh, loin, tenderloin, separable lean only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 143.0,
+        "protein": 26.2,
+        "fat": 3.5,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 57.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pork-loin",
+      "name_zh": "猪排瘦肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168240,
+        "description": "Pork, fresh, loin, center loin (chops), bone-in, separable lean only, cooked, broiled"
+      },
+      "per_100g": {
+        "calories": 180.0,
+        "protein": 26.8,
+        "fat": 7.3,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 56.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "ham-slice",
+      "name_zh": "火腿片",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173863,
+        "description": "Ham, sliced, pre-packaged, deli meat (96%fat free, water added)"
+      },
+      "per_100g": {
+        "calories": 107.0,
+        "protein": 16.8,
+        "fat": 4.0,
+        "carbs": 0.7,
+        "fiber": 0.0,
+        "sodium": 945.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "salmon",
+      "name_zh": "三文鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175168,
+        "description": "Fish, salmon, Atlantic, farmed, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 206.0,
+        "protein": 22.1,
+        "fat": 12.4,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 61.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "cod",
+      "name_zh": "鳕鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175178,
+        "description": "Fish, cod, Pacific, cooked"
+      },
+      "per_100g": {
+        "calories": 84.0,
+        "protein": 20.4,
+        "fat": 0.2,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 134.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "tilapia",
+      "name_zh": "罗非鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175177,
+        "description": "Fish, tilapia, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 128.0,
+        "protein": 26.2,
+        "fat": 2.6,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 56.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "yellowfin-tuna",
+      "name_zh": "黄鳍金枪鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172006,
+        "description": "Fish, tuna, yellowfin, fresh, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 130.0,
+        "protein": 29.2,
+        "fat": 0.6,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 54.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "canned-tuna",
+      "name_zh": "水浸金枪鱼罐头",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171986,
+        "description": "Fish, tuna, light, canned in water, without salt, drained solids"
+      },
+      "per_100g": {
+        "calories": 116.0,
+        "protein": 25.5,
+        "fat": 0.8,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 50.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "rainbow-trout",
+      "name_zh": "虹鳟鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173718,
+        "description": "Fish, trout, rainbow, farmed, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 168.0,
+        "protein": 23.8,
+        "fat": 7.4,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 61.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "catfish",
+      "name_zh": "鲶鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175166,
+        "description": "Fish, catfish, channel, farmed, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 144.0,
+        "protein": 18.4,
+        "fat": 7.2,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 119.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "mackerel",
+      "name_zh": "鲭鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175120,
+        "description": "Fish, mackerel, Atlantic, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 262.0,
+        "protein": 23.8,
+        "fat": 17.8,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 83.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "shrimp",
+      "name_zh": "虾仁",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175180,
+        "description": "Crustaceans, shrimp, cooked"
+      },
+      "per_100g": {
+        "calories": 99.0,
+        "protein": 24.0,
+        "fat": 0.3,
+        "carbs": 0.2,
+        "fiber": 0.0,
+        "sodium": 111.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "crab",
+      "name_zh": "蟹肉",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174205,
+        "description": "Crustaceans, crab, blue, cooked, moist heat"
+      },
+      "per_100g": {
+        "calories": 83.0,
+        "protein": 17.9,
+        "fat": 0.7,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 395.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "scallop",
+      "name_zh": "扇贝",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167742,
+        "description": "Mollusks, scallop, (bay and sea), cooked, steamed"
+      },
+      "per_100g": {
+        "calories": 111.0,
+        "protein": 20.5,
+        "fat": 0.8,
+        "carbs": 5.4,
+        "fiber": 0.0,
+        "sodium": 667.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "clam",
+      "name_zh": "蛤蜊",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171975,
+        "description": "Mollusks, clam, mixed species, cooked, moist heat"
+      },
+      "per_100g": {
+        "calories": 148.0,
+        "protein": 25.6,
+        "fat": 1.9,
+        "carbs": 5.1,
+        "fiber": 0.0,
+        "sodium": 1200.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "mussel",
+      "name_zh": "贻贝",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174217,
+        "description": "Mollusks, mussel, blue, cooked, moist heat"
+      },
+      "per_100g": {
+        "calories": 172.0,
+        "protein": 23.8,
+        "fat": 4.5,
+        "carbs": 7.4,
+        "fiber": 0.0,
+        "sodium": 369.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "oyster",
+      "name_zh": "生蚝",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174250,
+        "description": "Mollusks, oyster, Pacific, cooked, moist heat"
+      },
+      "per_100g": {
+        "calories": 163.0,
+        "protein": 18.9,
+        "fat": 4.6,
+        "carbs": 9.9,
+        "fiber": 0.0,
+        "sodium": 212.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "egg",
+      "name_zh": "水煮蛋",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173424,
+        "description": "Egg, whole, cooked, hard-boiled"
+      },
+      "per_100g": {
+        "calories": 155.0,
+        "protein": 12.6,
+        "fat": 10.6,
+        "carbs": 1.1,
+        "fiber": 0.0,
+        "sodium": 124.0,
+        "sugar": 1.1
+      }
+    },
+    {
+      "id": "egg-white",
+      "name_zh": "蛋清",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172183,
+        "description": "Egg, white, raw, fresh"
+      },
+      "per_100g": {
+        "calories": 52.0,
+        "protein": 10.9,
+        "fat": 0.2,
+        "carbs": 0.7,
+        "fiber": 0.0,
+        "sodium": 166.0,
+        "sugar": 0.7
+      }
+    },
+    {
+      "id": "tofu-firm",
+      "name_zh": "北豆腐",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172448,
+        "description": "Tofu, firm, prepared with calcium sulfate and magnesium chloride (nigari)"
+      },
+      "per_100g": {
+        "calories": 78.0,
+        "protein": 9.0,
+        "fat": 4.2,
+        "carbs": 2.9,
+        "fiber": 0.9,
+        "sodium": 12.0,
+        "sugar": 0.6
+      }
+    },
+    {
+      "id": "tofu-soft",
+      "name_zh": "嫩豆腐",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172449,
+        "description": "Tofu, soft, prepared with calcium sulfate and magnesium chloride (nigari)"
+      },
+      "per_100g": {
+        "calories": 61.0,
+        "protein": 7.2,
+        "fat": 3.7,
+        "carbs": 1.2,
+        "fiber": 0.2,
+        "sodium": 8.0,
+        "sugar": 0.7
+      }
+    },
+    {
+      "id": "tempeh",
+      "name_zh": "天贝",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172467,
+        "description": "Tempeh, cooked"
+      },
+      "per_100g": {
+        "calories": 195.0,
+        "protein": 19.9,
+        "fat": 11.4,
+        "carbs": 7.6,
+        "fiber": 0.0,
+        "sodium": 14.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "soybeans-cooked",
+      "name_zh": "熟黄豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174299,
+        "description": "Soybeans, mature seeds, cooked, boiled, with salt"
+      },
+      "per_100g": {
+        "calories": 172.0,
+        "protein": 18.2,
+        "fat": 9.0,
+        "carbs": 8.4,
+        "fiber": 6.0,
+        "sodium": 237.0,
+        "sugar": 2.4
+      }
+    },
+    {
+      "id": "kidney-beans",
+      "name_zh": "红腰豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173740,
+        "description": "Beans, kidney, all types, mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 127.0,
+        "protein": 8.7,
+        "fat": 0.5,
+        "carbs": 22.8,
+        "fiber": 6.4,
+        "sodium": 1.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "black-beans",
+      "name_zh": "黑豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173735,
+        "description": "Beans, black, mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 132.0,
+        "protein": 8.9,
+        "fat": 0.5,
+        "carbs": 23.7,
+        "fiber": 8.7,
+        "sodium": 1.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "chickpeas",
+      "name_zh": "鹰嘴豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173757,
+        "description": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 164.0,
+        "protein": 8.9,
+        "fat": 2.6,
+        "carbs": 27.4,
+        "fiber": 7.6,
+        "sodium": 7.0,
+        "sugar": 4.8
+      }
+    },
+    {
+      "id": "lentils",
+      "name_zh": "扁豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172421,
+        "description": "Lentils, mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 116.0,
+        "protein": 9.0,
+        "fat": 0.4,
+        "carbs": 20.1,
+        "fiber": 7.9,
+        "sodium": 2.0,
+        "sugar": 1.8
+      }
+    },
+    {
+      "id": "split-peas",
+      "name_zh": "豌豆瓣",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172429,
+        "description": "Peas, split, mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 118.0,
+        "protein": 8.3,
+        "fat": 0.4,
+        "carbs": 21.1,
+        "fiber": 8.3,
+        "sodium": 2.0,
+        "sugar": 2.9
+      }
+    },
+    {
+      "id": "broccoli",
+      "name_zh": "西兰花",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170379,
+        "description": "Broccoli, raw"
+      },
+      "per_100g": {
+        "calories": 34.0,
+        "protein": 2.8,
+        "fat": 0.4,
+        "carbs": 6.6,
+        "fiber": 2.6,
+        "sodium": 33.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "spinach",
+      "name_zh": "菠菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168462,
+        "description": "Spinach, raw"
+      },
+      "per_100g": {
+        "calories": 23.0,
+        "protein": 2.9,
+        "fat": 0.4,
+        "carbs": 3.6,
+        "fiber": 2.2,
+        "sodium": 79.0,
+        "sugar": 0.4
+      }
+    },
+    {
+      "id": "lettuce",
+      "name_zh": "生菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169249,
+        "description": "Lettuce, green leaf, raw"
+      },
+      "per_100g": {
+        "calories": 15.0,
+        "protein": 1.4,
+        "fat": 0.1,
+        "carbs": 2.9,
+        "fiber": 1.3,
+        "sodium": 28.0,
+        "sugar": 0.8
+      }
+    },
+    {
+      "id": "tomato",
+      "name_zh": "西红柿",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170457,
+        "description": "Tomatoes, red, ripe, raw, year round average"
+      },
+      "per_100g": {
+        "calories": 18.0,
+        "protein": 0.9,
+        "fat": 0.2,
+        "carbs": 3.9,
+        "fiber": 1.2,
+        "sodium": 5.0,
+        "sugar": 2.6
+      }
+    },
+    {
+      "id": "cucumber",
+      "name_zh": "黄瓜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168409,
+        "description": "Cucumber, with peel, raw"
+      },
+      "per_100g": {
+        "calories": 15.0,
+        "protein": 0.7,
+        "fat": 0.1,
+        "carbs": 3.6,
+        "fiber": 0.5,
+        "sodium": 2.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "cabbage",
+      "name_zh": "卷心菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169975,
+        "description": "Cabbage, raw"
+      },
+      "per_100g": {
+        "calories": 25.0,
+        "protein": 1.3,
+        "fat": 0.1,
+        "carbs": 5.8,
+        "fiber": 2.5,
+        "sodium": 18.0,
+        "sugar": 3.2
+      }
+    },
+    {
+      "id": "carrot",
+      "name_zh": "胡萝卜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170393,
+        "description": "Carrots, raw"
+      },
+      "per_100g": {
+        "calories": 41.0,
+        "protein": 0.9,
+        "fat": 0.2,
+        "carbs": 9.6,
+        "fiber": 2.8,
+        "sodium": 69.0,
+        "sugar": 4.7
+      }
+    },
+    {
+      "id": "cauliflower",
+      "name_zh": "菜花",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169986,
+        "description": "Cauliflower, raw"
+      },
+      "per_100g": {
+        "calories": 25.0,
+        "protein": 1.9,
+        "fat": 0.3,
+        "carbs": 5.0,
+        "fiber": 2.0,
+        "sodium": 30.0,
+        "sugar": 1.9
+      }
+    },
+    {
+      "id": "bok-choy",
+      "name_zh": "小白菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170390,
+        "description": "Cabbage, chinese (pak-choi), raw"
+      },
+      "per_100g": {
+        "calories": 13.0,
+        "protein": 1.5,
+        "fat": 0.2,
+        "carbs": 2.2,
+        "fiber": 1.0,
+        "sodium": 65.0,
+        "sugar": 1.2
+      }
+    },
+    {
+      "id": "kale",
+      "name_zh": "羽衣甘蓝",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168421,
+        "description": "Kale, raw"
+      },
+      "per_100g": {
+        "calories": 35.0,
+        "protein": 2.9,
+        "fat": 1.5,
+        "carbs": 4.4,
+        "fiber": 4.1,
+        "sodium": 53.0,
+        "sugar": 1.0
+      }
+    },
+    {
+      "id": "asparagus",
+      "name_zh": "芦笋",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168390,
+        "description": "Asparagus, cooked, boiled, drained"
+      },
+      "per_100g": {
+        "calories": 22.0,
+        "protein": 2.4,
+        "fat": 0.2,
+        "carbs": 4.1,
+        "fiber": 2.0,
+        "sodium": 14.0,
+        "sugar": 1.3
+      }
+    },
+    {
+      "id": "eggplant",
+      "name_zh": "茄子",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169229,
+        "description": "Eggplant, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 35.0,
+        "protein": 0.8,
+        "fat": 0.2,
+        "carbs": 8.7,
+        "fiber": 2.5,
+        "sodium": 1.0,
+        "sugar": 3.2
+      }
+    },
+    {
+      "id": "red-bell-pepper",
+      "name_zh": "红甜椒",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170108,
+        "description": "Peppers, sweet, red, raw"
+      },
+      "per_100g": {
+        "calories": 26.0,
+        "protein": 1.0,
+        "fat": 0.3,
+        "carbs": 6.0,
+        "fiber": 2.1,
+        "sodium": 4.0,
+        "sugar": 4.2
+      }
+    },
+    {
+      "id": "onion",
+      "name_zh": "洋葱",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170000,
+        "description": "Onions, raw"
+      },
+      "per_100g": {
+        "calories": 40.0,
+        "protein": 1.1,
+        "fat": 0.1,
+        "carbs": 9.3,
+        "fiber": 1.7,
+        "sodium": 4.0,
+        "sugar": 4.2
+      }
+    },
+    {
+      "id": "celery",
+      "name_zh": "西芹",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169988,
+        "description": "Celery, raw"
+      },
+      "per_100g": {
+        "calories": 14.0,
+        "protein": 0.7,
+        "fat": 0.2,
+        "carbs": 3.0,
+        "fiber": 1.6,
+        "sodium": 80.0,
+        "sugar": 1.3
+      }
+    },
+    {
+      "id": "green-peas",
+      "name_zh": "青豆",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170017,
+        "description": "Peas, green, frozen, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 78.0,
+        "protein": 5.2,
+        "fat": 0.3,
+        "carbs": 14.3,
+        "fiber": 4.5,
+        "sodium": 72.0,
+        "sugar": 4.4
+      }
+    },
+    {
+      "id": "green-beans",
+      "name_zh": "四季豆",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169141,
+        "description": "Beans, snap, green, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 35.0,
+        "protein": 1.9,
+        "fat": 0.3,
+        "carbs": 7.9,
+        "fiber": 3.2,
+        "sodium": 1.0,
+        "sugar": 3.6
+      }
+    },
+    {
+      "id": "brussels-sprouts",
+      "name_zh": "抱子甘蓝",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169971,
+        "description": "Brussels sprouts, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 36.0,
+        "protein": 2.5,
+        "fat": 0.5,
+        "carbs": 7.1,
+        "fiber": 2.6,
+        "sodium": 21.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "beetroot",
+      "name_zh": "甜菜根",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169146,
+        "description": "Beets, cooked, boiled, drained"
+      },
+      "per_100g": {
+        "calories": 44.0,
+        "protein": 1.7,
+        "fat": 0.2,
+        "carbs": 10.0,
+        "fiber": 2.0,
+        "sodium": 77.0,
+        "sugar": 8.0
+      }
+    },
+    {
+      "id": "pumpkin",
+      "name_zh": "南瓜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168449,
+        "description": "Pumpkin, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 20.0,
+        "protein": 0.7,
+        "fat": 0.1,
+        "carbs": 4.9,
+        "fiber": 1.1,
+        "sodium": 1.0,
+        "sugar": 2.1
+      }
+    },
+    {
+      "id": "white-mushroom",
+      "name_zh": "白蘑菇",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169251,
+        "description": "Mushrooms, white, raw"
+      },
+      "per_100g": {
+        "calories": 22.0,
+        "protein": 3.1,
+        "fat": 0.3,
+        "carbs": 3.3,
+        "fiber": 1.0,
+        "sodium": 5.0,
+        "sugar": 2.0
+      }
+    },
+    {
+      "id": "portabella-mushroom",
+      "name_zh": "褐蘑菇",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169243,
+        "description": "Mushrooms, portabella, grilled"
+      },
+      "per_100g": {
+        "calories": 29.0,
+        "protein": 3.3,
+        "fat": 0.6,
+        "carbs": 4.4,
+        "fiber": 2.2,
+        "sodium": 11.0,
+        "sugar": 2.3
+      }
+    },
+    {
+      "id": "shiitake",
+      "name_zh": "香菇",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168437,
+        "description": "Mushrooms, shiitake, cooked, without salt"
+      },
+      "per_100g": {
+        "calories": 56.0,
+        "protein": 1.6,
+        "fat": 0.2,
+        "carbs": 14.4,
+        "fiber": 2.1,
+        "sodium": 4.0,
+        "sugar": 3.8
+      }
+    },
+    {
+      "id": "cilantro",
+      "name_zh": "香菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169997,
+        "description": "Coriander (cilantro) leaves, raw"
+      },
+      "per_100g": {
+        "calories": 23.0,
+        "protein": 2.1,
+        "fat": 0.5,
+        "carbs": 3.7,
+        "fiber": 2.8,
+        "sodium": 46.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "parsley",
+      "name_zh": "欧芹",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170416,
+        "description": "Parsley, fresh"
+      },
+      "per_100g": {
+        "calories": 36.0,
+        "protein": 3.0,
+        "fat": 0.8,
+        "carbs": 6.3,
+        "fiber": 3.3,
+        "sodium": 56.0,
+        "sugar": 0.8
+      }
+    },
+    {
+      "id": "garlic",
+      "name_zh": "大蒜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169230,
+        "description": "Garlic, raw"
+      },
+      "per_100g": {
+        "calories": 149.0,
+        "protein": 6.4,
+        "fat": 0.5,
+        "carbs": 33.1,
+        "fiber": 2.1,
+        "sodium": 17.0,
+        "sugar": 1.0
+      }
+    },
+    {
+      "id": "ginger",
+      "name_zh": "生姜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169231,
+        "description": "Ginger root, raw"
+      },
+      "per_100g": {
+        "calories": 80.0,
+        "protein": 1.8,
+        "fat": 0.8,
+        "carbs": 17.8,
+        "fiber": 2.0,
+        "sodium": 13.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "kelp",
+      "name_zh": "海带",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168457,
+        "description": "Seaweed, kelp, raw"
+      },
+      "per_100g": {
+        "calories": 43.0,
+        "protein": 1.7,
+        "fat": 0.6,
+        "carbs": 9.6,
+        "fiber": 1.3,
+        "sodium": 233.0,
+        "sugar": 0.6
+      }
+    },
+    {
+      "id": "okra",
+      "name_zh": "秋葵",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169261,
+        "description": "Okra, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 22.0,
+        "protein": 1.9,
+        "fat": 0.2,
+        "carbs": 4.5,
+        "fiber": 2.5,
+        "sodium": 6.0,
+        "sugar": 2.4
+      }
+    },
+    {
+      "id": "radish",
+      "name_zh": "水萝卜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169276,
+        "description": "Radishes, raw"
+      },
+      "per_100g": {
+        "calories": 16.0,
+        "protein": 0.7,
+        "fat": 0.1,
+        "carbs": 3.4,
+        "fiber": 1.6,
+        "sodium": 39.0,
+        "sugar": 1.9
+      }
+    },
+    {
+      "id": "sweet-potato-leaves",
+      "name_zh": "红薯叶",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169304,
+        "description": "Sweet potato leaves, cooked, steamed, without salt"
+      },
+      "per_100g": {
+        "calories": 35.0,
+        "protein": 2.2,
+        "fat": 0.3,
+        "carbs": 7.4,
+        "fiber": 1.9,
+        "sodium": 7.0,
+        "sugar": 5.5
+      }
+    },
+    {
+      "id": "apple",
+      "name_zh": "苹果",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171688,
+        "description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 52.0,
+        "protein": 0.3,
+        "fat": 0.2,
+        "carbs": 13.8,
+        "fiber": 2.4,
+        "sodium": 1.0,
+        "sugar": 10.4
+      }
+    },
+    {
+      "id": "fuji-apple",
+      "name_zh": "富士苹果",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167793,
+        "description": "Apples, raw, fuji, with skin (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 63.0,
+        "protein": 0.2,
+        "fat": 0.2,
+        "carbs": 15.2,
+        "fiber": 2.1,
+        "sodium": 1.0,
+        "sugar": 11.7
+      }
+    },
+    {
+      "id": "banana",
+      "name_zh": "香蕉",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173944,
+        "description": "Bananas, raw"
+      },
+      "per_100g": {
+        "calories": 89.0,
+        "protein": 1.1,
+        "fat": 0.3,
+        "carbs": 22.8,
+        "fiber": 2.6,
+        "sodium": 1.0,
+        "sugar": 12.2
+      }
+    },
+    {
+      "id": "blueberry",
+      "name_zh": "蓝莓",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171711,
+        "description": "Blueberries, raw"
+      },
+      "per_100g": {
+        "calories": 57.0,
+        "protein": 0.7,
+        "fat": 0.3,
+        "carbs": 14.5,
+        "fiber": 2.4,
+        "sodium": 1.0,
+        "sugar": 10.0
+      }
+    },
+    {
+      "id": "orange",
+      "name_zh": "橙子",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169097,
+        "description": "Oranges, raw, all commercial varieties"
+      },
+      "per_100g": {
+        "calories": 47.0,
+        "protein": 0.9,
+        "fat": 0.1,
+        "carbs": 11.8,
+        "fiber": 2.4,
+        "sodium": 0.0,
+        "sugar": 9.3
+      }
+    },
+    {
+      "id": "kiwi",
+      "name_zh": "猕猴桃",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168153,
+        "description": "Kiwifruit, green, raw"
+      },
+      "per_100g": {
+        "calories": 61.0,
+        "protein": 1.1,
+        "fat": 0.5,
+        "carbs": 14.7,
+        "fiber": 3.0,
+        "sodium": 3.0,
+        "sugar": 9.0
+      }
+    },
+    {
+      "id": "strawberry",
+      "name_zh": "草莓",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167762,
+        "description": "Strawberries, raw"
+      },
+      "per_100g": {
+        "calories": 32.0,
+        "protein": 0.7,
+        "fat": 0.3,
+        "carbs": 7.7,
+        "fiber": 2.0,
+        "sodium": 1.0,
+        "sugar": 4.9
+      }
+    },
+    {
+      "id": "pear",
+      "name_zh": "梨",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169118,
+        "description": "Pears, raw"
+      },
+      "per_100g": {
+        "calories": 57.0,
+        "protein": 0.4,
+        "fat": 0.1,
+        "carbs": 15.2,
+        "fiber": 3.1,
+        "sodium": 1.0,
+        "sugar": 9.8
+      }
+    },
+    {
+      "id": "grapefruit",
+      "name_zh": "西柚",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173033,
+        "description": "Grapefruit, raw, pink and red and white, all areas"
+      },
+      "per_100g": {
+        "calories": 32.0,
+        "protein": 0.6,
+        "fat": 0.1,
+        "carbs": 8.1,
+        "fiber": 1.1,
+        "sodium": 0.0,
+        "sugar": 7.0
+      }
+    },
+    {
+      "id": "watermelon",
+      "name_zh": "西瓜",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167765,
+        "description": "Watermelon, raw"
+      },
+      "per_100g": {
+        "calories": 30.0,
+        "protein": 0.6,
+        "fat": 0.1,
+        "carbs": 7.5,
+        "fiber": 0.4,
+        "sodium": 1.0,
+        "sugar": 6.2
+      }
+    },
+    {
+      "id": "grapes",
+      "name_zh": "葡萄",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174683,
+        "description": "Grapes, red or green (European type, such as Thompson seedless), raw"
+      },
+      "per_100g": {
+        "calories": 69.0,
+        "protein": 0.7,
+        "fat": 0.2,
+        "carbs": 18.1,
+        "fiber": 0.9,
+        "sodium": 2.0,
+        "sugar": 15.5
+      }
+    },
+    {
+      "id": "mango",
+      "name_zh": "芒果",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169910,
+        "description": "Mangos, raw"
+      },
+      "per_100g": {
+        "calories": 60.0,
+        "protein": 0.8,
+        "fat": 0.4,
+        "carbs": 15.0,
+        "fiber": 1.6,
+        "sodium": 1.0,
+        "sugar": 13.7
+      }
+    },
+    {
+      "id": "pineapple",
+      "name_zh": "菠萝",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169124,
+        "description": "Pineapple, raw, all varieties"
+      },
+      "per_100g": {
+        "calories": 50.0,
+        "protein": 0.5,
+        "fat": 0.1,
+        "carbs": 13.1,
+        "fiber": 1.4,
+        "sodium": 1.0,
+        "sugar": 9.8
+      }
+    },
+    {
+      "id": "peach",
+      "name_zh": "桃子",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169928,
+        "description": "Peaches, yellow, raw"
+      },
+      "per_100g": {
+        "calories": 39.0,
+        "protein": 0.9,
+        "fat": 0.2,
+        "carbs": 9.5,
+        "fiber": 1.5,
+        "sodium": 0.0,
+        "sugar": 8.4
+      }
+    },
+    {
+      "id": "plum",
+      "name_zh": "李子",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169949,
+        "description": "Plums, raw"
+      },
+      "per_100g": {
+        "calories": 46.0,
+        "protein": 0.7,
+        "fat": 0.3,
+        "carbs": 11.4,
+        "fiber": 1.4,
+        "sodium": 0.0,
+        "sugar": 9.9
+      }
+    },
+    {
+      "id": "cherry",
+      "name_zh": "樱桃",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171719,
+        "description": "Cherries, sweet, raw"
+      },
+      "per_100g": {
+        "calories": 63.0,
+        "protein": 1.1,
+        "fat": 0.2,
+        "carbs": 16.0,
+        "fiber": 2.1,
+        "sodium": 0.0,
+        "sugar": 12.8
+      }
+    },
+    {
+      "id": "raspberry",
+      "name_zh": "树莓",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167755,
+        "description": "Raspberries, raw"
+      },
+      "per_100g": {
+        "calories": 52.0,
+        "protein": 1.2,
+        "fat": 0.7,
+        "carbs": 11.9,
+        "fiber": 6.5,
+        "sodium": 1.0,
+        "sugar": 4.4
+      }
+    },
+    {
+      "id": "blackberry",
+      "name_zh": "黑莓",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173946,
+        "description": "Blackberries, raw"
+      },
+      "per_100g": {
+        "calories": 43.0,
+        "protein": 1.4,
+        "fat": 0.5,
+        "carbs": 9.6,
+        "fiber": 5.3,
+        "sodium": 1.0,
+        "sugar": 4.9
+      }
+    },
+    {
+      "id": "cantaloupe",
+      "name_zh": "哈密瓜",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169092,
+        "description": "Melons, cantaloupe, raw"
+      },
+      "per_100g": {
+        "calories": 34.0,
+        "protein": 0.8,
+        "fat": 0.2,
+        "carbs": 8.2,
+        "fiber": 0.9,
+        "sodium": 16.0,
+        "sugar": 7.9
+      }
+    },
+    {
+      "id": "honeydew",
+      "name_zh": "蜜瓜",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169911,
+        "description": "Melons, honeydew, raw"
+      },
+      "per_100g": {
+        "calories": 36.0,
+        "protein": 0.5,
+        "fat": 0.1,
+        "carbs": 9.1,
+        "fiber": 0.8,
+        "sodium": 18.0,
+        "sugar": 8.1
+      }
+    },
+    {
+      "id": "papaya",
+      "name_zh": "木瓜",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169926,
+        "description": "Papayas, raw"
+      },
+      "per_100g": {
+        "calories": 43.0,
+        "protein": 0.5,
+        "fat": 0.3,
+        "carbs": 10.8,
+        "fiber": 1.7,
+        "sodium": 8.0,
+        "sugar": 7.8
+      }
+    },
+    {
+      "id": "pomegranate",
+      "name_zh": "石榴",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169134,
+        "description": "Pomegranates, raw"
+      },
+      "per_100g": {
+        "calories": 83.0,
+        "protein": 1.7,
+        "fat": 1.2,
+        "carbs": 18.7,
+        "fiber": 4.0,
+        "sodium": 3.0,
+        "sugar": 13.7
+      }
+    },
+    {
+      "id": "avocado",
+      "name_zh": "牛油果",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171705,
+        "description": "Avocados, raw, all commercial varieties"
+      },
+      "per_100g": {
+        "calories": 160.0,
+        "protein": 2.0,
+        "fat": 14.7,
+        "carbs": 8.5,
+        "fiber": 6.7,
+        "sodium": 7.0,
+        "sugar": 0.7
+      }
+    },
+    {
+      "id": "lemon",
+      "name_zh": "柠檬",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167746,
+        "description": "Lemons, raw, without peel"
+      },
+      "per_100g": {
+        "calories": 29.0,
+        "protein": 1.1,
+        "fat": 0.3,
+        "carbs": 9.3,
+        "fiber": 2.8,
+        "sodium": 2.0,
+        "sugar": 2.5
+      }
+    },
+    {
+      "id": "lime",
+      "name_zh": "青柠",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168155,
+        "description": "Limes, raw"
+      },
+      "per_100g": {
+        "calories": 30.0,
+        "protein": 0.7,
+        "fat": 0.2,
+        "carbs": 10.5,
+        "fiber": 2.8,
+        "sodium": 2.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "dates",
+      "name_zh": "椰枣",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171726,
+        "description": "Dates, deglet noor"
+      },
+      "per_100g": {
+        "calories": 282.0,
+        "protein": 2.5,
+        "fat": 0.4,
+        "carbs": 75.0,
+        "fiber": 8.0,
+        "sodium": 2.0,
+        "sugar": 63.4
+      }
+    },
+    {
+      "id": "raisins",
+      "name_zh": "葡萄干",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168165,
+        "description": "Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 299.0,
+        "protein": 3.3,
+        "fat": 0.2,
+        "carbs": 79.3,
+        "fiber": 4.5,
+        "sodium": 26.0,
+        "sugar": 65.2
+      }
+    },
+    {
+      "id": "fig",
+      "name_zh": "无花果",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173021,
+        "description": "Figs, raw"
+      },
+      "per_100g": {
+        "calories": 74.0,
+        "protein": 0.8,
+        "fat": 0.3,
+        "carbs": 19.2,
+        "fiber": 2.9,
+        "sodium": 1.0,
+        "sugar": 16.3
+      }
+    },
+    {
+      "id": "mandarin",
+      "name_zh": "橘子",
+      "category": "fruit",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169105,
+        "description": "Tangerines, (mandarin oranges), raw"
+      },
+      "per_100g": {
+        "calories": 53.0,
+        "protein": 0.8,
+        "fat": 0.3,
+        "carbs": 13.3,
+        "fiber": 1.8,
+        "sodium": 2.0,
+        "sugar": 10.6
+      }
+    },
+    {
+      "id": "whole-milk",
+      "name_zh": "全脂牛奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171265,
+        "description": "Milk, whole, 3.25% milkfat, with added vitamin D"
+      },
+      "per_100g": {
+        "calories": 61.0,
+        "protein": 3.1,
+        "fat": 3.2,
+        "carbs": 4.8,
+        "fiber": 0.0,
+        "sodium": 43.0,
+        "sugar": 5.0
+      }
+    },
+    {
+      "id": "reduced-fat-milk",
+      "name_zh": "低脂牛奶 2%",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171267,
+        "description": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"
+      },
+      "per_100g": {
+        "calories": 50.0,
+        "protein": 3.3,
+        "fat": 2.0,
+        "carbs": 4.8,
+        "fiber": 0.0,
+        "sodium": 47.0,
+        "sugar": 5.1
+      }
+    },
+    {
+      "id": "milk",
+      "name_zh": "低脂牛奶 1%",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170872,
+        "description": "Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D"
+      },
+      "per_100g": {
+        "calories": 42.0,
+        "protein": 3.4,
+        "fat": 1.0,
+        "carbs": 5.0,
+        "fiber": 0.0,
+        "sodium": 44.0,
+        "sugar": 5.2
+      }
+    },
+    {
+      "id": "skim-milk",
+      "name_zh": "脱脂牛奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171269,
+        "description": "Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)"
+      },
+      "per_100g": {
+        "calories": 34.0,
+        "protein": 3.4,
+        "fat": 0.1,
+        "carbs": 5.0,
+        "fiber": 0.0,
+        "sodium": 42.0,
+        "sugar": 5.1
+      }
+    },
+    {
+      "id": "soymilk",
+      "name_zh": "豆奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172456,
+        "description": "Soymilk, original and vanilla, with added calcium, vitamins A and D"
+      },
+      "per_100g": {
+        "calories": 43.0,
+        "protein": 2.6,
+        "fat": 1.5,
+        "carbs": 4.9,
+        "fiber": 0.2,
+        "sodium": 47.0,
+        "sugar": 3.6
+      }
+    },
+    {
+      "id": "almond-milk",
+      "name_zh": "无糖杏仁奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174832,
+        "description": "Beverages, almond milk, unsweetened, shelf stable"
+      },
+      "per_100g": {
+        "calories": 15.0,
+        "protein": 0.4,
+        "fat": 1.0,
+        "carbs": 1.3,
+        "fiber": 0.2,
+        "sodium": 72.0,
+        "sugar": 0.8
+      }
+    },
+    {
+      "id": "yogurt-lowfat",
+      "name_zh": "低脂原味酸奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170886,
+        "description": "Yogurt, plain, low fat"
+      },
+      "per_100g": {
+        "calories": 63.0,
+        "protein": 5.2,
+        "fat": 1.6,
+        "carbs": 7.0,
+        "fiber": 0.0,
+        "sodium": 70.0,
+        "sugar": 7.0
+      }
+    },
+    {
+      "id": "yogurt-skim",
+      "name_zh": "脱脂原味酸奶",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170887,
+        "description": "Yogurt, plain, skim milk"
+      },
+      "per_100g": {
+        "calories": 56.0,
+        "protein": 5.7,
+        "fat": 0.2,
+        "carbs": 7.7,
+        "fiber": 0.0,
+        "sodium": 77.0,
+        "sugar": 7.7
+      }
+    },
+    {
+      "id": "greek-yogurt",
+      "name_zh": "希腊酸奶脱脂",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170894,
+        "description": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 59.0,
+        "protein": 10.2,
+        "fat": 0.4,
+        "carbs": 3.6,
+        "fiber": 0.0,
+        "sodium": 36.0,
+        "sugar": 3.2
+      }
+    },
+    {
+      "id": "greek-yogurt-lowfat",
+      "name_zh": "希腊酸奶低脂",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170903,
+        "description": "Yogurt, Greek, plain, lowfat"
+      },
+      "per_100g": {
+        "calories": 73.0,
+        "protein": 9.9,
+        "fat": 1.9,
+        "carbs": 3.9,
+        "fiber": 0.0,
+        "sodium": 34.0,
+        "sugar": 3.6
+      }
+    },
+    {
+      "id": "greek-yogurt-whole",
+      "name_zh": "希腊酸奶全脂",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171304,
+        "description": "Yogurt, Greek, plain, whole milk"
+      },
+      "per_100g": {
+        "calories": 97.0,
+        "protein": 9.0,
+        "fat": 5.0,
+        "carbs": 4.0,
+        "fiber": 0.0,
+        "sodium": 35.0,
+        "sugar": 4.0
+      }
+    },
+    {
+      "id": "cottage-cheese",
+      "name_zh": "茅屋奶酪",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172182,
+        "description": "Cheese, cottage, lowfat, 2% milkfat"
+      },
+      "per_100g": {
+        "calories": 81.0,
+        "protein": 10.4,
+        "fat": 2.3,
+        "carbs": 4.8,
+        "fiber": 0.0,
+        "sodium": 308.0,
+        "sugar": 4.0
+      }
+    },
+    {
+      "id": "cheddar",
+      "name_zh": "切达奶酪",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173414,
+        "description": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)"
+      },
+      "per_100g": {
+        "calories": 403.0,
+        "protein": 22.9,
+        "fat": 33.3,
+        "carbs": 3.4,
+        "fiber": 0.0,
+        "sodium": 653.0,
+        "sugar": 0.5
+      }
+    },
+    {
+      "id": "mozzarella",
+      "name_zh": "马苏里拉奶酪",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171244,
+        "description": "Cheese, mozzarella, low moisture, part-skim"
+      },
+      "per_100g": {
+        "calories": 295.0,
+        "protein": 23.8,
+        "fat": 19.8,
+        "carbs": 5.6,
+        "fiber": 0.0,
+        "sodium": 666.0,
+        "sugar": 1.9
+      }
+    },
+    {
+      "id": "feta",
+      "name_zh": "菲达奶酪",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173420,
+        "description": "Cheese, feta"
+      },
+      "per_100g": {
+        "calories": 265.0,
+        "protein": 14.2,
+        "fat": 21.5,
+        "carbs": 3.9,
+        "fiber": 0.0,
+        "sodium": 1140.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "parmesan",
+      "name_zh": "帕玛森奶酪",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170848,
+        "description": "Cheese, parmesan, hard"
+      },
+      "per_100g": {
+        "calories": 392.0,
+        "protein": 35.8,
+        "fat": 25.0,
+        "carbs": 3.2,
+        "fiber": 0.0,
+        "sodium": 1180.0,
+        "sugar": 0.1
+      }
+    },
+    {
+      "id": "whey-protein",
+      "name_zh": "乳清蛋白粉",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173177,
+        "description": "Beverages, Whey protein powder isolate"
+      },
+      "per_100g": {
+        "calories": 359.0,
+        "protein": 58.1,
+        "fat": 1.2,
+        "carbs": 29.1,
+        "fiber": 0.0,
+        "sodium": 372.0,
+        "sugar": 1.2
+      }
+    },
+    {
+      "id": "kefir",
+      "name_zh": "低脂开菲尔",
+      "category": "dairy",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170904,
+        "description": "Kefir, lowfat, plain, LIFEWAY"
+      },
+      "per_100g": {
+        "calories": 43.0,
+        "protein": 3.8,
+        "fat": 1.0,
+        "carbs": 4.8,
+        "fiber": 0.0,
+        "sodium": 40.0,
+        "sugar": 4.6
+      }
+    },
+    {
+      "id": "almond",
+      "name_zh": "杏仁",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170567,
+        "description": "Nuts, almonds"
+      },
+      "per_100g": {
+        "calories": 579.0,
+        "protein": 21.2,
+        "fat": 49.9,
+        "carbs": 21.6,
+        "fiber": 12.5,
+        "sodium": 1.0,
+        "sugar": 4.3
+      }
+    },
+    {
+      "id": "walnut",
+      "name_zh": "核桃",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170187,
+        "description": "Nuts, walnuts, english"
+      },
+      "per_100g": {
+        "calories": 654.0,
+        "protein": 15.2,
+        "fat": 65.2,
+        "carbs": 13.7,
+        "fiber": 6.7,
+        "sodium": 2.0,
+        "sugar": 2.6
+      }
+    },
+    {
+      "id": "cashew",
+      "name_zh": "腰果",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170162,
+        "description": "Nuts, cashew nuts, raw"
+      },
+      "per_100g": {
+        "calories": 553.0,
+        "protein": 18.2,
+        "fat": 43.8,
+        "carbs": 30.2,
+        "fiber": 3.3,
+        "sodium": 12.0,
+        "sugar": 5.9
+      }
+    },
+    {
+      "id": "pistachio",
+      "name_zh": "开心果",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170184,
+        "description": "Nuts, pistachio nuts, raw"
+      },
+      "per_100g": {
+        "calories": 560.0,
+        "protein": 20.2,
+        "fat": 45.3,
+        "carbs": 27.2,
+        "fiber": 10.6,
+        "sodium": 1.0,
+        "sugar": 7.7
+      }
+    },
+    {
+      "id": "peanut",
+      "name_zh": "花生",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172430,
+        "description": "Peanuts, all types, raw"
+      },
+      "per_100g": {
+        "calories": 567.0,
+        "protein": 25.8,
+        "fat": 49.2,
+        "carbs": 16.1,
+        "fiber": 8.5,
+        "sodium": 18.0,
+        "sugar": 4.7
+      }
+    },
+    {
+      "id": "hazelnut",
+      "name_zh": "榛子",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170581,
+        "description": "Nuts, hazelnuts or filberts"
+      },
+      "per_100g": {
+        "calories": 628.0,
+        "protein": 15.0,
+        "fat": 60.8,
+        "carbs": 16.7,
+        "fiber": 9.7,
+        "sodium": 0.0,
+        "sugar": 4.3
+      }
+    },
+    {
+      "id": "pecan",
+      "name_zh": "碧根果",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170182,
+        "description": "Nuts, pecans"
+      },
+      "per_100g": {
+        "calories": 691.0,
+        "protein": 9.2,
+        "fat": 72.0,
+        "carbs": 13.9,
+        "fiber": 9.6,
+        "sodium": 0.0,
+        "sugar": 4.0
+      }
+    },
+    {
+      "id": "macadamia",
+      "name_zh": "夏威夷果",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170178,
+        "description": "Nuts, macadamia nuts, raw"
+      },
+      "per_100g": {
+        "calories": 718.0,
+        "protein": 7.9,
+        "fat": 75.8,
+        "carbs": 13.8,
+        "fiber": 8.6,
+        "sodium": 5.0,
+        "sugar": 4.6
+      }
+    },
+    {
+      "id": "sunflower-seeds",
+      "name_zh": "葵花籽仁",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170154,
+        "description": "Seeds, sunflower seed kernels, toasted, without salt"
+      },
+      "per_100g": {
+        "calories": 619.0,
+        "protein": 17.2,
+        "fat": 56.8,
+        "carbs": 20.6,
+        "fiber": 11.5,
+        "sodium": 3.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pumpkin-seeds",
+      "name_zh": "南瓜籽仁",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170556,
+        "description": "Seeds, pumpkin and squash seed kernels, dried"
+      },
+      "per_100g": {
+        "calories": 559.0,
+        "protein": 30.2,
+        "fat": 49.0,
+        "carbs": 10.7,
+        "fiber": 6.0,
+        "sodium": 7.0,
+        "sugar": 1.4
+      }
+    },
+    {
+      "id": "sesame-seeds",
+      "name_zh": "芝麻",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170150,
+        "description": "Seeds, sesame seeds, whole, dried"
+      },
+      "per_100g": {
+        "calories": 573.0,
+        "protein": 17.7,
+        "fat": 49.7,
+        "carbs": 23.4,
+        "fiber": 11.8,
+        "sodium": 11.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "chia-seeds",
+      "name_zh": "奇亚籽",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170554,
+        "description": "Seeds, chia seeds, dried"
+      },
+      "per_100g": {
+        "calories": 486.0,
+        "protein": 16.5,
+        "fat": 30.7,
+        "carbs": 42.1,
+        "fiber": 34.4,
+        "sodium": 16.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "flaxseed",
+      "name_zh": "亚麻籽",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169414,
+        "description": "Seeds, flaxseed"
+      },
+      "per_100g": {
+        "calories": 534.0,
+        "protein": 18.3,
+        "fat": 42.2,
+        "carbs": 28.9,
+        "fiber": 27.3,
+        "sodium": 30.0,
+        "sugar": 1.6
+      }
+    },
+    {
+      "id": "hummus",
+      "name_zh": "鹰嘴豆泥",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172454,
+        "description": "Hummus, home prepared"
+      },
+      "per_100g": {
+        "calories": 177.0,
+        "protein": 4.9,
+        "fat": 8.6,
+        "carbs": 20.1,
+        "fiber": 4.0,
+        "sodium": 242.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "peanut-butter",
+      "name_zh": "花生酱",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172470,
+        "description": "Peanut butter, smooth style, without salt"
+      },
+      "per_100g": {
+        "calories": 598.0,
+        "protein": 22.2,
+        "fat": 51.4,
+        "carbs": 22.3,
+        "fiber": 5.0,
+        "sodium": 17.0,
+        "sugar": 10.5
+      }
+    },
+    {
+      "id": "popcorn",
+      "name_zh": "空气爆米花",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170246,
+        "description": "Snacks, popcorn, air-popped (Unsalted)"
+      },
+      "per_100g": {
+        "calories": 382.0,
+        "protein": 12.0,
+        "fat": 4.2,
+        "carbs": 77.9,
+        "fiber": 15.1,
+        "sodium": 4.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "rice-cake",
+      "name_zh": "糙米米饼",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170250,
+        "description": "Snacks, rice cakes, brown rice, plain, unsalted"
+      },
+      "per_100g": {
+        "calories": 387.0,
+        "protein": 8.2,
+        "fat": 2.8,
+        "carbs": 81.5,
+        "fiber": 4.2,
+        "sodium": 26.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "dark-chocolate",
+      "name_zh": "黑巧克力",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170273,
+        "description": "Chocolate, dark, 70-85% cacao solids"
+      },
+      "per_100g": {
+        "calories": 598.0,
+        "protein": 7.8,
+        "fat": 42.6,
+        "carbs": 45.9,
+        "fiber": 10.9,
+        "sodium": 20.0,
+        "sugar": 24.0
+      }
+    },
+    {
+      "id": "dried-apricot",
+      "name_zh": "杏干",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173941,
+        "description": "Apricots, dried, sulfured, uncooked"
+      },
+      "per_100g": {
+        "calories": 241.0,
+        "protein": 3.4,
+        "fat": 0.5,
+        "carbs": 62.6,
+        "fiber": 7.3,
+        "sodium": 10.0,
+        "sugar": 53.4
+      }
+    },
+    {
+      "id": "trail-mix",
+      "name_zh": "混合坚果果干",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170654,
+        "description": "Snacks, trail mix, regular, unsalted"
+      },
+      "per_100g": {
+        "calories": 462.0,
+        "protein": 13.8,
+        "fat": 29.4,
+        "carbs": 44.9,
+        "fiber": 0.0,
+        "sodium": 10.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "granola",
+      "name_zh": "格兰诺拉",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171646,
+        "description": "Cereals ready-to-eat, granola, homemade"
+      },
+      "per_100g": {
+        "calories": 489.0,
+        "protein": 13.7,
+        "fat": 24.3,
+        "carbs": 53.9,
+        "fiber": 8.9,
+        "sodium": 26.0,
+        "sugar": 19.8
+      }
+    },
+    {
+      "id": "olive-oil",
+      "name_zh": "橄榄油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171413,
+        "description": "Oil, olive, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 2.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "canola-oil",
+      "name_zh": "菜籽油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172336,
+        "description": "Oil, canola"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "soybean-oil",
+      "name_zh": "大豆油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171411,
+        "description": "Oil, soybean, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "sesame-oil",
+      "name_zh": "芝麻油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171016,
+        "description": "Oil, sesame, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "peanut-oil",
+      "name_zh": "花生油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171410,
+        "description": "Oil, peanut, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "butter",
+      "name_zh": "黄油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173410,
+        "description": "Butter, salted"
+      },
+      "per_100g": {
+        "calories": 717.0,
+        "protein": 0.8,
+        "fat": 81.1,
+        "carbs": 0.1,
+        "fiber": 0.0,
+        "sodium": 643.0,
+        "sugar": 0.1
+      }
+    },
+    {
+      "id": "soy-sauce",
+      "name_zh": "酱油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174277,
+        "description": "Soy sauce made from soy and wheat (shoyu)"
+      },
+      "per_100g": {
+        "calories": 53.0,
+        "protein": 8.1,
+        "fat": 0.6,
+        "carbs": 4.9,
+        "fiber": 0.8,
+        "sodium": 5490.0,
+        "sugar": 0.4
+      }
+    },
+    {
+      "id": "low-sodium-soy-sauce",
+      "name_zh": "低钠酱油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172473,
+        "description": "Soy sauce made from soy and wheat (shoyu), low sodium"
+      },
+      "per_100g": {
+        "calories": 57.0,
+        "protein": 9.1,
+        "fat": 0.3,
+        "carbs": 5.6,
+        "fiber": 0.7,
+        "sodium": 3600.0,
+        "sugar": 0.5
+      }
+    },
+    {
+      "id": "distilled-vinegar",
+      "name_zh": "白醋",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172237,
+        "description": "Vinegar, distilled"
+      },
+      "per_100g": {
+        "calories": 18.0,
+        "protein": 0.0,
+        "fat": 0.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 2.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "balsamic-vinegar",
+      "name_zh": "香醋/黑醋",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172241,
+        "description": "Vinegar, balsamic"
+      },
+      "per_100g": {
+        "calories": 88.0,
+        "protein": 0.5,
+        "fat": 0.0,
+        "carbs": 17.0,
+        "fiber": 0.0,
+        "sodium": 23.0,
+        "sugar": 15.0
+      }
+    },
+    {
+      "id": "salt",
+      "name_zh": "食盐",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173468,
+        "description": "Salt, table"
+      },
+      "per_100g": {
+        "calories": 0.0,
+        "protein": 0.0,
+        "fat": 0.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 38800.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "ketchup",
+      "name_zh": "番茄酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168556,
+        "description": "Catsup"
+      },
+      "per_100g": {
+        "calories": 101.0,
+        "protein": 1.0,
+        "fat": 0.1,
+        "carbs": 27.4,
+        "fiber": 0.3,
+        "sodium": 907.0,
+        "sugar": 21.3
+      }
+    },
+    {
+      "id": "mustard",
+      "name_zh": "黄芥末酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172234,
+        "description": "Mustard, prepared, yellow"
+      },
+      "per_100g": {
+        "calories": 60.0,
+        "protein": 3.7,
+        "fat": 3.3,
+        "carbs": 5.8,
+        "fiber": 4.0,
+        "sodium": 1100.0,
+        "sugar": 0.9
+      }
+    },
+    {
+      "id": "mayonnaise",
+      "name_zh": "蛋黄酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171009,
+        "description": "Salad dressing, mayonnaise, regular"
+      },
+      "per_100g": {
+        "calories": 680.0,
+        "protein": 1.0,
+        "fat": 74.8,
+        "carbs": 0.6,
+        "fiber": 0.0,
+        "sodium": 635.0,
+        "sugar": 0.6
+      }
+    },
+    {
+      "id": "italian-dressing",
+      "name_zh": "意式沙拉汁",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171019,
+        "description": "Salad dressing, italian dressing, commercial, regular"
+      },
+      "per_100g": {
+        "calories": 240.0,
+        "protein": 0.4,
+        "fat": 21.1,
+        "carbs": 12.1,
+        "fiber": 0.0,
+        "sodium": 993.0,
+        "sugar": 10.8
+      }
+    },
+    {
+      "id": "salsa",
+      "name_zh": "莎莎酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174524,
+        "description": "Sauce, salsa, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 29.0,
+        "protein": 1.5,
+        "fat": 0.2,
+        "carbs": 6.6,
+        "fiber": 1.9,
+        "sodium": 711.0,
+        "sugar": 4.0
+      }
+    },
+    {
+      "id": "teriyaki-sauce",
+      "name_zh": "照烧汁",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171167,
+        "description": "Sauce, teriyaki, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 89.0,
+        "protein": 5.9,
+        "fat": 0.0,
+        "carbs": 15.6,
+        "fiber": 0.1,
+        "sodium": 3830.0,
+        "sugar": 14.1
+      }
+    },
+    {
+      "id": "barbecue-sauce",
+      "name_zh": "烧烤酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174523,
+        "description": "Sauce, barbecue"
+      },
+      "per_100g": {
+        "calories": 172.0,
+        "protein": 0.8,
+        "fat": 0.6,
+        "carbs": 40.8,
+        "fiber": 0.9,
+        "sodium": 1030.0,
+        "sugar": 33.2
+      }
+    },
+    {
+      "id": "honey",
+      "name_zh": "蜂蜜",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169640,
+        "description": "Honey"
+      },
+      "per_100g": {
+        "calories": 304.0,
+        "protein": 0.3,
+        "fat": 0.0,
+        "carbs": 82.4,
+        "fiber": 0.2,
+        "sodium": 4.0,
+        "sugar": 82.1
+      }
+    },
+    {
+      "id": "sugar",
+      "name_zh": "白砂糖",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169655,
+        "description": "Sugars, granulated"
+      },
+      "per_100g": {
+        "calories": 387.0,
+        "protein": 0.0,
+        "fat": 0.0,
+        "carbs": 100.0,
+        "fiber": 0.0,
+        "sodium": 1.0,
+        "sugar": 99.8
+      }
+    },
+    {
+      "id": "miso",
+      "name_zh": "味噌",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172442,
+        "description": "Miso"
+      },
+      "per_100g": {
+        "calories": 198.0,
+        "protein": 12.8,
+        "fat": 6.0,
+        "carbs": 25.4,
+        "fiber": 5.4,
+        "sodium": 3730.0,
+        "sugar": 6.2
+      }
+    },
+    {
+      "id": "fish-sauce",
+      "name_zh": "鱼露",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174531,
+        "description": "Sauce, fish, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 35.0,
+        "protein": 5.1,
+        "fat": 0.0,
+        "carbs": 3.6,
+        "fiber": 0.0,
+        "sodium": 7850.0,
+        "sugar": 3.6
+      }
+    },
+    {
+      "id": "oyster-sauce",
+      "name_zh": "蚝油",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174529,
+        "description": "Sauce, oyster, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 51.0,
+        "protein": 1.4,
+        "fat": 0.2,
+        "carbs": 10.9,
+        "fiber": 0.3,
+        "sodium": 2730.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "hoisin-sauce",
+      "name_zh": "海鲜酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172886,
+        "description": "Sauce, hoisin, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 220.0,
+        "protein": 3.3,
+        "fat": 3.4,
+        "carbs": 44.1,
+        "fiber": 2.8,
+        "sodium": 1620.0,
+        "sugar": 27.3
+      }
+    },
+    {
+      "id": "plum-sauce",
+      "name_zh": "酸梅酱",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172879,
+        "description": "Sauce, plum, ready-to-serve"
+      },
+      "per_100g": {
+        "calories": 184.0,
+        "protein": 0.9,
+        "fat": 1.0,
+        "carbs": 42.8,
+        "fiber": 0.7,
+        "sodium": 538.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "curry-powder",
+      "name_zh": "咖喱粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170924,
+        "description": "Spices, curry powder"
+      },
+      "per_100g": {
+        "calories": 325.0,
+        "protein": 14.3,
+        "fat": 14.0,
+        "carbs": 55.8,
+        "fiber": 53.2,
+        "sodium": 52.0,
+        "sugar": 2.8
+      }
+    },
+    {
+      "id": "garlic-powder",
+      "name_zh": "蒜粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171325,
+        "description": "Spices, garlic powder"
+      },
+      "per_100g": {
+        "calories": 331.0,
+        "protein": 16.6,
+        "fat": 0.7,
+        "carbs": 72.7,
+        "fiber": 9.0,
+        "sodium": 60.0,
+        "sugar": 2.4
+      }
+    },
+    {
+      "id": "cornstarch",
+      "name_zh": "玉米淀粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169698,
+        "description": "Cornstarch"
+      },
+      "per_100g": {
+        "calories": 381.0,
+        "protein": 0.26,
+        "fat": 0.05,
+        "carbs": 91.27,
+        "fiber": 0.9,
+        "sodium": 9.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chili-pepper",
+      "name_zh": "红辣椒",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170106,
+        "description": "Peppers, hot chili, red, raw"
+      },
+      "per_100g": {
+        "calories": 40.0,
+        "protein": 1.87,
+        "fat": 0.44,
+        "carbs": 8.81,
+        "fiber": 1.5,
+        "sodium": 9.0,
+        "sugar": 5.3
+      }
+    },
+    {
+      "id": "wheat-flour",
+      "name_zh": "小麦粉",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168894,
+        "description": "Wheat flour, white, all-purpose, enriched, bleached"
+      },
+      "per_100g": {
+        "calories": 364.0,
+        "protein": 10.33,
+        "fat": 0.98,
+        "carbs": 76.31,
+        "fiber": 2.7,
+        "sodium": 2.0,
+        "sugar": 0.27
+      }
+    },
+    {
+      "id": "bamboo-shoots",
+      "name_zh": "竹笋",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169211,
+        "description": "Bamboo shoots, cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 12.0,
+        "protein": 1.53,
+        "fat": 0.22,
+        "carbs": 1.92,
+        "fiber": 1.0,
+        "sodium": 4.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "napa-cabbage",
+      "name_zh": "大白菜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169337,
+        "description": "Cabbage, chinese (pe-tsai), cooked, boiled, drained, with salt"
+      },
+      "per_100g": {
+        "calories": 14.0,
+        "protein": 1.5,
+        "fat": 0.17,
+        "carbs": 2.41,
+        "fiber": 1.7,
+        "sodium": 245.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "bok-choy-cooked",
+      "name_zh": "小白菜（熟）",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168517,
+        "description": "Cabbage, chinese (pak-choi), cooked, boiled, drained, with salt"
+      },
+      "per_100g": {
+        "calories": 12.0,
+        "protein": 1.56,
+        "fat": 0.16,
+        "carbs": 1.78,
+        "fiber": 1.0,
+        "sodium": 270.0,
+        "sugar": 0.83
+      }
+    },
+    {
+      "id": "spinach-raw",
+      "name_zh": "菠菜（生）",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168462,
+        "description": "Spinach, raw"
+      },
+      "per_100g": {
+        "calories": 23.0,
+        "protein": 2.86,
+        "fat": 0.39,
+        "carbs": 3.63,
+        "fiber": 2.2,
+        "sodium": 79.0,
+        "sugar": 0.42
+      }
+    },
+    {
+      "id": "lotus-root",
+      "name_zh": "莲藕",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169250,
+        "description": "Lotus root, raw"
+      },
+      "per_100g": {
+        "calories": 74.0,
+        "protein": 2.6,
+        "fat": 0.1,
+        "carbs": 17.23,
+        "fiber": 4.9,
+        "sodium": 40.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "taro",
+      "name_zh": "芋头",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169308,
+        "description": "Taro, raw"
+      },
+      "per_100g": {
+        "calories": 112.0,
+        "protein": 1.5,
+        "fat": 0.2,
+        "carbs": 26.46,
+        "fiber": 4.1,
+        "sodium": 11.0,
+        "sugar": 0.4
+      }
+    },
+    {
+      "id": "waterchestnut",
+      "name_zh": "马蹄",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170066,
+        "description": "Waterchestnuts, chinese, (matai), raw"
+      },
+      "per_100g": {
+        "calories": 97.0,
+        "protein": 1.4,
+        "fat": 0.1,
+        "carbs": 23.94,
+        "fiber": 3.0,
+        "sodium": 14.0,
+        "sugar": 4.8
+      }
+    },
+    {
+      "id": "mung-beans-cooked",
+      "name_zh": "熟绿豆",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174257,
+        "description": "Mung beans, mature seeds, cooked, boiled, without salt"
+      },
+      "per_100g": {
+        "calories": 105.0,
+        "protein": 7.02,
+        "fat": 0.38,
+        "carbs": 19.15,
+        "fiber": 7.6,
+        "sodium": 2.0,
+        "sugar": 2.0
+      }
+    },
+    {
+      "id": "scallion",
+      "name_zh": "小葱",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170005,
+        "description": "Onions, spring or scallions (includes tops and bulb), raw"
+      },
+      "per_100g": {
+        "calories": 32.0,
+        "protein": 1.83,
+        "fat": 0.19,
+        "carbs": 7.34,
+        "fiber": 2.6,
+        "sodium": 16.0,
+        "sugar": 2.33
+      }
+    },
+    {
+      "id": "chicken-thigh-roasted",
+      "name_zh": "鸡腿肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172388,
+        "description": "Chicken, broilers or fryers, thigh, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 179.0,
+        "protein": 24.76,
+        "fat": 8.15,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 106.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pork-lean-cooked",
+      "name_zh": "猪瘦肉（熟）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167855,
+        "description": "Pork, fresh, composite of trimmed retail cuts (leg, loin, and shoulder), separable lean only, cooked"
+      },
+      "per_100g": {
+        "calories": 201.0,
+        "protein": 27.51,
+        "fat": 9.21,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 55.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "duck-roasted",
+      "name_zh": "烤鸭",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172409,
+        "description": "Duck, domesticated, meat and skin, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 337.0,
+        "protein": 18.99,
+        "fat": 28.35,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 59.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "beef-tenderloin-grilled",
+      "name_zh": "牛里脊（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170237,
+        "description": "Beef, loin, tenderloin steak, boneless, separable lean and fat, trimmed to 0\" fat, all grades, cooked, grilled"
+      },
+      "per_100g": {
+        "calories": 211.0,
+        "protein": 30.5,
+        "fat": 8.91,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 57.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "cod-raw",
+      "name_zh": "鳕鱼（生）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171955,
+        "description": "Fish, cod, Atlantic, raw"
+      },
+      "per_100g": {
+        "calories": 82.0,
+        "protein": 17.81,
+        "fat": 0.67,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 54.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "tilapia-raw",
+      "name_zh": "罗非鱼（生）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 175176,
+        "description": "Fish, tilapia, raw"
+      },
+      "per_100g": {
+        "calories": 96.0,
+        "protein": 20.08,
+        "fat": 1.7,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 52.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "catfish-cooked",
+      "name_zh": "鲶鱼（熟）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173714,
+        "description": "Fish, catfish, channel, wild, cooked, dry heat"
+      },
+      "per_100g": {
+        "calories": 105.0,
+        "protein": 18.47,
+        "fat": 2.85,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 50.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "egg-raw",
+      "name_zh": "鸡蛋（生）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171287,
+        "description": "Egg, whole, raw, fresh"
+      },
+      "per_100g": {
+        "calories": 143.0,
+        "protein": 12.56,
+        "fat": 9.51,
+        "carbs": 0.72,
+        "fiber": 0.0,
+        "sodium": 142.0,
+        "sugar": 0.37
+      }
+    },
+    {
+      "id": "tofu-raw-firm",
+      "name_zh": "北豆腐（生）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172475,
+        "description": "Tofu, raw, firm, prepared with calcium sulfate"
+      },
+      "per_100g": {
+        "calories": 144.0,
+        "protein": 17.27,
+        "fat": 8.72,
+        "carbs": 2.78,
+        "fiber": 2.3,
+        "sodium": 14.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "soybean-oil-cooking",
+      "name_zh": "大豆油（烹调）",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171411,
+        "description": "Oil, soybean, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "peanut-oil-cooking",
+      "name_zh": "花生油（烹调）",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171410,
+        "description": "Oil, peanut, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "sesame-oil-cooking",
+      "name_zh": "芝麻油（烹调）",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171016,
+        "description": "Oil, sesame, salad or cooking"
+      },
+      "per_100g": {
+        "calories": 884.0,
+        "protein": 0.0,
+        "fat": 100.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 0.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "soy-sauce-shoyu",
+      "name_zh": "酱油（日式）",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174277,
+        "description": "Soy sauce made from soy and wheat (shoyu)"
+      },
+      "per_100g": {
+        "calories": 53.0,
+        "protein": 8.14,
+        "fat": 0.57,
+        "carbs": 4.93,
+        "fiber": 0.8,
+        "sodium": 5493.0,
+        "sugar": 0.4
+      }
+    },
+    {
+      "id": "soy-sauce-tamari",
+      "name_zh": "酱油（无小麦）",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174278,
+        "description": "Soy sauce made from soy (tamari)"
+      },
+      "per_100g": {
+        "calories": 60.0,
+        "protein": 10.51,
+        "fat": 0.1,
+        "carbs": 5.57,
+        "fiber": 0.8,
+        "sodium": 5586.0,
+        "sugar": 1.7
+      }
+    },
+    {
+      "id": "pork-belly-raw",
+      "name_zh": "五花肉（生）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167812,
+        "description": "Pork, fresh, belly, raw"
+      },
+      "per_100g": {
+        "calories": 518.0,
+        "protein": 9.34,
+        "fat": 53.01,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 32.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pork-shoulder-roasted",
+      "name_zh": "猪肩肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167844,
+        "description": "Pork, fresh, shoulder, whole, separable lean and fat, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 292.0,
+        "protein": 23.28,
+        "fat": 21.39,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 68.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "pork-leg-roasted",
+      "name_zh": "猪后腿肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 167815,
+        "description": "Pork, fresh, leg (ham), rump half, separable lean and fat, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 209.0,
+        "protein": 27.03,
+        "fat": 10.32,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 77.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chicken-breast-roasted",
+      "name_zh": "鸡胸肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171477,
+        "description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 165.0,
+        "protein": 31.02,
+        "fat": 3.57,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 74.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chicken-thigh-skin-roasted",
+      "name_zh": "鸡腿（带皮烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173625,
+        "description": "Chicken, broilers or fryers, thigh, meat and skin, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 232.0,
+        "protein": 23.26,
+        "fat": 14.71,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 102.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chicken-leg-roasted",
+      "name_zh": "鸡腿肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172380,
+        "description": "Chicken, broilers or fryers, leg, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 174.0,
+        "protein": 24.22,
+        "fat": 7.8,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 99.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "chicken-wing-flour-fried",
+      "name_zh": "鸡翅（裹粉炸）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 173629,
+        "description": "Chicken, broilers or fryers, wing, meat and skin, cooked, fried, flour"
+      },
+      "per_100g": {
+        "calories": 321.0,
+        "protein": 26.11,
+        "fat": 22.16,
+        "carbs": 2.39,
+        "fiber": 0.1,
+        "sodium": 77.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "duck-meat-roasted",
+      "name_zh": "鸭肉（烤）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172411,
+        "description": "Duck, domesticated, meat only, cooked, roasted"
+      },
+      "per_100g": {
+        "calories": 201.0,
+        "protein": 23.48,
+        "fat": 11.2,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 65.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "beef-flank-braised",
+      "name_zh": "牛腩/牛 flank（炖）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168610,
+        "description": "Beef, flank, steak, separable lean only, trimmed to 0\" fat, choice, cooked, braised"
+      },
+      "per_100g": {
+        "calories": 237.0,
+        "protein": 28.02,
+        "fat": 13.0,
+        "carbs": 0.0,
+        "fiber": 0.0,
+        "sodium": 72.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "shrimp-fried",
+      "name_zh": "虾仁（炸）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171970,
+        "description": "Crustaceans, shrimp, mixed species, cooked, breaded and fried"
+      },
+      "per_100g": {
+        "calories": 242.0,
+        "protein": 21.39,
+        "fat": 12.28,
+        "carbs": 11.47,
+        "fiber": 0.4,
+        "sodium": 344.0,
+        "sugar": 0.8
+      }
+    },
+    {
+      "id": "shrimp-moist",
+      "name_zh": "虾仁（水煮）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171971,
+        "description": "Crustaceans, shrimp, mixed species, cooked, moist heat (may contain additives to retain moisture)"
+      },
+      "per_100g": {
+        "calories": 119.0,
+        "protein": 22.78,
+        "fat": 1.7,
+        "carbs": 1.52,
+        "fiber": 0.0,
+        "sodium": 947.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "oyster-raw",
+      "name_zh": "生蚝",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171978,
+        "description": "Mollusks, oyster, eastern, wild, raw"
+      },
+      "per_100g": {
+        "calories": 51.0,
+        "protein": 5.71,
+        "fat": 1.71,
+        "carbs": 2.72,
+        "fiber": 0.0,
+        "sodium": 85.0,
+        "sugar": 0.62
+      }
+    },
+    {
+      "id": "mussel-cooked",
+      "name_zh": "贻贝（熟）",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174217,
+        "description": "Mollusks, mussel, blue, cooked, moist heat"
+      },
+      "per_100g": {
+        "calories": 172.0,
+        "protein": 23.8,
+        "fat": 4.48,
+        "carbs": 7.39,
+        "fiber": 0.0,
+        "sodium": 369.0,
+        "sugar": null
+      }
+    },
+    {
+      "id": "squid-raw",
+      "name_zh": "鱿鱼",
+      "category": "protein",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 174223,
+        "description": "Mollusks, squid, mixed species, raw"
+      },
+      "per_100g": {
+        "calories": 92.0,
+        "protein": 15.58,
+        "fat": 1.38,
+        "carbs": 3.08,
+        "fiber": 0.0,
+        "sodium": 44.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "sesame-seeds-whole",
+      "name_zh": "芝麻（整粒）",
+      "category": "snack",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170150,
+        "description": "Seeds, sesame seeds, whole, dried"
+      },
+      "per_100g": {
+        "calories": 573.0,
+        "protein": 17.73,
+        "fat": 49.67,
+        "carbs": 23.45,
+        "fiber": 11.8,
+        "sodium": 11.0,
+        "sugar": 0.3
+      }
+    },
+    {
+      "id": "chili-powder",
+      "name_zh": "辣椒粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 171319,
+        "description": "Spices, chili powder"
+      },
+      "per_100g": {
+        "calories": 282.0,
+        "protein": 13.46,
+        "fat": 14.28,
+        "carbs": 49.7,
+        "fiber": 34.8,
+        "sodium": 2867.0,
+        "sugar": 7.19
+      }
+    },
+    {
+      "id": "cayenne",
+      "name_zh": "红椒粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170932,
+        "description": "Spices, pepper, red or cayenne"
+      },
+      "per_100g": {
+        "calories": 318.0,
+        "protein": 12.01,
+        "fat": 17.27,
+        "carbs": 56.63,
+        "fiber": 27.2,
+        "sodium": 30.0,
+        "sugar": 10.34
+      }
+    },
+    {
+      "id": "rice-flour-white",
+      "name_zh": "粘米粉",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 169714,
+        "description": "Rice flour, white, unenriched"
+      },
+      "per_100g": {
+        "calories": 366.0,
+        "protein": 5.95,
+        "fat": 1.42,
+        "carbs": 80.13,
+        "fiber": 2.4,
+        "sodium": 0.0,
+        "sugar": 0.12
+      }
+    },
+    {
+      "id": "cornmeal-yellow",
+      "name_zh": "玉米面",
+      "category": "staple",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 168039,
+        "description": "Cornmeal, yellow (Navajo)"
+      },
+      "per_100g": {
+        "calories": 384.0,
+        "protein": 9.85,
+        "fat": 5.88,
+        "carbs": 72.9,
+        "fiber": 9.4,
+        "sodium": 4.0,
+        "sugar": 1.56
+      }
+    },
+    {
+      "id": "baking-powder",
+      "name_zh": "泡打粉",
+      "category": "condiment",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 172804,
+        "description": "Leavening agents, baking powder, double-acting, straight phosphate"
+      },
+      "per_100g": {
+        "calories": 51.0,
+        "protein": 0.1,
+        "fat": 0.0,
+        "carbs": 24.1,
+        "fiber": 0.2,
+        "sodium": 7893.0,
+        "sugar": 0.0
+      }
+    },
+    {
+      "id": "mung-bean-sprouts",
+      "name_zh": "绿豆芽",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170079,
+        "description": "Beans, mung, mature seeds, sprouted, canned, drained solids"
+      },
+      "per_100g": {
+        "calories": 12.0,
+        "protein": 1.4,
+        "fat": 0.06,
+        "carbs": 2.14,
+        "fiber": 0.8,
+        "sodium": 42.0,
+        "sugar": 0.7
+      }
+    },
+    {
+      "id": "winter-melon",
+      "name_zh": "冬瓜",
+      "category": "vegetable",
+      "source": {
+        "provider": "USDA FoodData Central",
+        "dataType": "SR Legacy",
+        "fdcId": 170475,
+        "description": "Waxgourd, (chinese preserving melon), cooked, boiled, drained, without salt"
+      },
+      "per_100g": {
+        "calories": 14.0,
+        "protein": 0.4,
+        "fat": 0.2,
+        "carbs": 3.04,
+        "fiber": 1.0,
+        "sodium": 107.0,
+        "sugar": 1.18
+      }
+    }
+  ]
+}
