@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
+import { Avatar } from '@/components/avatar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Bell, CaretRight, Desktop, Moon, PencilSimpleLine, SunDim, TagSimple } from 'phosphor-react-native';
 
@@ -11,7 +11,7 @@ import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 import { setAuthToken, useAuthToken } from '@/hooks/use-auth-token';
 import { useUserProfile } from '@/hooks/use-user-profile';
-import { clearAuthStorage, getUserProfileRaw } from '@/storage/auth-storage';
+import { clearAuthStorage } from '@/storage/auth-storage';
 import {
   getThemePreference,
   setThemePreference as saveThemePreference,
@@ -30,14 +30,14 @@ export default function SettingsScreen() {
   const token = useAuthToken();
   const userProfile = useUserProfile();
   const appVersion = String(Constants.expoConfig?.version || '未知版本');
-  const [cachedUserProfile, setCachedUserProfile] = useState<{
+  const [accountProfile, setAccountProfile] = useState<{
     id?: string;
     display_name?: string;
     phone?: string;
     roles?: string[];
     avatar_url?: string | null;
   } | null>(null);
-  const activeUserProfile = cachedUserProfile || userProfile;
+  const activeUserProfile = accountProfile || userProfile;
   const roleSet = new Set(activeUserProfile?.roles || []);
 
   const [profile, setProfile] = useState<HealthProfile>({});
@@ -52,32 +52,13 @@ export default function SettingsScreen() {
       .catch(() => {});
   }, [token]);
 
-  const loadCachedUserProfile = useCallback(() => {
-    void getUserProfileRaw().then((value) => {
-      try {
-        const parsed = value
-          ? (JSON.parse(value) as {
-              id?: string;
-              display_name?: string;
-              phone?: string;
-              roles?: string[];
-              avatar_url?: string | null;
-            })
-          : null;
-        setCachedUserProfile(parsed);
-      } catch {
-        setCachedUserProfile(null);
-      }
-    });
-  }, []);
-
   const loadAccountProfile = useCallback(() => {
     if (!token) {
       return;
     }
     fetchMyAccount(token)
       .then((account) => {
-        setCachedUserProfile({
+        setAccountProfile({
           id: account.user_id,
           display_name: account.display_name,
           phone: account.phone,
@@ -91,9 +72,8 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadProfile();
-      loadCachedUserProfile();
       loadAccountProfile();
-    }, [loadAccountProfile, loadCachedUserProfile, loadProfile]),
+    }, [loadAccountProfile, loadProfile]),
   );
 
   useEffect(() => {
@@ -140,19 +120,13 @@ export default function SettingsScreen() {
 
   return (
     <Page tab>
-      <JournalHeader title="我的" />
+      <JournalHeader title="我的" avatar={avatar} />
       <Tap
         accessibilityLabel="编辑个人信息"
         onPress={() => router.push('/settings/account')}
         style={[s.row, s.sticker]}
       >
-        {avatar ? (
-          <Image source={{ uri: avatar }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatar}>
-            <Text style={styles.initial}>{activeUserProfile?.display_name?.slice(0, 1) || '我'}</Text>
-          </View>
-        )}
+        <Avatar uri={avatar} size={58} />
         <View style={[s.fill, { gap: 6 }]}>
           <View style={s.row}>
             <Text numberOfLines={1} style={[s.title, { flexShrink: 1 }]}>
@@ -234,17 +208,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  avatar: {
-    width: 58,
-    height: 58,
-    backgroundColor: t.colors.butter,
-    borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: t.colors.ink,
-  },
-  initial: { fontSize: 24, fontWeight: '600', color: t.colors.ink },
   edit: { alignItems: 'center', gap: 4 },
   section: { marginTop: t.spacing.section, gap: 12 },
   underline: { position: 'absolute', bottom: 2, right: 3 },

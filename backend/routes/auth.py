@@ -128,7 +128,7 @@ def login():
                 "refresh_token": result.refresh_token,
                 "token_type": "bearer",
                 "expires_in": int(config.auth_access_token_ttl.total_seconds()),
-                "user": _user_payload(result.user),
+                "user": _user_payload(result.user, include_avatar=True),
             }
         ),
         200,
@@ -186,7 +186,7 @@ def refresh():
                 "refresh_token": result.refresh_token,
                 "token_type": "bearer",
                 "expires_in": int(config.auth_access_token_ttl.total_seconds()),
-                "user": _user_payload(result.user),
+                "user": _user_payload(result.user, include_avatar=True),
             }
         ),
         200,

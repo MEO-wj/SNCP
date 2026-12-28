@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { JournalInput } from '@/components/journal-input';
-import { Image } from 'expo-image';
+import { Avatar } from '@/components/avatar';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { Camera } from 'phosphor-react-native';
@@ -57,8 +57,6 @@ export default function AccountDetailScreen() {
       });
   }, [token]);
 
-  const avatarSeed = (displayName || phone || '我').trim();
-  const avatarText = avatarSeed.slice(0, 1).toUpperCase();
   const displayAvatarUrl = avatarPreviewUrl || avatarUrl;
   const displayNameUnits = getDisplayNameUnits(displayName.trim());
 
@@ -195,11 +193,7 @@ export default function AccountDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="选择头像"
           >
-            {displayAvatarUrl ? (
-              <Image source={{ uri: displayAvatarUrl }} style={styles.avatarImage} contentFit="cover" />
-            ) : (
-              <Text style={styles.avatarText}>{avatarText}</Text>
-            )}
+            <Avatar uri={displayAvatarUrl} size={76} />
             <View style={styles.avatarCameraBadge}>
               <Camera size={16} color={palette.sticker} weight="bold" />
             </View>
@@ -327,16 +321,6 @@ function createStyles(palette: Palette) {
     avatarPickerPressed: {
       opacity: 0.85,
       transform: [{ scale: 0.98 }],
-    },
-    avatarImage: {
-      width: '100%',
-      height: '100%',
-      borderRadius: 999,
-    },
-    avatarText: {
-      fontSize: 28,
-      fontWeight: '800',
-      color: palette.ink,
     },
     avatarCameraBadge: {
       position: 'absolute',

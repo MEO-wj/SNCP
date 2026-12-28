@@ -21,6 +21,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { Avatar } from '@/components/avatar';
+import { useUserProfile } from '@/hooks/use-user-profile';
 import { Bookmark, Sketch, Squiggle } from '@/components/journal-art';
 import { butterHatch as t } from '@/constants/tokens';
 import { numberFont, useJournal } from '@/hooks/use-journal';
@@ -137,17 +139,18 @@ export function JournalHeader({
   title,
   context = '拧心食伴',
   action,
+  avatar,
 }: {
   title: string;
   context?: string;
   action?: ReactNode;
+  avatar?: string | null;
 }) {
-  const { c, s } = useJournal();
+  const { s } = useJournal();
+  const profile = useUserProfile();
   return (
     <View style={[s.row, { marginBottom: 22 }]}>
-      <View style={[styles.portrait, { borderColor: c.ink }]}>
-        <Sketch name="portrait" paper={t.colors.butter} width={38} />
-      </View>
+      <Avatar uri={avatar === undefined ? profile?.avatar_url : avatar} size={t.control.avatar} />
       <View style={s.fill}>
         <Text style={s.meta}>{context}</Text>
         <Text accessibilityRole="header" style={s.title}>
@@ -201,12 +204,6 @@ const styles = StyleSheet.create({
     borderRadius: t.radius.pill,
   },
   link: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', alignItems: 'center', gap: 4 },
-  portrait: {
-    borderRadius: 22,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    backgroundColor: t.colors.butter,
-  },
   figures: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 14 },
   figure: { flex: 1, alignItems: 'center', gap: 4 },
 });
