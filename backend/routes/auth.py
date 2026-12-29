@@ -143,7 +143,7 @@ def register():
     display_name = data.get("display_name") or None
 
     try:
-        user = auth_service.register(phone, password, display_name)
+        user = auth_service.register(phone, password, display_name, gender=data.get("gender"))
         result = auth_service.login(phone, password, _get_auth_metadata())
     except ValidationError as exc:
         return jsonify({"error": str(exc)}), 400
@@ -158,7 +158,7 @@ def register():
                 "refresh_token": result.refresh_token,
                 "token_type": "bearer",
                 "expires_in": int(config.auth_access_token_ttl.total_seconds()),
-                "user": _user_payload(user),
+                "user": _user_payload(user, include_avatar=True),
             }
         ),
         201,

@@ -41,7 +41,8 @@ class ProfileRepository:
                     taste_preferences = EXCLUDED.taste_preferences,
                     updated_at = now()
                 RETURNING user_id, gender, birth_year, height_cm, weight_kg,
-                          chronic_conditions, allergies, taste_preferences, created_at, updated_at
+                          chronic_conditions, allergies, taste_preferences, created_at, updated_at,
+                          (SELECT avatar_data FROM users WHERE id = health_profiles.user_id) AS avatar_data
                 """,
                 (
                     user_id,

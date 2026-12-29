@@ -64,7 +64,11 @@ class AuthService:
         if not self.cfg.auth_refresh_hash_key:
             raise RuntimeError("AUTH_REFRESH_HASH_KEY 未配置")
 
-    def register(self, phone: str, password: str, display_name: str | None = None) -> User:
+    def register(
+        self, phone: str, password: str, display_name: str | None = None, gender: str | None = None,
+    ) -> User:
+        if gender not in (None, "男", "女", "其他", "male", "female", "other"):
+            raise ValidationError("性别选项无效")
         normalized_phone = self._normalize_phone(phone)
         if not normalized_phone or not password:
             raise ValidationError("请输入手机号和密码")
@@ -86,6 +90,7 @@ class AuthService:
             password_algo="bcrypt",
             password_cost=self._password_cost(),
             display_name=normalized_display_name,
+            gender={"male": "男", "female": "女", "other": "其他"}.get(gender, gender),
         )
         if self._is_webmaster_phone(normalized_phone):
             self.repo.update_roles(user.id, [self.WEBMASTER_ROLE, self.ADMIN_ROLE])

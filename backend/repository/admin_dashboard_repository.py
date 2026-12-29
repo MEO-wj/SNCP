@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from backend.db import db_session
+from backend.utils.avatar import resolve_avatar
 from backend.utils.timezone_context import local_date_span_to_utc_range, local_day_to_utc_range, to_local_date
 
 
@@ -231,6 +232,7 @@ class AdminDashboardRepository:
                     u.phone,
                     u.roles,
                     u.avatar_data,
+                    (SELECT gender FROM health_profiles WHERE user_id = u.id) AS gender,
                     u.created_at,
                     u.last_login_at,
                     COALESCE(ms.meal_count, 0) AS meal_count,
@@ -262,7 +264,7 @@ class AdminDashboardRepository:
                     "phone": row.get("phone") or "",
                     "roles": row.get("roles") or [],
                     "role_labels": self._role_labels(row.get("roles") or []),
-                    "avatar_url": row.get("avatar_data") or None,
+                    "avatar_url": resolve_avatar(row["id"], row.get("gender"), row.get("avatar_data")),
                     "created_at": self._to_iso(row.get("created_at")),
                     "last_login_at": self._to_iso(row.get("last_login_at")),
                     "last_active_at": self._to_iso(row.get("last_active_at")),
@@ -565,6 +567,7 @@ class AdminDashboardRepository:
                     u.phone,
                     u.roles,
                     u.avatar_data,
+                    (SELECT gender FROM health_profiles WHERE user_id = u.id) AS gender,
                     u.created_at,
                     u.last_login_at,
                     COALESCE(ms.meal_count, 0) AS meal_count,
@@ -592,7 +595,7 @@ class AdminDashboardRepository:
             "display_name": row.get("display_name") or "",
             "phone": row.get("phone") or "",
             "roles": row.get("roles") or [],
-            "avatar_url": row.get("avatar_data") or None,
+            "avatar_url": resolve_avatar(row["id"], row.get("gender"), row.get("avatar_data")),
             "created_at": self._to_iso(row.get("created_at")),
             "last_login_at": self._to_iso(row.get("last_login_at")),
             "last_active_at": self._to_iso(row.get("last_active_at")),
@@ -620,6 +623,7 @@ class AdminDashboardRepository:
                     u.phone,
                     u.roles,
                     u.avatar_data,
+                    (SELECT gender FROM health_profiles WHERE user_id = u.id) AS gender,
                     u.created_at,
                     u.last_login_at,
                     COALESCE(ms.meal_count, 0) AS meal_count,
@@ -657,7 +661,7 @@ class AdminDashboardRepository:
                     "phone": row.get("phone") or "",
                     "roles": row.get("roles") or [],
                     "role_labels": self._role_labels(row.get("roles") or []),
-                    "avatar_url": row.get("avatar_data") or None,
+                    "avatar_url": resolve_avatar(row["id"], row.get("gender"), row.get("avatar_data")),
                     "created_at": self._to_iso(row.get("created_at")),
                     "last_login_at": self._to_iso(row.get("last_login_at")),
                     "last_active_at": self._to_iso(row.get("last_active_at")),

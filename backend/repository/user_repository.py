@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from backend.models.auth import Session, User, UserCredential
 from backend.db import db_session
+from backend.utils.avatar import resolve_avatar
 
 
 class NotFoundError(Exception):
@@ -38,7 +39,8 @@ class UserRepository:
             cur.execute(
                 """
                 SELECT id, phone, display_name, password_hash, password_algo, password_cost,
-                       roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at
+                       roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at,
+                       (SELECT gender FROM health_profiles WHERE user_id = users.id) AS gender
                 FROM users
                 WHERE phone = %s
                 """,
@@ -54,7 +56,8 @@ class UserRepository:
             cur.execute(
                 """
                 SELECT id, phone, display_name, password_hash, password_algo, password_cost,
-                       roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at
+                       roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at,
+                       (SELECT gender FROM health_profiles WHERE user_id = users.id) AS gender
                 FROM users
                 WHERE id = %s
                 """,
@@ -72,6 +75,7 @@ class UserRepository:
         password_algo: str,
         password_cost: int,
         display_name: str | None = None,
+        gender: str | None = None,
     ) -> User:
         uid = uuid4()
         with db_session() as conn, conn.cursor() as cur:
@@ -93,6 +97,13 @@ class UserRepository:
                 ),
             )
             row = cur.fetchone()
+            if gender:
+                # 选填档案与账号一起提交，避免注册成功却无法取回对应头像。
+                cur.execute(
+                    "INSERT INTO health_profiles (user_id, gender) VALUES (%s, %s)",
+                    (uid, gender),
+                )
+                row["gender"] = gender
             conn.commit()
         return self._row_to_user(row)
 
@@ -212,7 +223,8 @@ class UserRepository:
                     updated_at = %s
                 WHERE id = %s
                 RETURNING id, phone, display_name, password_hash, password_algo, password_cost,
-                          roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at
+                          roles, avatar_data, created_at, updated_at, last_login_at, last_seen_at,
+                          (SELECT gender FROM health_profiles WHERE user_id = users.id) AS gender
                 """,
                 (display_name, avatar_data, now, user_id),
             )
@@ -231,7 +243,7 @@ class UserRepository:
             password_algo=row["password_algo"],
             password_cost=row["password_cost"],
             roles=row.get("roles") or [],
-            avatar_data=row.get("avatar_data"),
+            avatar_data=resolve_avatar(row["id"], row.get("gender"), row.get("avatar_data")),
             created_at=row["created_at"],
             updated_at=row.get("updated_at"),
             last_login_at=row.get("last_login_at"),

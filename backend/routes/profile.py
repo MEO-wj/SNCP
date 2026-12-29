@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, request
 from backend.repository.profile_repository import ProfileRepository
 from backend.routes.auth import login_required
 from backend.services.cache_service import bump_user_state_version
+from backend.utils.avatar import resolve_avatar
 from backend.utils.request_context import get_request_user_id
 
 bp = Blueprint("profile", __name__)
@@ -32,5 +33,6 @@ def update_profile():
     data = request.get_json(silent=True) or {}
     profile = profile_repo.upsert_profile(user_id, data)
     bump_user_state_version(user_id)
-    return jsonify({"profile": profile}), 200
+    avatar = resolve_avatar(user_id, profile.get("gender"), profile.pop("avatar_data", None))
+    return jsonify({"profile": profile, "avatar_url": avatar}), 200
 
