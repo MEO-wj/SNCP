@@ -1,0 +1,40 @@
+/* Butter Hatch 基础色与交互语义 */
+:root {
+  color-scheme: light;
+  --bg: #f7f0e2;
+  --bg-deep: #f0ead8;
+  --surface: #fffcf6;
+  --surface-soft: #f1ecdf;
+  --surface-warm: #fff6d9;
+  --surface-hover: #fff1c8;
+  --border: #ded5c5;
+  --border-strong: #938974;
+  --text: #22211e;
+  --text-secondary: #514c44;
+  --text-muted: #756d61;
+  --ink: #201f1d;
+  --butter: #ffe08a;
+  --accent: #755015;
+  --accent-dark: #47320f;
+  --accent-soft: #fff1c3;
+  --accent-border: #edd18a;
+  --rose: #a24a36;
+  --rose-soft: #fae5da;
+  --rose-border: #ebbfab;
+  --blue: #526c6a;
+  --blue-soft: #e1ebea;
+  --green: #577037;
+  --green-soft: #e6ebd6;
+  --gold: #f1c85a;
+  --gold-soft: #fff4ce;
+  --danger: #a03924;
+  --danger-soft: #fbe9e3;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --shadow-card: none;
+  --shadow-pop: 0 16px 48px #42371624;
+  --sidebar-width: clamp(212px, 17.5vw, 266px);
+  --sidebar-collapsed-width: 82px;
+  --ease: cubic-bezier(.2,.8,.22,1);
+}
