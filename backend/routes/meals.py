@@ -95,8 +95,27 @@ def meal_trend():
     return jsonify({"days": days})
 
 
+@bp.delete("")
+@login_required
+def delete_meals():
+    user_id = get_request_user_id(request)
+    if not user_id:
+        return jsonify({"error": "用户信息缺失"}), 400
+    data = request.get_json(silent=True)
+    ids = data.get("meal_ids") if isinstance(data, dict) else None
+    if not isinstance(ids, list) or not ids:
+        return jsonify({"error": "请选择要删除的餐食记录"}), 400
+    if any(type(mid) is not int or not 0 < mid < 2**63 for mid in ids):
+        return jsonify({"error": "餐食记录编号无效"}), 400
+    meal_ids = sorted(set(ids))
+    if not meal_repo.delete_meals(user_id, meal_ids):
+        return jsonify({"error": "记录已变化，本次未删除，请刷新后重新选择"}), 409
+    bump_user_state_version(user_id)
+    return jsonify({"deleted": len(meal_ids)})
+
+
 def _infer_meal_type(local_hour: int) -> str:
-    """识图保存不再询问餐次，由本地时间自动归类。"""
+    """旧客户端未指定餐次时，按用户本地时间归类。"""
     if local_hour < 10:
         return "breakfast"
     if local_hour < 15:
@@ -129,8 +148,10 @@ def create_meal():
         eaten_at = datetime.now(request_tz)
     eaten_at = eaten_at.astimezone(timezone.utc)
     meal_type = data.get("meal_type")
-    if meal_type not in VALID_MEAL_TYPES:
+    if meal_type is None:
         meal_type = _infer_meal_type(eaten_at.astimezone(request_tz).hour)
+    elif not isinstance(meal_type, str) or meal_type not in VALID_MEAL_TYPES:
+        return jsonify({"error": "请选择有效的餐次"}), 400
 
     client_request_id = data.get("client_request_id")
     if client_request_id is not None and not isinstance(client_request_id, str):

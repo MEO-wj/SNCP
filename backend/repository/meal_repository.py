@@ -10,6 +10,19 @@ from backend.db import db_session
 
 
 class MealRepository:
+    def delete_meals(self, user_id: UUID, meal_ids: list[int]) -> bool:
+        """只删除当前用户的完整选区，明细由 meal_items 外键级联删除。"""
+        with db_session() as conn, conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM meals WHERE user_id = %s AND id = ANY(%s)",
+                (user_id, meal_ids),
+            )
+            if cur.rowcount != len(meal_ids):
+                conn.rollback()
+                return False
+            conn.commit()
+            return True
+
     def trend_items(self, user_id: UUID, start: datetime, stop: datetime) -> list[dict[str, Any]]:
         """只读统计所需的字段，同一餐的多种食物共用一个餐次编号。"""
         with db_session() as conn, conn.cursor() as cur:

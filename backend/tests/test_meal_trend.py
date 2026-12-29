@@ -75,3 +75,64 @@ def test_trend_previous_week(client):
 @pytest.mark.parametrize("week", ["-1", "abc", "99999999999"])
 def test_trend_rejects_bad_week(client, week):
     assert client.get("/api/meals/trend?week=" + week).status_code == 400
+
+
+@pytest.mark.parametrize("kind", ["breakfast", "lunch", "dinner", "snack"])
+def test_save_preserves_explicit_type_even_in_evening(client, kind):
+    with patch.object(meals.meal_repo, "create_meal", return_value=(42, True)) as create, \
+         patch.object(meals, "bump_user_state_version"):
+        response = client.post("/api/meals", json={
+            "meal_type": kind, "eaten_at": "2026-01-02T11:00:00Z",
+            "items": [{"food_name": "米饭", "weight_g": 150}],
+        }, headers={"X-Client-Timezone": "Asia/Shanghai"})
+    assert response.status_code == 201
+    assert create.call_args.kwargs["meal_type"] == kind
+
+
+def test_only_infer_meal_type_for_legacy_clients(client):
+    with patch.object(meals.meal_repo, "create_meal", return_value=(42, True)) as create, \
+         patch.object(meals, "bump_user_state_version"):
+        response = client.post("/api/meals", json={
+            "eaten_at": "2026-01-02T11:00:00Z", "items": [{"food_name": "饺子"}],
+        }, headers={"X-Client-Timezone": "Asia/Shanghai"})
+        assert response.status_code == 201
+        assert create.call_args.kwargs["meal_type"] == "dinner"
+        assert client.post("/api/meals", json={"meal_type": "unknown"}).status_code == 400
+        assert create.call_count == 1
+
+
+def test_delete_requires_login():
+    app = Flask(__name__)
+    app.register_blueprint(meals.bp, url_prefix="/api/meals")
+    assert app.test_client().delete("/api/meals", json={"meal_ids": [8]}).status_code == 401
+
+
+@pytest.mark.parametrize("ids", [None, [], 1, "4", [True], [0], [-2], [1, "2"], [1.2], [2**63]])
+def test_delete_rejects_invalid_ids(client, ids):
+    with patch.object(meals.meal_repo, "delete_meals") as delete:
+        assert client.delete("/api/meals", json={"meal_ids": ids}).status_code == 400
+        delete.assert_not_called()
+
+
+@pytest.mark.parametrize("matched", [1, 2])
+def test_delete_uses_authenticated_owner_and_rolls_back_partial_matches(client, matched):
+    with patch("backend.repository.meal_repository.db_session") as db, \
+         patch.object(meals, "bump_user_state_version") as invalidate:
+        conn = db.return_value.__enter__.return_value
+        cursor = conn.cursor.return_value.__enter__.return_value
+        cursor.rowcount = matched
+        response = client.delete("/api/meals", json={
+            "user_id": str(UUID(int=9)), "meal_ids": [8, 5, 8],
+        })
+        sql, args = cursor.execute.call_args.args
+        assert "WHERE user_id = %s AND id = ANY(%s)" in sql
+        assert args == (UUID(int=1), [5, 8])
+        if matched == 2:
+            assert response.get_json() == {"deleted": 2}
+            conn.commit.assert_called_once()
+            invalidate.assert_called_once_with(UUID(int=1))
+        else:
+            assert response.status_code == 409
+            conn.rollback.assert_called_once()
+            conn.commit.assert_not_called()
+            invalidate.assert_not_called()
