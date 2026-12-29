@@ -187,7 +187,7 @@ export function RoleBadge({ roleLabels }: { roleLabels?: string[] }) {
         const badgeClass = label === '站长' ? 'badge-webmaster' : label === '管理员' ? 'badge-admin' : 'badge-member';
         return (
           <span key={label} className={clsx('badge', badgeClass)}>
-            {label}
+            <span className="badge-text">{label}</span>
           </span>
         );
       })}
