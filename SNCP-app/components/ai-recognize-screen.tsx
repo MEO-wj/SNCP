@@ -700,17 +700,20 @@ export default function AIRecognizeScreen() {
                 <View style={{ gap: 6, marginTop: 20 }}>
                   {insight.strengths.map((item, i) => (
                     <Text key={i} style={s.body}>
-                      优点　{item}
+                      <Text style={{ color: c.green, fontWeight: '700' }}>优点　</Text>
+                      {item}
                     </Text>
                   ))}
                   {insight.risks.map((item, i) => (
                     <Text key={i} style={s.body}>
-                      留意　{item}
+                      <Text style={{ color: c.warning, fontWeight: '700' }}>留意　</Text>
+                      {item}
                     </Text>
                   ))}
                   {insight.next_actions.map((item, i) => (
                     <Text key={i} style={s.body}>
-                      建议　{item}
+                      <Text style={{ color: c.info, fontWeight: '700' }}>建议　</Text>
+                      {item}
                     </Text>
                   ))}
                 </View>
