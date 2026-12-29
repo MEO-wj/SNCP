@@ -8,14 +8,13 @@ import { createAiChannel, deleteAiChannel, discoverAiChannelModels, fetchAiPool,
 import { AnimatedNumber, Button, Card, Dialog, ErrorState, Field, LoadingState, PageHeader, ProviderLogo } from '../components/ui';
 import { cn } from '../lib/cn';
 import { formatDateTime } from '../lib/format';
-import { updateCardSpotlight } from '../lib/motion';
 import type { AiChannel, AiDeployment, AiDiscoveredModel, AiPoolKind, AiProviderType } from '../types';
 
 const STATUS_LABELS = { healthy: '正常', degraded: '异常', untested: '待测试', disabled: '已停用' };
 const KIND_COPY = {
   text: { label: '文本渠道', short: '文本', description: '营养分析、食谱推荐和结构化内容生成', icon: BrainCircuit },
   vision: { label: '视觉渠道', short: '视觉', description: '食物识别、图片解析和食谱草稿生成', icon: Eye },
-  embedding: { label: 'Embedding 渠道', short: '向量', description: '食谱向量化与语义检索', icon: Database },
+  embedding: { label: '向量渠道', short: '向量', description: '食谱向量化与语义检索', icon: Database },
 };
 type ChannelForm = { name: string; provider_type: AiProviderType; base_url: string; credential: string };
 type ChannelSettingsTab = 'models' | 'routing' | 'connection';
@@ -221,7 +220,7 @@ export default function AiPoolPage() {
     </div>
 
     <div className="ai-pool-stats">
-      {[{ icon: ActiveIcon, label: `${KIND_COPY[activeKind].short}渠道`, value: configuredChannels }, { icon: ShieldCheck, label: '健康渠道', value: healthyCount }, { icon: Zap, label: '近 30 天尝试', value: usageQuery.data?.attempts }, { icon: Gauge, label: '调用成功率', value: usageQuery.data?.success_rate, suffix: '%', decimals: 1 }].map((item, index) => <motion.div className="fx-stat-card" onPointerMove={updateCardSpotlight} key={`${activeKind}-${item.label}`} initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} whileHover={reducedMotion ? undefined : { y: -5, scale: 1.012 }} transition={{ type: 'spring', stiffness: 300, damping: 26, delay: index * 0.045 }}><span className="ai-stat-icon"><item.icon size={17} /></span><span>{item.label}</span><strong><AnimatedNumber value={item.value} suffix={item.suffix} decimals={item.decimals} /></strong></motion.div>)}
+      {[{ icon: ActiveIcon, label: `${KIND_COPY[activeKind].short}渠道`, value: configuredChannels }, { icon: ShieldCheck, label: '健康渠道', value: healthyCount }, { icon: Zap, label: '近 30 天尝试', value: usageQuery.data?.attempts }, { icon: Gauge, label: '调用成功率', value: usageQuery.data?.success_rate, suffix: '%', decimals: 1 }].map((item, index) => <motion.div className="fx-stat-card" key={`${activeKind}-${item.label}`} initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26, delay: index * 0.045 }}><span className="ai-stat-icon"><item.icon size={17} /></span><span>{item.label}</span><strong><AnimatedNumber value={item.value} suffix={item.suffix} decimals={item.decimals} /></strong></motion.div>)}
     </div>
 
     <Card title={`${KIND_COPY[activeKind].label}列表`} subtitle={`这里创建的渠道固定属于${KIND_COPY[activeKind].label}，只能导入同类型模型。`} actions={<div className="ai-pool-card-actions"><Button variant="secondary" size="sm" disabled={batchTestMutation.isPending || !activeRows.length} onClick={() => batchTestMutation.mutate(activeKind)}><RotateCw className={batchTestMutation.isPending ? 'is-spinning' : ''} size={15} />{batchTestMutation.isPending ? '测试中…' : `测试全部${KIND_COPY[activeKind].short}渠道`}</Button><Button size="sm" onClick={() => setAddRowOpen((value) => !value)}><Plus size={15} /> 新增{KIND_COPY[activeKind].short}渠道</Button></div>}>
