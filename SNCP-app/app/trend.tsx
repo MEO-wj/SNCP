@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { CaretLeft, CaretRight } from 'phosphor-react-native';
 import Animated, { useReducedMotion, withTiming, useAnimatedStyle } from 'react-native-reanimated';
 
-import { Figures, LinkAction, Page, Primary, Reveal, RoundKey, Tap } from '@/components/journal';
+import { Figures, LinkAction, Page, Reveal, RoundKey, Tap } from '@/components/journal';
 import { Squiggle } from '@/components/journal-art';
 import { butterHatch as t } from '@/constants/tokens';
 import { useAuthToken } from '@/hooks/use-auth-token';
@@ -39,6 +39,35 @@ function Column({ fraction, selected }: { fraction: number; selected: boolean })
         animated,
       ]}
     />
+  );
+}
+
+const mealLabels: Record<string, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' };
+
+function DayMeals({ day }: { day: MealDay }) {
+  const { c, s } = useJournal();
+  if (!day.records?.length) return null;
+  return (
+    <View style={{ gap: 12, marginTop: 10 }}>
+      <Text style={s.heading}>{dateLabel(day.date)} · 餐食记录</Text>
+      {day.records.map((meal) => (
+        <View key={meal.meal_id} style={[s.sticker, { gap: 10 }]}>
+          <View style={[s.between, s.rule, { paddingBottom: 10, flexWrap: 'wrap' }]}>
+            <View style={s.row}>
+              <Text style={s.heading}>{mealLabels[meal.meal_type] ?? '餐食'}</Text>
+              <Text style={s.meta}>{meal.local_time}</Text>
+            </View>
+            {meal.totals && <Text style={[s.heading, { color: c.green }]}>{Math.round(meal.totals.calories)} 千卡</Text>}
+          </View>
+          {meal.items.map((item, i) => (
+            <View key={i} style={s.between}>
+              <Text style={[s.text, s.fill]}>{item.food_name || '未命名食物'}</Text>
+              <Text style={s.body}>{item.weight_g == null ? '份量未记录' : `${item.weight_g} 克`}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -142,6 +171,7 @@ function WeekChart({
           {metric !== 'calories' && (
             <Text style={s.body}>当日热量　{formatAmount(totals.calories, 'calories')} 千卡</Text>
           )}
+          <DayMeals day={day} />
         </Reveal>
       )}
     </View>
@@ -222,10 +252,9 @@ export default function TrendScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={s.section}>这七天还没有记录</Text>
-              <Text style={s.body}>可以翻看前七天，或记下今天的一餐。</Text>
+              <Text style={s.body}>可以翻看前七天的饮食记录。</Text>
             </View>
           )}
-          <Primary label="记录这一餐" onPress={() => router.replace('/record')} />
         </Reveal>
       )}
     </Page>

@@ -53,10 +53,29 @@ export async function createMeal(payload: Record<string, unknown>, token: string
   return parseJsonResponse<{ meal_id: number; created: boolean }>(resp, '创建餐次失败');
 }
 
+export type MealRecordItem = {
+  food_name: string | null;
+  food_category: string | null;
+  weight_g: number | null;
+  source: string | null;
+  nutrition: Record<string, number | null | undefined>;
+};
+
+export type MealRecord = {
+  meal_id: number;
+  meal_type: string;
+  eaten_at: string;
+  local_time?: string;
+  note: string | null;
+  totals?: Record<'calories' | 'protein' | 'fat' | 'carbs', number> | null;
+  items: MealRecordItem[];
+};
+
 export type MealDay = {
   date: string;
   meals: number;
   totals: Record<'calories' | 'protein' | 'fat' | 'carbs', number> | null;
+  records?: MealRecord[];
 };
 
 export async function getMealTrend(token: string, week: number, signal: AbortSignal) {
