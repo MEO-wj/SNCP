@@ -38,18 +38,17 @@ import {
 } from '@/components/journal';
 import { Sketch } from '@/components/journal-art';
 import { FoodPicker, WeightPicker } from '@/components/meal-picker';
-import { RecipeAvatar } from '@/components/recipe-plate';
+import { MealTypePicker } from '@/components/meal-type';
 import {
   FOOD_CATALOG,
   FOOD_CATEGORIES,
   type FoodCategory,
   type FoodCatalogItem,
 } from '@/constants/food-catalog';
-import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { analyzeNutrition, recognizeFoods } from '@/services/ai';
-import { createMeal } from '@/services/meals';
+import { createMeal, mealLabels, type MealType } from '@/services/meals';
 import type { AiNutritionResult, AiRecognitionResult, AiRecognizedItem } from '@/types/ai';
 import { formatNutritionValue, scaleNutrition, sumNutritionValues } from '@/utils/nutrition';
 
@@ -138,6 +137,7 @@ export default function AIRecognizeScreen() {
   const [errorText, setErrorText] = useState('');
 
   const [picker, setPicker] = useState<Picker | null>(null);
+  const [mealType, setMealType] = useState<MealType | null>(null);
   const [review, setReview] = useState(false);
   const [saved, setSaved] = useState(false);
   const busy = busyMode !== null;
@@ -306,6 +306,7 @@ export default function AIRecognizeScreen() {
       });
       const nextItems = buildEditableItems(result.items);
       setAnalysis(null);
+      setMealType(null);
       setReview(true);
       setRecognition(result);
       setEditableItems(nextItems);
@@ -373,6 +374,7 @@ export default function AIRecognizeScreen() {
   }
 
   async function handleSaveMeal() {
+    if (!mealType || busy) return;
     if (!token) {
       setErrorText('当前未登录，无法保存餐次。');
       return;
@@ -386,6 +388,7 @@ export default function AIRecognizeScreen() {
     try {
       await createMeal(
         {
+          meal_type: mealType,
           eaten_at: new Date().toISOString(),
           client_request_id: `ai-${Date.now().toString(36)}`,
           note: recognition?.scene_summary ? `智能识别 ${recognition.scene_summary}` : '智能识别导入',
@@ -623,7 +626,6 @@ export default function AIRecognizeScreen() {
           return (
             <View key={item.local_id} style={[s.rule, { paddingBottom: 12 }]}>
               <View style={[s.row, { gap: 8 }]}>
-                <RecipeAvatar />
                 <Tap
                   disabled={busy}
                   style={s.fill}
@@ -647,17 +649,16 @@ export default function AIRecognizeScreen() {
                 <Tap
                   accessibilityLabel={`删除${name}`}
                   disabled={busy}
-                  hitSlop={8}
                   style={styles.delete}
                   onPress={() =>
                     markAsEdited((prev) => prev.filter((entry) => entry.local_id !== item.local_id))
                   }
                 >
-                  <Trash size={19} color={c.ink} />
+                  <Trash size={22} color={c.danger} />
                 </Tap>
               </View>
               {(food || item.food_category || item.confidence != null) && (
-                <Text style={[s.meta, { marginLeft: t.control.roundKey + 8 }]}>
+                <Text style={s.meta}>
                   {(food ? FOOD_CATEGORY_LABELS[food.category] : item.food_category) || '未分类'}
                   {item.confidence != null ? ` · 置信度 ${Math.round(item.confidence * 100)}%` : ''}
                 </Text>
@@ -721,12 +722,15 @@ export default function AIRecognizeScreen() {
             )}
           </>
         )}
+        {!!editableItems.length && (
+          <MealTypePicker value={mealType} onSelect={setMealType} disabled={busyMode === 'save'} />
+        )}
         {feedback}
         <Primary
-          label={busyMode === 'save' ? '正在保存…' : '保存为餐次'}
+          label={busyMode === 'save' ? '正在保存…' : mealType ? '保存为' + mealLabels[mealType] : '请选择餐次'}
           onPress={handleSaveMeal}
           busy={busyMode === 'save'}
-          disabled={busy || !editableItems.length}
+          disabled={busy || !mealType || !editableItems.length}
         />
       </Reveal>
       {picker?.type === 'food' && (
@@ -774,5 +778,5 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 54, justifyContent: 'center', marginTop: 18, marginBottom: 28 },
   choice: { gap: 7, alignItems: 'center' },
   foot: { flexGrow: 1, justifyContent: 'space-evenly', paddingTop: 24, gap: 22 },
-  delete: { minWidth: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  delete: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

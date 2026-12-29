@@ -27,7 +27,10 @@ async function parseJsonResponse<T>(resp: Response, fallbackMessage: string): Pr
   }
 }
 
-export async function createMeal(payload: Record<string, unknown>, token: string) {
+export const mealLabels = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' } as const;
+export type MealType = keyof typeof mealLabels;
+
+export async function createMeal(payload: Record<string, unknown> & { meal_type: MealType }, token: string) {
   let resp: Response;
   try {
     resp = await fetch(`${getApiBaseUrl()}/meals`, {
@@ -63,7 +66,7 @@ export type MealRecordItem = {
 
 export type MealRecord = {
   meal_id: number;
-  meal_type: string;
+  meal_type: MealType;
   eaten_at: string;
   local_time?: string;
   note: string | null;
