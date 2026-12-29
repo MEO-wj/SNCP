@@ -1,14 +1,10 @@
-// 用户详情：集中呈现身份、活跃概况、健康档案与营养目标
+// 用户详情：集中呈现身份、活跃概况、健康与饮食偏好
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
-  Beef,
   CalendarDays,
-  Candy,
   Clock3,
-  Droplets,
-  Flame,
   HeartPulse,
   IdCard,
   Phone,
@@ -18,7 +14,6 @@ import {
   Sparkles,
   Utensils,
   Weight,
-  Wheat,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -36,7 +31,7 @@ import {
   UserAvatar,
 } from '../components/ui';
 import { formatDateTime } from '../lib/format';
-import type { HealthProfile, NutritionGoals } from '../types';
+import type { HealthProfile } from '../types';
 
 type DetailItem = {
   label: string;
@@ -99,25 +94,14 @@ function profileItems(profile: HealthProfile): DetailItem[] {
     { label: '出生年份', value: profile.birth_year ? String(profile.birth_year) : '未填写', icon: CalendarDays },
     { label: '身高', value: profile.height_cm ? `${profile.height_cm} cm` : '未填写', icon: Ruler, tone: 'blue' },
     { label: '体重', value: profile.weight_kg ? `${profile.weight_kg} kg` : '未填写', icon: Weight, tone: 'blue' },
-    { label: '慢性病', value: joinList(profile.chronic_conditions), icon: HeartPulse, tone: 'rose' },
-    { label: '过敏原', value: joinList(profile.allergies), icon: ShieldAlert, tone: 'rose' },
-    { label: '口味偏好', value: joinList(profile.taste_preferences), icon: Salad, tone: 'green' },
   ];
 }
 
-function goalItems(goals: NutritionGoals): DetailItem[] {
-  const range = (min?: number | null, max?: number | null, unit = '') => {
-    if (min == null && max == null) return '未设置';
-    if (min != null && max != null) return `${min}–${max} ${unit}`.trim();
-    return `${min ?? max} ${unit}${min == null ? '以内' : '以上'}`.trim();
-  };
+function preferenceItems(profile: HealthProfile): DetailItem[] {
   return [
-    { label: '每日热量', value: range(goals.calories_min, goals.calories_max, 'kcal'), icon: Flame },
-    { label: '蛋白质', value: range(goals.protein_min, goals.protein_max, 'g'), icon: Beef, tone: 'rose' },
-    { label: '脂肪', value: range(goals.fat_min, goals.fat_max, 'g'), icon: Droplets, tone: 'blue' },
-    { label: '碳水化合物', value: range(goals.carbs_min, goals.carbs_max, 'g'), icon: Wheat },
-    { label: '钠摄入上限', value: goals.sodium_max != null ? `${goals.sodium_max} mg 以内` : '未设置', icon: Activity, tone: 'blue' },
-    { label: '糖摄入上限', value: goals.sugar_max != null ? `${goals.sugar_max} g 以内` : '未设置', icon: Candy, tone: 'rose' },
+    { label: '慢性病', value: joinList(profile.chronic_conditions), icon: HeartPulse, tone: 'rose' },
+    { label: '过敏原', value: joinList(profile.allergies), icon: ShieldAlert, tone: 'rose' },
+    { label: '口味偏好', value: joinList(profile.taste_preferences), icon: Salad, tone: 'green' },
   ];
 }
 
@@ -148,7 +132,7 @@ export default function UserDetailPage() {
     return <ErrorState message={error instanceof Error ? error.message : '加载用户详情失败'} onRetry={() => void refetch()} />;
   }
 
-  const { user, profile, goals, permissions } = data;
+  const { user, profile, permissions } = data;
   const isAdmin = (user.roles || []).includes('admin') || (user.roles || []).includes('webmaster');
   const displayName = user.display_name || user.phone || '未命名用户';
   const mutationError = roleMutation.isError
@@ -203,11 +187,11 @@ export default function UserDetailPage() {
       </Card>
 
       <div className="user-profile-sections">
-        <Card title="健康档案" subtitle="用户填写的身体状况与饮食偏好，用于营养分析。">
+        <Card title="基本资料">
           <DetailList items={profileItems(profile)} />
         </Card>
-        <Card title="每日营养目标" subtitle="用户设定的每日营养摄入范围与上限。">
-          <DetailList items={goalItems(goals)} />
+        <Card title="健康与饮食偏好">
+          <DetailList items={preferenceItems(profile)} />
         </Card>
       </div>
 

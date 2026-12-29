@@ -127,23 +127,9 @@ export type HealthProfile = {
   taste_preferences?: string[];
 };
 
-export type NutritionGoals = {
-  calories_min?: number | null;
-  calories_max?: number | null;
-  protein_min?: number | null;
-  protein_max?: number | null;
-  fat_min?: number | null;
-  fat_max?: number | null;
-  carbs_min?: number | null;
-  carbs_max?: number | null;
-  sodium_max?: number | null;
-  sugar_max?: number | null;
-};
-
 export type UserDetailResponse = {
   user: AdminUser;
   profile: HealthProfile;
-  goals: NutritionGoals;
   permissions: {
     viewer_can_manage_roles: boolean;
     can_promote_to_admin: boolean;

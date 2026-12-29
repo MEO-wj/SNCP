@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { fetchUsers } from '../api/admin';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pagination, RoleBadge, UserAvatar } from '../components/ui';
 import { formatCompact, formatDateTime } from '../lib/format';
@@ -10,6 +10,7 @@ import { formatCompact, formatDateTime } from '../lib/format';
 const PAGE_SIZE = 20;
 
 export default function UsersPage() {
+  const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
   const [submittedKeyword, setSubmittedKeyword] = useState('');
   const [role, setRole] = useState('');
@@ -56,7 +57,7 @@ export default function UsersPage() {
           查询
         </button>
         <div className="toolbar-spacer" />
-        {isFetching ? <span className="pill">刷新中…</span> : null}
+        {isFetching ? <span className="pill">刷新中…</span> : data && <span>共 {data.pagination.total.toLocaleString()} 位用户</span>}
       </div>
 
       <Card>
@@ -68,7 +69,7 @@ export default function UsersPage() {
           <EmptyState text="没有符合条件的用户。" />
         ) : (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table account-table">
               <thead>
                 <tr>
                   <th className="table-index">编号</th>
@@ -83,26 +84,26 @@ export default function UsersPage() {
               </thead>
               <tbody>
                 {data.items.map((user, index) => (
-                  <tr key={user.id} className="table-row-link">
+                  <tr key={user.id} className="table-row-link" onClick={(event) => {
+                    if (!(event.target as HTMLElement).closest('a,button,dialog')) navigate(`/users/${user.id}`);
+                  }}>
                     <td className="table-index">{(data.pagination.page - 1) * data.pagination.page_size + index + 1}</td>
                     <td>
-                      <Link to={`/users/${user.id}`}>
-                        <div className="user-cell">
-                          <UserAvatar name={user.display_name || user.phone} avatarUrl={user.avatar_url} />
-                          <div className="user-cell-main">
-                            <div className="user-cell-name">{user.display_name || '未设置昵称'}</div>
-                            <div className="user-cell-phone">{user.phone}</div>
-                          </div>
-                        </div>
-                      </Link>
+                      <div className="user-cell">
+                        <UserAvatar name={user.display_name || user.phone} avatarUrl={user.avatar_url} />
+                        <Link to={`/users/${user.id}`} className="user-cell-main">
+                          <div className="user-cell-name">{user.display_name || '未设置昵称'}</div>
+                          <div className="user-cell-phone">{user.phone}</div>
+                        </Link>
+                      </div>
                     </td>
                     <td>
                       <RoleBadge roleLabels={user.role_labels} />
                     </td>
-                    <td>{formatCompact(user.meal_count)}</td>
-                    <td>{formatCompact(user.ai_call_count)}</td>
-                    <td>{formatDateTime(user.created_at)}</td>
-                    <td>{formatDateTime(user.last_active_at)}</td>
+                    <td data-label="记餐">{formatCompact(user.meal_count)}</td>
+                    <td data-label="AI 调用">{formatCompact(user.ai_call_count)}</td>
+                    <td data-label="注册">{formatDateTime(user.created_at)}</td>
+                    <td data-label="活跃">{formatDateTime(user.last_active_at)}</td>
                     <td>
                       <Link to={`/users/${user.id}`}>查看详情</Link>
                     </td>
