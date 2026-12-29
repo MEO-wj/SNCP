@@ -260,7 +260,7 @@ def test_zhipu_catalog_keeps_vision_models_available_when_discovery_fails() -> N
         result = service.discover_models(9)
 
     models = {item["id"]: item for item in result["models"]}
-    assert models["glm-4.6v"]["capabilities"] == ["vision"]
+    assert models["glm-4.6v"]["capabilities"] == ["text", "vision"]
     assert models["glm-4.6v"]["source"] == "catalog"
     assert result["warning"]
 
@@ -841,3 +841,43 @@ def test_dashboard_all_history_starts_at_first_ai_call_local_day() -> None:
         start_day = AdminDashboardRepository()._get_ai_usage_start_day(timezone(timedelta(hours=8)))
 
     assert start_day == datetime(2026, 8, 19).date()
+
+
+def test_deepseek_structured_request_disables_thinking_mode() -> None:
+    master_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+    credentials = AiCredentialService(master_key)
+    ciphertext, nonce, _, _ = credentials.encrypt(1, "deepseek", "sk-deep")
+    repository = Mock()
+    repository.get_candidates.return_value = [{
+        "id": 61, "channel_id": 1, "channel_name": "DeepSeek", "provider_type": "deepseek",
+        "base_url": "https://api.deepseek.com", "credential_ciphertext": ciphertext,
+        "credential_nonce": nonce, "capabilities": ["text"], "upstream_model": "deepseek-flash",
+        "priority": 1, "weight": 100, "timeout_seconds": 10, "max_retries": 0,
+    }]
+    gateway = AiGatewayService(Config(), repository, credentials)
+    response = _chat_response("deepseek-flash")
+
+    with patch("backend.services.ai_gateway_service.requests.post", return_value=response) as post:
+        gateway.complete_json(
+            [{"role": "user", "content": "返回 JSON"}],
+            pool_kind="text",
+            max_tokens=3200,
+            response_format_type="json_object",
+        )
+
+    payload = post.call_args.kwargs["json"]
+    assert payload["thinking"] == {"type": "disabled"}
+    assert payload["response_format"] == {"type": "json_object"}
+    assert payload["max_tokens"] == 3200
+
+
+def test_common_provider_presets_include_domestic_models() -> None:
+    from backend.services.ai_channel_service import PROVIDER_MODEL_CATALOG, PROVIDER_PRESETS
+
+    for provider in ("qwen", "kimi", "hunyuan", "bytedance", "baidu", "siliconflow"):
+        assert provider in PROVIDER_PRESETS
+        assert PROVIDER_PRESETS[provider]["base_url"].startswith("https://")
+        assert provider in PROVIDER_MODEL_CATALOG
+    assert {"text", "vision"} <= set(
+        next(item["capabilities"] for item in PROVIDER_MODEL_CATALOG["qwen"] if item["id"] == "qwen-vl-max")
+    )

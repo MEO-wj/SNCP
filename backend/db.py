@@ -218,7 +218,7 @@ def init_db() -> None:
             created_by UUID REFERENCES users(id) ON DELETE SET NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            CHECK (provider_type IN ('zhipu', 'minimax', 'deepseek', 'openai', 'openai_compatible')),
+            CHECK (provider_type IN ('zhipu', 'minimax', 'deepseek', 'qwen', 'kimi', 'hunyuan', 'bytedance', 'baidu', 'siliconflow', 'openai', 'openai_compatible')),
             CHECK (status IN ('untested', 'healthy', 'degraded', 'disabled'))
         );
         """,
@@ -229,6 +229,17 @@ def init_db() -> None:
         "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_pool_kind_check;",
         "ALTER TABLE ai_channels DROP COLUMN IF EXISTS pool_kind;",
         "CREATE UNIQUE INDEX IF NOT EXISTS ai_channels_name_uidx ON ai_channels(name);",
+        # 扩展常见模型供应商时同步放宽旧库的 provider_type 约束。
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_provider_type_check;",
+        """
+        ALTER TABLE ai_channels
+        ADD CONSTRAINT ai_channels_provider_type_check CHECK (
+            provider_type IN (
+                'zhipu', 'minimax', 'deepseek', 'qwen', 'kimi', 'hunyuan',
+                'bytedance', 'baidu', 'siliconflow', 'openai', 'openai_compatible'
+            )
+        );
+        """,
         """
         CREATE TABLE IF NOT EXISTS ai_deployments (
             id BIGSERIAL PRIMARY KEY,

@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 ZHIPU_RETRYABLE_ERROR_CODES = {"1302", "1305"}
 ZHIPU_RETRY_DELAYS_SECONDS = (1.0, 2.0)
-RECOMMEND_AI_TIMEOUT_SECONDS = 12
+RECOMMEND_AI_TIMEOUT_SECONDS = 20
 RECOMMENDATION_POOL_LIMIT = 16
 RECOMMENDATION_AI_CANDIDATE_LIMIT = 32
 
@@ -1483,7 +1483,7 @@ class AIService:
             messages,
             model=self.config.zhipu_text_model,
             model_kind="text",
-            max_tokens=1600,
+            max_tokens=3200,
             response_format_type="json_object",
             retry_on_rate_limit=False,
             timeout_seconds=RECOMMEND_AI_TIMEOUT_SECONDS,

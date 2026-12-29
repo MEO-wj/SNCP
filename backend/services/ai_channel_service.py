@@ -13,6 +13,12 @@ PROVIDER_PRESETS = {
     "zhipu": {"label": "智谱 GLM", "base_url": "https://open.bigmodel.cn/api/paas/v4"},
     "minimax": {"label": "MiniMax", "base_url": "https://api.minimax.io/v1"},
     "deepseek": {"label": "DeepSeek", "base_url": "https://api.deepseek.com"},
+    "qwen": {"label": "通义千问", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
+    "kimi": {"label": "Kimi（Moonshot）", "base_url": "https://api.moonshot.cn/v1"},
+    "hunyuan": {"label": "腾讯混元", "base_url": "https://api.hunyuan.cloud.tencent.com/v1"},
+    "bytedance": {"label": "字节跳动豆包", "base_url": "https://ark.cn-beijing.volces.com/api/v3"},
+    "baidu": {"label": "百度千帆", "base_url": "https://qianfan.baidubce.com/v2"},
+    "siliconflow": {"label": "硅基流动", "base_url": "https://api.siliconflow.cn/v1"},
     "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1"},
     "openai_compatible": {"label": "自定义渠道（OpenAI 兼容）", "base_url": ""},
 }
@@ -23,22 +29,57 @@ PROVIDER_MODEL_CATALOG = {
     "zhipu": [
         {"id": "glm-4.7", "owned_by": "zhipu", "capabilities": ["text"]},
         {"id": "glm-4.6", "owned_by": "zhipu", "capabilities": ["text"]},
-        {"id": "glm-4.6v", "owned_by": "zhipu", "capabilities": ["vision"]},
-        {"id": "glm-4.6v-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
+        {"id": "glm-4.6v", "owned_by": "zhipu", "capabilities": ["text", "vision"]},
+        {"id": "glm-4.6v-flash", "owned_by": "zhipu", "capabilities": ["text", "vision"]},
         {"id": "embedding-3", "owned_by": "zhipu", "capabilities": ["embedding"]},
-        {"id": "glm-4.1v-thinking-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
-        {"id": "glm-4v-flash", "owned_by": "zhipu", "capabilities": ["vision"]},
-        {"id": "glm-ocr", "owned_by": "zhipu", "capabilities": ["vision"]},
+        {"id": "glm-4.1v-thinking-flash", "owned_by": "zhipu", "capabilities": ["text", "vision"]},
+        {"id": "glm-4v-flash", "owned_by": "zhipu", "capabilities": ["text", "vision"]},
+        {"id": "glm-ocr", "owned_by": "zhipu", "capabilities": ["text", "vision"]},
     ],
     "minimax": [
         {"id": "MiniMax-M2.7", "owned_by": "minimax", "capabilities": ["text"]},
         {"id": "MiniMax-M2.7-highspeed", "owned_by": "minimax", "capabilities": ["text"]},
         {"id": "MiniMax-M2.5", "owned_by": "minimax", "capabilities": ["text"]},
-        {"id": "MiniMax-VL-01", "owned_by": "minimax", "capabilities": ["vision"]},
+        {"id": "MiniMax-VL-01", "owned_by": "minimax", "capabilities": ["text", "vision"]},
     ],
     "deepseek": [
         {"id": "deepseek-flash", "owned_by": "deepseek", "capabilities": ["text", "vision"]},
         {"id": "deepseek-v4-pro", "owned_by": "deepseek", "capabilities": ["text"]},
+    ],
+    "qwen": [
+        {"id": "qwen-max", "owned_by": "qwen", "capabilities": ["text"]},
+        {"id": "qwen-plus", "owned_by": "qwen", "capabilities": ["text"]},
+        {"id": "qwen-turbo", "owned_by": "qwen", "capabilities": ["text"]},
+        {"id": "qwen-vl-max", "owned_by": "qwen", "capabilities": ["text", "vision"]},
+        {"id": "qwen-vl-plus", "owned_by": "qwen", "capabilities": ["text", "vision"]},
+        {"id": "text-embedding-v3", "owned_by": "qwen", "capabilities": ["embedding"]},
+    ],
+    "kimi": [
+        {"id": "kimi-latest", "owned_by": "kimi", "capabilities": ["text"]},
+        {"id": "moonshot-v1-8k", "owned_by": "kimi", "capabilities": ["text"]},
+        {"id": "moonshot-v1-32k", "owned_by": "kimi", "capabilities": ["text"]},
+        {"id": "moonshot-v1-128k", "owned_by": "kimi", "capabilities": ["text"]},
+    ],
+    "hunyuan": [
+        {"id": "hunyuan-turbos-latest", "owned_by": "hunyuan", "capabilities": ["text"]},
+        {"id": "hunyuan-t1-latest", "owned_by": "hunyuan", "capabilities": ["text"]},
+        {"id": "hunyuan-vision", "owned_by": "hunyuan", "capabilities": ["text", "vision"]},
+        {"id": "hunyuan-embedding", "owned_by": "hunyuan", "capabilities": ["embedding"]},
+    ],
+    "bytedance": [
+        {"id": "doubao-1-5-pro-32k-250115", "owned_by": "bytedance", "capabilities": ["text"]},
+        {"id": "doubao-1-5-vision-pro-32k-250115", "owned_by": "bytedance", "capabilities": ["text", "vision"]},
+        {"id": "doubao-embedding-large-text-240915", "owned_by": "bytedance", "capabilities": ["embedding"]},
+    ],
+    "baidu": [
+        {"id": "ernie-4.5-turbo-128k", "owned_by": "baidu", "capabilities": ["text"]},
+        {"id": "ernie-4.5-turbo-vl-32k", "owned_by": "baidu", "capabilities": ["text", "vision"]},
+        {"id": "bge-large-zh-v1.5", "owned_by": "baidu", "capabilities": ["embedding"]},
+    ],
+    "siliconflow": [
+        {"id": "deepseek-ai/DeepSeek-V3", "owned_by": "siliconflow", "capabilities": ["text"]},
+        {"id": "Qwen/Qwen2.5-VL-72B-Instruct", "owned_by": "siliconflow", "capabilities": ["text", "vision"]},
+        {"id": "Qwen/Qwen3-Embedding-4B", "owned_by": "siliconflow", "capabilities": ["embedding"]},
     ],
     "openai": [
         {"id": "gpt-5.4", "owned_by": "openai", "capabilities": ["text", "vision"]},
@@ -304,7 +345,9 @@ class AiChannelService:
         if normalized in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp"}:
             return ["text", "vision"]
         vision_markers = ("vision", "-vl", "_vl", "4v", "4.6v", "ocr", "image")
-        return ["vision"] if any(marker in normalized for marker in vision_markers) else ["text"]
+        if any(marker in normalized for marker in vision_markers):
+            return ["text", "vision"]
+        return ["text"]
 
     @staticmethod
     def _probe_capability(capabilities: Any) -> str:

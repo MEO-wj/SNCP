@@ -282,6 +282,12 @@ class AiGatewayService:
             "stream": False,
             "max_tokens": max_tokens,
         }
+        # DeepSeek 新模型默认开启思考模式，思考内容会占用输出预算并把结构化 JSON 截断；
+        # 业务请求只取最终 JSON，因此统一关闭思考模式，与旧直连链路行为保持一致。
+        provider_type = str(candidate.get("provider_type") or "").strip().lower()
+        model_name = str(candidate.get("upstream_model") or "").strip().lower()
+        if provider_type == "deepseek" or model_name.startswith("deepseek"):
+            payload["thinking"] = {"type": "disabled"}
         if response_format_type:
             payload["response_format"] = {"type": response_format_type}
         response = requests.post(
@@ -325,7 +331,10 @@ class AiGatewayService:
             if lines and lines[-1].strip() == "```":
                 lines.pop()
             text = "\n".join(lines).strip()
-        parsed = json.loads(text)
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"AI 返回内容不是完整 JSON（可能被输出上限或思考模式截断）: {exc}") from exc
         if not isinstance(parsed, dict):
             raise ValueError("AI 返回内容不是 JSON 对象")
         return parsed
