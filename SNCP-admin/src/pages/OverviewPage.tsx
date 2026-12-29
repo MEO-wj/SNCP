@@ -3,14 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
-  Activity,
   ArrowUpRight,
-  Bot,
   BrainCircuit,
   ScanLine,
-  Sparkles,
-  UserRoundCheck,
-  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -19,29 +14,25 @@ import { Bar, BarChart, Brush, CartesianGrid, Cell, Line, LineChart, Pie, PieCha
 import { fetchOverview } from '../api/admin';
 import { AnimatedNumber, Card, EmptyState, ErrorState, LoadingState, PageHeader, ProviderLogo, RoleBadge, UserAvatar } from '../components/ui';
 import { formatCompact, formatDateTime, formatToken } from '../lib/format';
-import { updateCardSpotlight } from '../lib/motion';
 import type { AiModelUsage, OverviewSnapshot, TokenStats } from '../types';
 
 type Metric = {
   key: keyof OverviewSnapshot['summary'];
   label: string;
   hint: string;
-  color: string;
-  softColor: string;
-  icon: LucideIcon;
 };
 
 const METRICS: Metric[] = [
-  { key: 'total_users', label: '用户总数', hint: '全部注册账户', color: '#FF8C42', softColor: '#FFF5E8', icon: Users },
-  { key: 'active_users_30d', label: '近 30 天活跃', hint: '登录、记餐或调用 AI', color: '#E36F24', softColor: '#FFE6CF', icon: UserRoundCheck },
-  { key: 'daily_active_users', label: '今日日活', hint: '今日触达应用的用户', color: '#4CAF50', softColor: '#EAF8EA', icon: Activity },
-  { key: 'ai_calls_today', label: '今日 AI 调用', hint: '识图、分析与推荐', color: '#6A8EAE', softColor: 'rgba(106, 142, 174, 0.12)', icon: Sparkles },
-  { key: 'ai_calls_total', label: '累计 AI 调用', hint: '全部历史调用次数', color: '#EF476F', softColor: '#FFE4E9', icon: Bot },
+  { key: 'total_users', label: '用户总数', hint: '全部注册账户' },
+  { key: 'active_users_30d', label: '近 30 天活跃', hint: '登录、记餐或调用 AI' },
+  { key: 'daily_active_users', label: '今日日活', hint: '今日触达应用的用户' },
+  { key: 'ai_calls_today', label: '今日 AI 调用', hint: '识图、分析与推荐' },
+  { key: 'ai_calls_total', label: '累计 AI 调用', hint: '全部历史调用次数' },
 ];
 
-const TEXT_MODEL_COLORS = ['#FF8C42', '#E97830', '#F3B562', '#D65D2A', '#F6C98D', '#B95C32'];
-const IMAGE_MODEL_COLORS = ['#6A8EAE', '#4E7896', '#82AFC2', '#4FA08E', '#94A5B8', '#35677F'];
-const TREND_COLORS = ['#FF8C42', '#6A8EAE', '#4CAF50', '#EF476F', '#F3B562', '#7B6FA6', '#4FA08E', '#B95C32', '#82AFC2', '#9B7653'];
+const TEXT_MODEL_COLORS = ['#ffdd82', '#d1ab66', '#b6916c', '#d49169', '#f6c98d', '#976749'];
+const IMAGE_MODEL_COLORS = ['#abb79a', '#62796a', '#87aca5', '#8496ac', '#aab9c8', '#35677f'];
+const TREND_COLORS = ['#eabe56', '#98a78b', '#bb8063', '#9582a5', '#7298a1', '#b39a78'];
 
 type TrendMetric = 'calls' | 'tokens';
 type TrendStyle = 'bar' | 'line';
@@ -110,6 +101,7 @@ function TokenCard({
   token: TokenStats;
   icon: LucideIcon;
 }) {
+  const reducedMotion = useReducedMotion();
   const palette = token.models[0]?.model_kind === 'image' ? IMAGE_MODEL_COLORS : TEXT_MODEL_COLORS;
   const tokenTotal = token.models.reduce((sum, model) => sum + model.token_total, 0);
   const chartModels = token.models
@@ -154,8 +146,8 @@ function TokenCard({
                     paddingAngle={3}
                     cornerRadius={6}
                     stroke="transparent"
-                    isAnimationActive
-                    animationDuration={720}
+                    isAnimationActive={!reducedMotion}
+                    animationDuration={480}
                   >
                     {chartModels.map((model) => <Cell key={model.model_key} fill={model.color} />)}
                   </Pie>
@@ -242,103 +234,96 @@ export default function OverviewPage() {
     return <ErrorState message={error instanceof Error ? error.message : '加载后台数据失败'} onRetry={() => void refetch()} />;
   }
 
+  const distribution = [
+    { name: '文本模型', value: data.tokens.text.call_today, color: '#ffdf88' },
+    { name: '图像模型', value: data.tokens.image.call_today, color: '#b3b99e' },
+  ];
+  const total = distribution.reduce((sum, item) => sum + item.value, 0);
+
   return (
     <>
       <PageHeader title="运营总览" />
-
       <div className="metric-grid">
-        {METRICS.map((metric, index) => {
-          const Icon = metric.icon;
-          return (
-            <motion.div
-              key={metric.key}
-              className="metric-card"
-              initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0 }}
-              whileHover={reducedMotion ? undefined : { y: -6, scale: 1.018 }}
-              whileTap={reducedMotion ? undefined : { scale: 0.995 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 25, delay: index * 0.045 }}
-              onPointerMove={updateCardSpotlight}
-            >
-              <div className="metric-card-top">
-                <span className="metric-icon" style={{ color: metric.color, background: metric.softColor }}>
-                  <Icon size={18} strokeWidth={2} />
-                </span>
-                <span className="metric-label">{metric.label}</span>
+        {METRICS.map((metric, index) => (
+          <motion.div key={metric.key} title={metric.hint} className="metric-card"
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: .3, delay: index * .045 }}>
+            {metric.label}
+            <strong><AnimatedNumber value={data.summary[metric.key]} formatter={exactNumber} /></strong>
+          </motion.div>
+        ))}
+      </div>
+
+      <div className="chart-pair">
+        <Card
+          title="模型用量趋势"
+          subtitle={`${trendRange === 'all' ? '全部历史' : `最近 ${trendRange} 天`}按实际模型拆分，可切换调用次数与 Token 消耗。`}
+          actions={
+            <div className="trend-controls">
+              <div className="segmented-control" role="group" aria-label="时间范围">
+                {([[7, '近 7 天'], [30, '近 30 天'], ['all', '全部历史']] as const).map(([value, label]) => <button type="button" className={trendRange === value ? 'active' : ''} onClick={() => setTrendRange(value)} key={value}>{label}</button>)}
               </div>
-              <span className="metric-value"><AnimatedNumber value={data.summary[metric.key]} formatter={formatCompact} /></span>
-              <span className="metric-hint">{metric.hint}</span>
-            </motion.div>
-          );
-        })}
-      </div>
+              <div className="segmented-control" role="group" aria-label="模型范围">
+                {([['all', '全部'], ['text', '文本'], ['image', '视觉']] as const).map(([value, label]) => <button type="button" className={trendScope === value ? 'active' : ''} onClick={() => setTrendScope(value)} key={value}>{label}</button>)}
+              </div>
+              <div className="segmented-control" role="group" aria-label="统计指标">
+                <button type="button" className={trendMetric === 'calls' ? 'active' : ''} onClick={() => setTrendMetric('calls')}>调用次数</button>
+                <button type="button" className={trendMetric === 'tokens' ? 'active' : ''} onClick={() => setTrendMetric('tokens')}>Token 消耗</button>
+              </div>
+              <div className="segmented-control" role="group" aria-label="图表类型">
+                <button type="button" className={trendStyle === 'bar' ? 'active' : ''} onClick={() => setTrendStyle('bar')}>柱状图</button>
+                <button type="button" className={trendStyle === 'line' ? 'active' : ''} onClick={() => setTrendStyle('line')}>趋势图</button>
+              </div>
+            </div>
+          }
+        >
+          {!trend.series.length ? <EmptyState text={trendMetric === 'tokens' ? '该范围暂无供应商返回的 Token 数据。' : '该范围暂无模型调用记录。'} /> : <>
+            <div key={trendStyle + trendMetric + trendScope + trendRange} className="chart-container model-trend-chart">
+              <ResponsiveContainer width="100%" height={trendRange === 'all' ? 256 : 205}>
+                {trendStyle === 'bar' ? (
+                  <BarChart data={trend.rows} margin={{ top: 12, right: 8, left: -10, bottom: trendRange === 'all' ? 8 : 0 }} barCategoryGap="32%">
+                    <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#E7E2DD" />
+                    <XAxis dataKey="label" tick={trendRange === 'all' ? false : { fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} minTickGap={24} />
+                    <YAxis allowDecimals={false} tickFormatter={trendMetric === 'tokens' ? formatToken : formatCompact} tick={{ fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(237, 187, 67, 0.1)' }} content={<TrendTooltip metric={trendMetric} />} />
+                    {trend.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.name} stackId="models" fill={item.color} radius={[3, 3, 0, 0]} isAnimationActive={!reducedMotion} animationDuration={480} />)}
+                    {trendRange === 'all' ? <Brush className="history-range-brush" dataKey="label" height={30} travellerWidth={12} gap={1} stroke="#b19554" fill="#F3EFEB" tickFormatter={() => ''} /> : null}
+                  </BarChart>
+                ) : (
+                  <LineChart data={trend.rows} margin={{ top: 12, right: 10, left: -10, bottom: trendRange === 'all' ? 8 : 0 }}>
+                    <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#E7E2DD" />
+                    <XAxis dataKey="label" tick={trendRange === 'all' ? false : { fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} minTickGap={24} />
+                    <YAxis allowDecimals={false} tickFormatter={trendMetric === 'tokens' ? formatToken : formatCompact} tick={{ fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<TrendTooltip metric={trendMetric} />} />
+                    {trend.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.name} stroke={item.color} strokeWidth={2.2} dot={{ r: 3, strokeWidth: 2, fill: '#fff' }} activeDot={{ r: 5 }} connectNulls isAnimationActive={!reducedMotion} animationDuration={480} />)}
+                    {trendRange === 'all' ? <Brush className="history-range-brush" dataKey="label" height={30} travellerWidth={12} gap={1} stroke="#b19554" fill="#F3EFEB" tickFormatter={() => ''} /> : null}
+                  </LineChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+            <div className="model-series-legend">
+              {trend.series.map((item) => <span key={item.key}><i style={{ background: item.color }} /><ProviderLogo provider={item.provider} size={15} /><strong>{item.name}</strong><small>{formatCompact(item.total)}{trendMetric === 'tokens' ? ' Token' : ' 次'}</small></span>)}
+            </div>
+          </>}
+        </Card>
 
-      <div className="grid-2 quota-grid">
-        <TokenCard
-          title="文本模型用量"
-          subtitle="营养分析、食谱推荐等文本能力"
-          token={data.tokens.text}
-          icon={BrainCircuit}
-        />
-        <TokenCard
-          title="图像模型用量"
-          subtitle="识图与图片食谱解析等视觉能力"
-          token={data.tokens.image}
-          icon={ScanLine}
-        />
+        <Card title="今日用量分布">
+          <div className="today-ring">
+            {total > 0 && <ResponsiveContainer width="100%" height={202}>
+              <PieChart>
+                <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={65} outerRadius={92}
+                  startAngle={90} endAngle={-270} stroke="#24221c" isAnimationActive={!reducedMotion} animationDuration={540}>
+                  {distribution.map(item => <Cell key={item.name} fill={item.color} />)}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>}
+            <div><strong><AnimatedNumber value={total} /></strong>次调用</div>
+          </div>
+          {distribution.map(item => <div key={item.name} className="today-label">
+            <i style={{background: item.color}} />{item.name}<strong>{exactNumber(item.value)}</strong>
+          </div>)}
+        </Card>
       </div>
-
-      <Card
-        title="模型用量趋势"
-        subtitle={`${trendRange === 'all' ? '全部历史' : `最近 ${trendRange} 天`}按实际模型拆分，可切换调用次数与 Token 消耗。`}
-        actions={
-          <div className="trend-controls">
-            <div className="segmented-control" aria-label="时间范围">
-              {([[7, '近 7 天'], [30, '近 30 天'], ['all', '全部历史']] as const).map(([value, label]) => <button type="button" className={trendRange === value ? 'active' : ''} onClick={() => setTrendRange(value)} key={value}>{label}</button>)}
-            </div>
-            <div className="segmented-control" aria-label="模型范围">
-              {([['all', '全部'], ['text', '文本'], ['image', '视觉']] as const).map(([value, label]) => <button type="button" className={trendScope === value ? 'active' : ''} onClick={() => setTrendScope(value)} key={value}>{label}</button>)}
-            </div>
-            <div className="segmented-control" aria-label="统计指标">
-              <button type="button" className={trendMetric === 'calls' ? 'active' : ''} onClick={() => setTrendMetric('calls')}>调用次数</button>
-              <button type="button" className={trendMetric === 'tokens' ? 'active' : ''} onClick={() => setTrendMetric('tokens')}>Token 消耗</button>
-            </div>
-            <div className="segmented-control" aria-label="图表类型">
-              <button type="button" className={trendStyle === 'bar' ? 'active' : ''} onClick={() => setTrendStyle('bar')}>柱状图</button>
-              <button type="button" className={trendStyle === 'line' ? 'active' : ''} onClick={() => setTrendStyle('line')}>趋势图</button>
-            </div>
-          </div>
-        }
-      >
-        {!trend.series.length ? <EmptyState text={trendMetric === 'tokens' ? '该范围暂无供应商返回的 Token 数据。' : '该范围暂无模型调用记录。'} /> : <>
-          <div className="chart-container model-trend-chart">
-            <ResponsiveContainer width="100%" height={trendRange === 'all' ? 318 : 276}>
-              {trendStyle === 'bar' ? (
-                <BarChart data={trend.rows} margin={{ top: 12, right: 8, left: -10, bottom: trendRange === 'all' ? 8 : 0 }} barCategoryGap="32%">
-                  <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#E7E2DD" />
-                  <XAxis dataKey="label" tick={trendRange === 'all' ? false : { fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} minTickGap={24} />
-                  <YAxis allowDecimals={false} tickFormatter={trendMetric === 'tokens' ? formatToken : formatCompact} tick={{ fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} />
-                  <Tooltip cursor={{ fill: 'rgba(255, 140, 66, 0.05)' }} content={<TrendTooltip metric={trendMetric} />} />
-                  {trend.series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.name} stackId="models" fill={item.color} radius={[3, 3, 0, 0]} isAnimationActive={!reducedMotion} animationDuration={720} />)}
-                  {trendRange === 'all' ? <Brush className="history-range-brush" dataKey="label" height={30} travellerWidth={12} gap={1} stroke="#FF8C42" fill="#F3EFEB" tickFormatter={() => ''} /> : null}
-                </BarChart>
-              ) : (
-                <LineChart data={trend.rows} margin={{ top: 12, right: 10, left: -10, bottom: trendRange === 'all' ? 8 : 0 }}>
-                  <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#E7E2DD" />
-                  <XAxis dataKey="label" tick={trendRange === 'all' ? false : { fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} minTickGap={24} />
-                  <YAxis allowDecimals={false} tickFormatter={trendMetric === 'tokens' ? formatToken : formatCompact} tick={{ fontSize: 11, fill: '#827A75' }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<TrendTooltip metric={trendMetric} />} />
-                  {trend.series.map((item) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.name} stroke={item.color} strokeWidth={2.2} dot={{ r: 3, strokeWidth: 2, fill: '#fff' }} activeDot={{ r: 5 }} connectNulls isAnimationActive={!reducedMotion} animationDuration={720} />)}
-                  {trendRange === 'all' ? <Brush className="history-range-brush" dataKey="label" height={30} travellerWidth={12} gap={1} stroke="#FF8C42" fill="#F3EFEB" tickFormatter={() => ''} /> : null}
-                </LineChart>
-              )}
-            </ResponsiveContainer>
-          </div>
-          <div className="model-series-legend">
-            {trend.series.map((item) => <span key={item.key}><i style={{ background: item.color }} /><ProviderLogo provider={item.provider} size={15} /><strong>{item.name}</strong><small>{formatCompact(item.total)}{trendMetric === 'tokens' ? ' Token' : ' 次'}</small></span>)}
-          </div>
-        </>}
-      </Card>
 
       <Card
         title="最近活跃用户"
@@ -368,15 +353,13 @@ export default function OverviewPage() {
                 {data.users.map((user) => (
                   <tr key={user.id}>
                     <td>
-                      <Link to={`/users/${user.id}`}>
-                        <div className="user-cell">
+                      <div className="user-cell">
                           <UserAvatar name={user.display_name || user.phone} avatarUrl={user.avatar_url} />
-                          <div className="user-cell-main">
+                          <Link to={`/users/${user.id}`} className="user-cell-main">
                             <div className="user-cell-name">{user.display_name || '未设置昵称'}</div>
                             <div className="user-cell-phone">{user.phone}</div>
-                          </div>
+                          </Link>
                         </div>
-                      </Link>
                     </td>
                     <td>
                       <RoleBadge roleLabels={user.role_labels} />
@@ -391,6 +374,21 @@ export default function OverviewPage() {
           </div>
         )}
       </Card>
+      <div className="grid-2 quota-grid">
+        <TokenCard
+          title="文本模型用量"
+          subtitle="营养分析、食谱推荐等文本能力"
+          token={data.tokens.text}
+          icon={BrainCircuit}
+        />
+        <TokenCard
+          title="图像模型用量"
+          subtitle="识图与图片食谱解析等视觉能力"
+          token={data.tokens.image}
+          icon={ScanLine}
+        />
+      </div>
+
     </>
   );
 }
