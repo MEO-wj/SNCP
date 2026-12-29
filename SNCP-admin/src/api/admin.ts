@@ -19,9 +19,9 @@ import type {
   UsersPageResponse,
   AiChannel,
   AiBatchTestResponse,
+  AiCapability,
   AiDeployment,
   AiModelDiscoveryResponse,
-  AiPoolKind,
   AiPoolOverview,
   AiProviderType,
   AiUsageResponse,
@@ -170,7 +170,6 @@ export async function fetchAiPool(): Promise<AiPoolOverview> {
 
 export async function createAiChannel(payload: {
   name: string;
-  pool_kind: AiPoolKind;
   provider_type: AiProviderType;
   base_url: string;
   credential?: string;
@@ -194,16 +193,16 @@ export async function testAiChannel(channelId: number, deploymentId?: number): P
   return apiRequest(`/api/admin/ai/channels/${channelId}/test`, { method: 'POST', body: { deployment_id: deploymentId } });
 }
 
-export async function testAllAiChannels(poolKind?: AiPoolKind): Promise<AiBatchTestResponse> {
-  return apiRequest<AiBatchTestResponse>('/api/admin/ai/channels/test-all', { method: 'POST', body: { pool_kind: poolKind } });
+export async function testAllAiChannels(capability?: AiCapability): Promise<AiBatchTestResponse> {
+  return apiRequest<AiBatchTestResponse>('/api/admin/ai/channels/test-all', { method: 'POST', body: capability ? { capability } : {} });
 }
 
 export async function discoverAiChannelModels(channelId: number): Promise<AiModelDiscoveryResponse> {
   return apiRequest<AiModelDiscoveryResponse>(`/api/admin/ai/channels/${channelId}/models/discover`, { method: 'POST' });
 }
 
-export async function saveAiPool(poolKind: AiPoolKind, deployments: AiDeployment[]): Promise<void> {
-  await apiRequest(`/api/admin/ai/pools/${poolKind}`, { method: 'PUT', body: { deployments } });
+export async function saveAiChannelDeployments(channelId: number, deployments: AiDeployment[]): Promise<void> {
+  await apiRequest(`/api/admin/ai/channels/${channelId}/deployments`, { method: 'PUT', body: { deployments } });
 }
 
 export async function fetchAiUsage(days = 30): Promise<AiUsageResponse> {

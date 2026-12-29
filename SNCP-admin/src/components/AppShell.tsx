@@ -20,7 +20,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getSessionUser, clearSession, subscribeAuth } from '../api/client';
 import { logout } from '../api/auth';
-import { ConfirmDialog, UserAvatar } from './ui';
+import { ConfirmDialog, RoleBadge, UserAvatar } from './ui';
 
 type NavItem = {
   to: string;
@@ -145,7 +145,7 @@ export default function AppShell() {
         <div className="sidebar-footer">
           <div className="sidebar-footer-copy">
             <strong>{user?.display_name || '管理员'}</strong>
-            <span>{user?.role_labels?.join(' / ') || '成员'}</span>
+            <RoleBadge roleLabels={user?.role_labels} />
           </div>
           <button type="button" aria-label="退出登录" className="logout" onClick={() => setConfirmLogout(true)}>
             <LogOut size={20} />

@@ -276,14 +276,14 @@ export type SaveAppUpdatePayload = {
 };
 
 export type AiProviderType = 'zhipu' | 'minimax' | 'deepseek' | 'openai' | 'openai_compatible';
-export type AiPoolKind = 'text' | 'vision' | 'embedding';
+export type AiCapability = 'text' | 'vision' | 'embedding';
 
 export type AiDeployment = {
   id?: number;
   channel_id: number;
-  pool_kind: AiPoolKind;
   upstream_model: string;
   display_name: string;
+  capabilities: AiCapability[];
   enabled: boolean;
   priority: number;
   weight: number;
@@ -300,7 +300,6 @@ export type AiDeployment = {
 export type AiChannel = {
   id: number;
   name: string;
-  pool_kind: AiPoolKind;
   provider_type: AiProviderType;
   base_url: string;
   credential_masked: string | null;
@@ -322,7 +321,7 @@ export type AiPoolOverview = {
 export type AiDiscoveredModel = {
   id: string;
   owned_by: string;
-  capabilities?: AiPoolKind[];
+  capabilities?: AiCapability[];
   source?: 'upstream' | 'catalog' | 'upstream+catalog';
 };
 
@@ -350,7 +349,7 @@ export type AiBatchTestResponse = {
     deployments: Array<{
       deployment_id: number;
       model: string;
-      pool_kind: AiPoolKind;
+      capabilities?: AiCapability[];
       ok: boolean;
       latency_ms?: number;
       error?: string;
