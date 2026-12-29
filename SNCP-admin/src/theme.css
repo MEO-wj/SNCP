@@ -2307,6 +2307,25 @@ textarea {
   animation: spin 0.8s linear infinite;
 }
 
+.channel-create-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.channel-create-dialog .field {
+  margin-bottom: 10px;
+}
+
+.channel-create-dialog select,
+.channel-create-dialog input {
+  width: 100%;
+}
+
+.channel-create-dialog .error-banner {
+  margin-bottom: 10px;
+}
+
 .model-import-dialog code {
   padding: 2px 5px;
   border-radius: 5px;

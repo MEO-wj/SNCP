@@ -22,6 +22,7 @@
   white-space: nowrap;
 }
 .sidebar-brand { padding-left: 3px; margin-bottom: clamp(22px,6vh,60px) }
+.sidebar-brand-icon { width: 48px; height: 48px; flex: 0 0 auto; border: 2px solid var(--ink); border-radius: 14px; object-fit: cover; background: var(--surface); }
 .sidebar-brand-name { font-weight: 850; font-size: clamp(21px,1.8vw,28px) }
 .sidebar-brand-sub, .sidebar-footer-copy span, .page-kicker { color: var(--text-secondary); font-size: 14px }
 .sidebar-nav { display: grid; align-content: start; gap: 9px; overflow: auto; scrollbar-width: thin; padding-bottom: 10px }
@@ -42,7 +43,9 @@
 .nav-active-marker { position: absolute; inset: 0; background: var(--butter); border-radius: inherit; z-index: -1 }
 .active .nav-link-label { text-decoration: underline wavy 1.5px; text-underline-offset: 6px }
 .sidebar-footer { border-top: 1px solid var(--border-strong); padding: 16px 4px 0; margin-top: auto; justify-content: space-between }
-.sidebar-footer-copy { display: grid; min-width: 0 }
+.sidebar-footer-user { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0 }
+.sidebar-footer-user .user-avatar, .sidebar-footer-user .user-avatar-button { width: 38px; height: 38px; flex: 0 0 38px; }
+.sidebar-footer-copy { display: grid; min-width: 0; gap: 2px }
 .sidebar-footer-copy strong { overflow: hidden; text-overflow: ellipsis }
 .sidebar button:not(.user-avatar-button), .mobile-menu-button {
   display: grid; place-items: center; padding: 0; width: 32px; height: 32px;
@@ -71,7 +74,7 @@
 .login-page { min-height: 100dvh; display: grid; place-items: center; padding: 5vw; background: var(--bg-deep) }
 .login-shell { display: grid; grid-template-columns: 1.05fr 1fr; gap: 6vw; align-items: center; width: min(100%,1350px) }
 .login-intro { background: var(--bg-deep) }
-.login-brand img { width: clamp(48px,5vw,80px); border: 2px solid; border-radius: 50% }
+.login-brand img { width: clamp(48px,5vw,80px); border: 2px solid; border-radius: 16px; object-fit: cover }
 .login-brand strong { font-size: clamp(23px,2.4vw,38px) }
 .login-brand small { border-left: 2px solid; padding-left: 14px; font-size: clamp(16px,1.9vw,28px); color: var(--text-secondary); font-weight: 650 }
 .login-intro h1 { font-size: clamp(54px,6vw,92px); margin: 8vh 0 4vh; line-height: 1.24; font-weight: 880; letter-spacing: -.04em }
@@ -89,7 +92,7 @@
 @keyframes unfold { from { opacity: 0; transform: translateY(8px) } }
 @media (min-width:901px) {
   .sidebar-collapsed { grid-template-columns: var(--sidebar-collapsed-width) minmax(0,1fr) }
-  .sidebar-collapsed :is(.sidebar-brand-copy,.nav-link-copy,.sidebar-footer-copy) { display: none }
+  .sidebar-collapsed :is(.sidebar-brand-copy,.nav-link-copy,.sidebar-footer-copy,.sidebar-footer-user) { display: none }
   .sidebar-collapsed :is(.sidebar-brand,.sidebar-footer) { justify-content: center; padding-inline: 0 }
 }
 @media (max-width:900px) {

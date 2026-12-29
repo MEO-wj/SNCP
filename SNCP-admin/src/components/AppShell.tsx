@@ -103,7 +103,7 @@ export default function AppShell() {
 
       <aside className={`sidebar${mobileNavOpen ? ' mobile-open' : ''}`}>
         <div className="sidebar-brand">
-          <UserAvatar name={user?.display_name} avatarUrl={user?.avatar_url} size={48} />
+          <img className="sidebar-brand-icon" src="/art/app-icon.png" alt="拧心食伴" />
           <div className="sidebar-brand-copy">
             <div className="sidebar-brand-name">拧心食伴</div>
             <div className="sidebar-brand-sub">管理后台</div>
@@ -143,9 +143,12 @@ export default function AppShell() {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-footer-copy">
-            <strong>{user?.display_name || '管理员'}</strong>
-            <RoleBadge roleLabels={user?.role_labels} />
+          <div className="sidebar-footer-user">
+            <UserAvatar name={user?.display_name} avatarUrl={user?.avatar_url} size={38} />
+            <div className="sidebar-footer-copy">
+              <strong>{user?.display_name || '管理员'}</strong>
+              <RoleBadge roleLabels={user?.role_labels} />
+            </div>
           </div>
           <button type="button" aria-label="退出登录" className="logout" onClick={() => setConfirmLogout(true)}>
             <LogOut size={20} />

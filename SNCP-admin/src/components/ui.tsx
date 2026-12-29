@@ -43,6 +43,12 @@ const PROVIDER_LOGOS: Record<string, string> = {
   zhipu: '/providers/zhipu.svg',
   minimax: '/providers/minimax.svg',
   deepseek: '/providers/deepseek.svg',
+  qwen: '/providers/qwen.svg',
+  kimi: '/providers/kimi.svg',
+  hunyuan: '/providers/hunyuan.svg',
+  bytedance: '/providers/bytedance.svg',
+  baidu: '/providers/baidu.svg',
+  siliconflow: '/providers/siliconflow.svg',
   openai: '/providers/openai.svg',
 };
 

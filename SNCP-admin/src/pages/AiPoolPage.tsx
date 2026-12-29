@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrainCircuit, CloudDownload, Gauge, KeyRound, Plus, Power, RotateCw, Search, Settings2, ShieldCheck, Trash2, TriangleAlert, Zap, type LucideIcon } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { createAiChannel, deleteAiChannel, discoverAiChannelModels, fetchAiPool, fetchAiUsage, saveAiChannelDeployments, testAiChannel, testAllAiChannels, updateAiChannel } from '../api/admin';
 import { AnimatedNumber, Button, Card, Dialog, ErrorState, Field, LoadingState, PageHeader, ProviderLogo } from '../components/ui';
@@ -66,6 +66,7 @@ export default function AiPoolPage() {
   const queryClient = useQueryClient();
   const reducedMotion = useReducedMotion();
   const [addRowOpen, setAddRowOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [form, setForm] = useState<ChannelForm>(EMPTY_CHANNEL);
   const [settingsChannel, setSettingsChannel] = useState<AiChannel | null>(null);
   const [settingsTab, setSettingsTab] = useState<ChannelSettingsTab>('models');
@@ -90,6 +91,7 @@ export default function AiPoolPage() {
   const createMutation = useMutation({
     mutationFn: createAiChannel,
     onSuccess: async (result) => {
+      setCreateError('');
       setAddRowOpen(false);
       setForm(EMPTY_CHANNEL);
       setMessage({ tone: 'success', text: `渠道“${result.channel.name}”已创建，请继续导入模型。` });
@@ -99,7 +101,11 @@ export default function AiPoolPage() {
       refresh();
       openChannelSettings(fresh);
     },
-    onError: (error) => setMessage({ tone: 'error', text: error instanceof Error ? error.message : '创建渠道失败' }),
+    onError: (error) => {
+      const text = error instanceof Error ? error.message : '创建渠道失败';
+      setCreateError(text);
+      setMessage({ tone: 'error', text });
+    },
   });
   const connectionMutation = useMutation({
     mutationFn: async () => {
@@ -209,15 +215,22 @@ export default function AiPoolPage() {
   const handleCreate = (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
+    setCreateError('');
     const normalizedName = form.name.trim().toLocaleLowerCase();
     const existing = poolQuery.data?.channels.find((channel) => channel.name.trim().toLocaleLowerCase() === normalizedName);
     if (existing) {
       setAddRowOpen(false);
+      setCreateError('');
       setMessage({ tone: 'success', text: `“${existing.name}”已存在，已打开原渠道继续导入模型。` });
       openChannelSettings(existing);
       return;
     }
     createMutation.mutate({ ...form, name: form.name.trim(), base_url: form.base_url.trim(), credential: form.credential.trim() });
+  };
+  const openCreateDialog = () => {
+    setForm(EMPTY_CHANNEL);
+    setCreateError('');
+    setAddRowOpen(true);
   };
   const patchRouting = (index: number, patch: Partial<AiDeployment>) => setRoutingDraft((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
 
@@ -255,15 +268,7 @@ export default function AiPoolPage() {
       {stats.map((item, index) => <motion.div className="fx-stat-card" key={item.label} initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26, delay: index * 0.045 }}><span className="ai-stat-icon"><item.icon size={17} /></span><span>{item.label}</span><strong><AnimatedNumber value={item.value} suffix={item.suffix} decimals={item.decimals} /></strong></motion.div>)}
     </div>
 
-    <Card title="渠道列表" subtitle="统一管理所有供应商渠道与模型部署，模型能力可在渠道设置中按部署调整。" actions={<div className="ai-pool-card-actions"><Button variant="secondary" size="sm" disabled={batchTestMutation.isPending || !channels.length} onClick={() => batchTestMutation.mutate()}><RotateCw className={batchTestMutation.isPending ? 'is-spinning' : ''} size={15} />{batchTestMutation.isPending ? '测试中…' : '测试全部渠道'}</Button><Button size="sm" onClick={() => setAddRowOpen((value) => !value)}><Plus size={15} /> 新增渠道</Button></div>}>
-      <AnimatePresence initial={false}>{addRowOpen ? <motion.form className="channel-create-row" onSubmit={handleCreate} initial={reducedMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}>
-        <label><span>供应商</span><select value={form.provider_type} onChange={(event) => { const provider = event.target.value as AiProviderType; setForm({ ...form, provider_type: provider, base_url: presets[provider].base_url }); }}>{Object.entries(presets).map(([key, preset]) => <option value={key} key={key}>{preset.label}</option>)}</select></label>
-        <label><span>渠道名称</span><input required value={form.name} placeholder="例如 主渠道" onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-        <label className="channel-create-url"><span>Base URL</span><input required value={form.base_url} placeholder="https://api.example.com/v1" onChange={(event) => setForm({ ...form, base_url: event.target.value })} /></label>
-        <label><span>API Key</span><input required type="password" autoComplete="new-password" value={form.credential} placeholder="sk-••••••••" onChange={(event) => setForm({ ...form, credential: event.target.value })} /></label>
-        <div className="channel-create-actions"><Button variant="ghost" size="sm" onClick={() => setAddRowOpen(false)}>取消</Button><Button type="submit" size="sm" disabled={createMutation.isPending}>{createMutation.isPending ? '保存中…' : '保存并导入模型'}</Button></div>
-      </motion.form> : null}</AnimatePresence>
-
+    <Card title="渠道列表" subtitle="统一管理所有供应商渠道与模型部署，模型能力可在渠道设置中按部署调整。" actions={<div className="ai-pool-card-actions"><Button variant="secondary" size="sm" disabled={batchTestMutation.isPending || !channels.length} onClick={() => batchTestMutation.mutate()}><RotateCw className={batchTestMutation.isPending ? 'is-spinning' : ''} size={15} />{batchTestMutation.isPending ? '测试中…' : '测试全部渠道'}</Button><Button size="sm" onClick={openCreateDialog}><Plus size={15} /> 新增渠道</Button></div>}>
       <div className="channel-table"><div className="channel-table-head"><span>渠道</span><span>Base URL / API Key</span><span>模型与能力</span><span>状态</span><span>操作</span></div><div className="channel-table-body">{channels.map((channel, index) => {
         const deployments = channel.deployments ?? [];
         const testDeployment = deployments.find((item) => item.enabled);
@@ -281,6 +286,60 @@ export default function AiPoolPage() {
     </Card>
 
     <Card title="近 30 天渠道用量" subtitle="按实际成功调用统计 Token 和平均延迟。"><div className="table-wrap"><table className="table ai-usage-table"><thead><tr><th>渠道</th><th>供应商</th><th>调用</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>平均延迟</th></tr></thead><tbody>{(usageQuery.data?.channels ?? []).map((item) => <tr key={item.channel_id}><td><strong>{item.channel_name}</strong></td><td>{presets[item.provider_type]?.label}</td><td>{item.calls}</td><td>{item.prompt_tokens.toLocaleString()}</td><td>{item.completion_tokens.toLocaleString()}</td><td>{item.total_tokens.toLocaleString()}</td><td>{item.average_latency_ms} ms</td></tr>)}</tbody></table></div></Card>
+
+    <Dialog open={addRowOpen} title="新增渠道" onClose={() => { if (!createMutation.isPending) setAddRowOpen(false); }}>
+      <form className="dialog-form channel-create-dialog" onSubmit={handleCreate}>
+        {createError ? <div className="error-banner" role="alert">{createError}</div> : null}
+        <Field label="供应商">
+          <select
+            value={form.provider_type}
+            disabled={createMutation.isPending}
+            onChange={(event) => {
+              const provider = event.target.value as AiProviderType;
+              setForm({ ...form, provider_type: provider, base_url: presets[provider]?.base_url ?? '' });
+            }}
+          >
+            {Object.entries(presets).map(([key, preset]) => <option value={key} key={key}>{preset.label}</option>)}
+          </select>
+        </Field>
+        <Field label="渠道名称">
+          <input
+            required
+            value={form.name}
+            disabled={createMutation.isPending}
+            placeholder="例如 DeepSeek 主渠道"
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+        </Field>
+        <Field label="Base URL" hint="填写 OpenAI 兼容接口根地址，保存时会自动去掉末尾斜杠。">
+          <input
+            required
+            inputMode="url"
+            value={form.base_url}
+            disabled={createMutation.isPending}
+            placeholder="https://api.example.com/v1"
+            onChange={(event) => setForm({ ...form, base_url: event.target.value })}
+          />
+        </Field>
+        <Field label="API Key" hint="密钥会加密保存，页面只展示末尾四位。">
+          <input
+            required
+            type="password"
+            autoComplete="new-password"
+            value={form.credential}
+            disabled={createMutation.isPending}
+            placeholder="sk-••••••••"
+            onChange={(event) => setForm({ ...form, credential: event.target.value })}
+          />
+        </Field>
+        <div className="dialog-actions">
+          <Button variant="secondary" disabled={createMutation.isPending} onClick={() => setAddRowOpen(false)}>取消</Button>
+          <Button type="submit" disabled={createMutation.isPending}>
+            {createMutation.isPending ? '保存中…' : '保存并发现模型'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
 
     <Dialog open={Boolean(settingsChannel)} wide title={`渠道设置 · ${settingsChannel?.name ?? ''}`} onClose={() => setSettingsChannel(null)}><div className="channel-settings-panel">
       {settingsChannel ? <div className="channel-settings-summary"><span className="channel-provider-icon"><ProviderLogo provider={settingsChannel.provider_type} size={22} /></span><span><strong>{settingsChannel.name}</strong><small>{presets[settingsChannel.provider_type]?.label} · {(settingsChannel.deployments ?? []).length} 个模型部署</small></span><span><small>Base URL</small><strong title={settingsChannel.base_url}>{settingsChannel.base_url}</strong></span><span><small>当前密钥</small><strong>{settingsChannel.credential_masked ?? '未配置'}</strong></span></div> : null}

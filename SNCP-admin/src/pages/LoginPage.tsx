@@ -50,7 +50,7 @@ export default function LoginPage() {
           transition={{ duration: 0.35, ease: 'easeOut' }}
         >
           <div className="login-brand">
-            <img src="/art/doctor.png" alt="" />
+            <img className="login-brand-icon" src="/art/app-icon.png" alt="拧心食伴" />
             <strong>拧心食伴</strong>
             <small>管理后台</small>
           </div>

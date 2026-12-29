@@ -275,7 +275,7 @@ export type SaveAppUpdatePayload = {
   ios_url: string | null;
 };
 
-export type AiProviderType = 'zhipu' | 'minimax' | 'deepseek' | 'openai' | 'openai_compatible';
+export type AiProviderType = 'zhipu' | 'minimax' | 'deepseek' | 'qwen' | 'kimi' | 'hunyuan' | 'bytedance' | 'baidu' | 'siliconflow' | 'openai' | 'openai_compatible';
 export type AiCapability = 'text' | 'vision' | 'embedding';
 
 export type AiDeployment = {
