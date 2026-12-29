@@ -398,6 +398,8 @@ def test_create_channel_is_unified_without_pool_kind() -> None:
         "enabled": True,
     }
     assert "pool_kind" not in created
+    assert created["deployments"] == []
+    assert created["has_credential"] is False
 
 
 def test_overview_returns_unified_channel_shape_with_capabilities() -> None:

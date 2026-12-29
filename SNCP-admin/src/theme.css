@@ -2065,33 +2065,33 @@ textarea {
 .capability-tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--text-muted);
   font-size: 10px;
-  font-weight: 680;
+  font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
 }
 
 .capability-tag.is-text {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent-dark);
+  background: #fff1c3;
+  border-color: #e5c36d;
+  color: #7a4b08;
 }
 
 .capability-tag.is-vision {
-  background: var(--blue-soft);
-  border-color: rgba(82, 108, 106, 0.28);
-  color: var(--blue);
+  background: #e3edf7;
+  border-color: #a9c4dc;
+  color: #355b7a;
 }
 
 .capability-tag.is-embedding {
-  background: var(--green-soft);
-  border-color: rgba(87, 112, 55, 0.28);
-  color: var(--green);
+  background: #e5f0dc;
+  border-color: #b3c99a;
+  color: #4f6831;
 }
 
 .channel-model-chip .provider-logo-image {
@@ -2528,6 +2528,9 @@ textarea {
 }
 
 .capability-option {
+  --cap-bg: var(--accent-soft);
+  --cap-border: var(--accent-border);
+  --cap-color: var(--accent-dark);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -2540,17 +2543,38 @@ textarea {
   cursor: pointer;
 }
 
+.capability-option.is-text,
+.routing-capability-option.is-text {
+  --cap-bg: #fff1c3;
+  --cap-border: #e5c36d;
+  --cap-color: #7a4b08;
+}
+
+.capability-option.is-vision,
+.routing-capability-option.is-vision {
+  --cap-bg: #e3edf7;
+  --cap-border: #a9c4dc;
+  --cap-color: #355b7a;
+}
+
+.capability-option.is-embedding,
+.routing-capability-option.is-embedding {
+  --cap-bg: #e5f0dc;
+  --cap-border: #b3c99a;
+  --cap-color: #4f6831;
+}
+
 .capability-option.is-checked {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent-dark);
+  border-color: var(--cap-border);
+  background: var(--cap-bg);
+  color: var(--cap-color);
 }
 
 .capability-option input[type='checkbox'] {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--cap-color);
 }
 
 .manual-model-hint {
@@ -2566,22 +2590,45 @@ textarea {
 }
 
 .routing-list {
-  max-height: min(52vh, 480px);
+  max-height: min(54vh, 520px);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   overflow: auto;
+  padding-right: 2px;
 }
 
 .routing-row {
-  display: grid;
-  grid-template-columns: minmax(150px, 1.15fr) minmax(160px, 1fr) repeat(3, minmax(72px, 0.5fr)) minmax(112px, 0.72fr) 50px 36px;
-  align-items: end;
-  gap: 8px;
-  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: #fffdfa;
+}
+
+.routing-row-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.routing-model-block {
+  min-width: 0;
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.routing-field-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .routing-model {
@@ -2590,56 +2637,45 @@ textarea {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
 .routing-model strong {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.routing-row label {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.routing-row label > span {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.routing-row input {
-  min-height: 36px;
-  padding: 7px 8px;
   font-size: 12px;
 }
 
 .routing-capabilities {
   min-width: 0;
+  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.routing-capabilities > span {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
 .routing-capability-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
 }
 
 .routing-row label.routing-capability-option {
+  --cap-bg: var(--accent-soft);
+  --cap-border: var(--accent-border);
+  --cap-color: var(--accent-dark);
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: 4px;
-  padding: 5px 7px;
+  gap: 5px;
+  padding: 6px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-soft);
@@ -2649,9 +2685,9 @@ textarea {
 }
 
 .routing-row label.routing-capability-option.is-checked {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent-dark);
+  border-color: var(--cap-border);
+  background: var(--cap-bg);
+  color: var(--cap-color);
 }
 
 .routing-row label.routing-capability-option > span {
@@ -2665,21 +2701,70 @@ textarea {
   min-height: 0;
   margin: 0;
   padding: 0;
-  accent-color: var(--accent);
+  accent-color: var(--cap-color);
 }
 
-.routing-capability-warning {
-  margin: 10px 0 0;
+.routing-row-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-left: auto;
 }
 
-.routing-enabled {
+.routing-row label.routing-enabled {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 5px;
+  min-width: 42px;
+  cursor: pointer;
+}
+
+.routing-row label.routing-enabled > span {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .routing-enabled input[type='checkbox'] {
   width: 18px;
+  height: 18px;
   min-height: 18px;
   accent-color: var(--accent);
+}
+
+.routing-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.routing-fields label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.routing-fields label > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.routing-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.routing-row .icon-button {
+  flex: 0 0 36px;
+}
+
+.routing-capability-warning {
+  margin: 0;
 }
 
 @media (max-width: 1280px) {
@@ -2709,13 +2794,6 @@ textarea {
     grid-column: 1 / -1;
   }
 
-  .routing-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .routing-model {
-    grid-column: span 2;
-  }
 }
 
 @media (max-width: 900px) {
@@ -2723,7 +2801,7 @@ textarea {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .routing-row {
+  .routing-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2735,12 +2813,8 @@ textarea {
     grid-column: 2 / -1;
   }
 
-  .routing-model {
-    grid-column: 1 / -1;
-  }
-
-  .routing-capabilities {
-    grid-column: 1 / -1;
+  .routing-row-head {
+    gap: 12px;
   }
 }
 
@@ -2783,8 +2857,7 @@ textarea {
 
   .ai-pool-stats,
   .channel-create-row,
-  .channel-row,
-  .routing-row {
+  .channel-row {
     grid-template-columns: 1fr;
   }
 
@@ -2821,9 +2894,18 @@ textarea {
     margin-top: 0;
   }
 
-  .routing-model,
-  .routing-capabilities {
-    grid-column: auto;
+  .routing-row-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .routing-row-actions {
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .routing-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ai-pool-card-actions,
@@ -2871,7 +2953,7 @@ textarea {
   }
 
   .routing-row .icon-button {
-    width: 100%;
+    width: 36px;
   }
 
   .channel-settings-summary {
@@ -2901,7 +2983,7 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .routing-enabled {
+  .routing-row label.routing-enabled {
     align-items: flex-start;
   }
 }

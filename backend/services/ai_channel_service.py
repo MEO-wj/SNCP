@@ -55,25 +55,25 @@ class AiChannelService:
         self.repository = repository or AiPoolRepository()
         self.credentials = AiCredentialService(self.config.ai_channel_master_key)
 
+    def _serialize_channel(self, channel: dict[str, Any]) -> dict[str, Any]:
+        """统一渠道返回结构，避免创建接口与列表接口字段不一致导致前端空页面。"""
+        credential_masked = self.credentials.mask(channel.get("credential_last4"))
+        return {
+            "id": channel["id"],
+            "name": channel["name"],
+            "provider_type": channel["provider_type"],
+            "base_url": channel["base_url"],
+            "credential_masked": credential_masked,
+            "has_credential": bool(credential_masked),
+            "enabled": bool(channel.get("enabled", True)),
+            "status": channel.get("status", "untested"),
+            "last_error": channel.get("last_error"),
+            "last_tested_at": channel.get("last_tested_at"),
+            "deployments": channel.get("deployments") or [],
+        }
+
     def overview(self) -> dict[str, Any]:
-        channels = []
-        for channel in self.repository.list_channels():
-            credential_masked = self.credentials.mask(channel.get("credential_last4"))
-            channels.append(
-                {
-                    "id": channel["id"],
-                    "name": channel["name"],
-                    "provider_type": channel["provider_type"],
-                    "base_url": channel["base_url"],
-                    "credential_masked": credential_masked,
-                    "has_credential": bool(credential_masked),
-                    "enabled": channel["enabled"],
-                    "status": channel["status"],
-                    "last_error": channel.get("last_error"),
-                    "last_tested_at": channel.get("last_tested_at"),
-                    "deployments": channel.get("deployments") or [],
-                }
-            )
+        channels = [self._serialize_channel(channel) for channel in self.repository.list_channels()]
         return {
             "router_mode": self.config.ai_router_mode,
             "master_key_configured": self.credentials.configured,
@@ -89,7 +89,8 @@ class AiChannelService:
         row = self.repository.create_channel(normalized, actor_user_id)
         if credential:
             self.rotate_credential(int(row["id"]), credential, actor_user_id)
-        return row
+            row = self.repository.get_channel_secret(int(row["id"])) or row
+        return self._serialize_channel({**row, "deployments": []})
 
     def update_channel(self, channel_id: int, payload: dict[str, Any], actor_user_id: UUID | None) -> None:
         normalized = self._channel_payload(payload, creating=False)

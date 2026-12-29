@@ -89,12 +89,15 @@ export default function AiPoolPage() {
 
   const createMutation = useMutation({
     mutationFn: createAiChannel,
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       setAddRowOpen(false);
       setForm(EMPTY_CHANNEL);
       setMessage({ tone: 'success', text: `渠道“${result.channel.name}”已创建，请继续导入模型。` });
+      await queryClient.invalidateQueries({ queryKey: ['ai-pool'] });
+      const freshChannels = queryClient.getQueryData<{ channels: AiChannel[] }>(['ai-pool'])?.channels ?? [];
+      const fresh = freshChannels.find((item) => item.id === result.channel.id) ?? result.channel;
       refresh();
-      setTimeout(() => openChannelSettings(result.channel), 0);
+      openChannelSettings(fresh);
     },
     onError: (error) => setMessage({ tone: 'error', text: error instanceof Error ? error.message : '创建渠道失败' }),
   });
@@ -191,13 +194,14 @@ export default function AiPoolPage() {
 
   const openChannelSettings = (channel: AiChannel) => {
     const latest = poolQuery.data?.channels.find((item) => item.id === channel.id) ?? channel;
-    setSettingsChannel(latest);
+    const deployments = Array.isArray(latest.deployments) ? latest.deployments : [];
+    setSettingsChannel({ ...latest, deployments });
     setSettingsTab('models');
     setModelSearch('');
     setManualModel('');
     setManualCapabilities(['text']);
     setModelSelections({});
-    setRoutingDraft(latest.deployments.map((item) => ({ ...item, capabilities: normalizeCapabilities(item.capabilities) })));
+    setRoutingDraft(deployments.map((item) => ({ ...item, capabilities: normalizeCapabilities(item.capabilities) })));
     setConnectionForm({ name: latest.name, base_url: latest.base_url, credential: '' });
     discoveryMutation.reset();
     discoveryMutation.mutate(latest.id);
@@ -233,7 +237,7 @@ export default function AiPoolPage() {
 
   const { channels, provider_presets: presets } = poolQuery.data;
   const healthyCount = channels.filter((channel) => channel.enabled && channel.status === 'healthy').length;
-  const deploymentCount = channels.reduce((total, channel) => total + channel.deployments.length, 0);
+  const deploymentCount = channels.reduce((total, channel) => total + (channel.deployments?.length ?? 0), 0);
   const stats: Array<{ icon: LucideIcon; label: string; value: number | null | undefined; suffix?: string; decimals?: number }> = [
     { icon: BrainCircuit, label: '全部渠道', value: channels.length },
     { icon: ShieldCheck, label: '健康渠道', value: healthyCount },
@@ -261,7 +265,7 @@ export default function AiPoolPage() {
       </motion.form> : null}</AnimatePresence>
 
       <div className="channel-table"><div className="channel-table-head"><span>渠道</span><span>Base URL / API Key</span><span>模型与能力</span><span>状态</span><span>操作</span></div><div className="channel-table-body">{channels.map((channel, index) => {
-        const deployments = channel.deployments;
+        const deployments = channel.deployments ?? [];
         const testDeployment = deployments.find((item) => item.enabled);
         const status = channel.enabled ? channel.status : 'disabled';
         const testing = testMutation.isPending && testMutation.variables?.channel.id === channel.id;
@@ -279,7 +283,7 @@ export default function AiPoolPage() {
     <Card title="近 30 天渠道用量" subtitle="按实际成功调用统计 Token 和平均延迟。"><div className="table-wrap"><table className="table ai-usage-table"><thead><tr><th>渠道</th><th>供应商</th><th>调用</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>平均延迟</th></tr></thead><tbody>{(usageQuery.data?.channels ?? []).map((item) => <tr key={item.channel_id}><td><strong>{item.channel_name}</strong></td><td>{presets[item.provider_type]?.label}</td><td>{item.calls}</td><td>{item.prompt_tokens.toLocaleString()}</td><td>{item.completion_tokens.toLocaleString()}</td><td>{item.total_tokens.toLocaleString()}</td><td>{item.average_latency_ms} ms</td></tr>)}</tbody></table></div></Card>
 
     <Dialog open={Boolean(settingsChannel)} wide title={`渠道设置 · ${settingsChannel?.name ?? ''}`} onClose={() => setSettingsChannel(null)}><div className="channel-settings-panel">
-      {settingsChannel ? <div className="channel-settings-summary"><span className="channel-provider-icon"><ProviderLogo provider={settingsChannel.provider_type} size={22} /></span><span><strong>{settingsChannel.name}</strong><small>{presets[settingsChannel.provider_type]?.label} · {settingsChannel.deployments.length} 个模型部署</small></span><span><small>Base URL</small><strong title={settingsChannel.base_url}>{settingsChannel.base_url}</strong></span><span><small>当前密钥</small><strong>{settingsChannel.credential_masked ?? '未配置'}</strong></span></div> : null}
+      {settingsChannel ? <div className="channel-settings-summary"><span className="channel-provider-icon"><ProviderLogo provider={settingsChannel.provider_type} size={22} /></span><span><strong>{settingsChannel.name}</strong><small>{presets[settingsChannel.provider_type]?.label} · {(settingsChannel.deployments ?? []).length} 个模型部署</small></span><span><small>Base URL</small><strong title={settingsChannel.base_url}>{settingsChannel.base_url}</strong></span><span><small>当前密钥</small><strong>{settingsChannel.credential_masked ?? '未配置'}</strong></span></div> : null}
       <div className="channel-settings-tabs" role="tablist" aria-label="渠道设置栏目">
         {([['models', '模型管理', CloudDownload], ['routing', '路由参数', Settings2], ['connection', '连接配置', KeyRound]] as const).map(([value, label, Icon]) => <button type="button" role="tab" aria-selected={settingsTab === value} className={settingsTab === value ? 'active' : ''} onClick={() => setSettingsTab(value)} key={value}><Icon size={15} />{label}</button>)}
       </div>
@@ -300,7 +304,7 @@ export default function AiPoolPage() {
               <span className="field-label">模型能力 <span className="optional">至少一项</span></span>
               <div className="capability-options">{CAPABILITY_ORDER.map((capability) => {
                 const checked = manualCapabilities.includes(capability);
-                return <label className={cn('capability-option', checked && 'is-checked')} key={capability}><input type="checkbox" checked={checked} onChange={(event) => setManualCapabilities((current) => toggleCapability(current, capability, event.target.checked))} /><span>{CAPABILITY_LABELS[capability]}</span></label>;
+                return <label className={cn('capability-option', `is-${capability}`, checked && 'is-checked')} key={capability}><input type="checkbox" checked={checked} onChange={(event) => setManualCapabilities((current) => toggleCapability(current, capability, event.target.checked))} /><span>{CAPABILITY_LABELS[capability]}</span></label>;
               })}</div>
               <span className="field-hint">手动新增时需同时填写模型标识并勾选至少一个能力。</span>
             </div>
@@ -309,13 +313,101 @@ export default function AiPoolPage() {
         </section>
         <div className="dialog-actions"><Button variant="secondary" onClick={() => setSettingsChannel(null)}>关闭</Button><Button disabled={!selectedCount || manualCapabilityMissing || importMutation.isPending} onClick={() => importMutation.mutate()}><CloudDownload size={15} />{importMutation.isPending ? '导入中…' : `导入 ${selectedCount} 个模型`}</Button></div>
       </div> : null}
-      {settingsTab === 'routing' ? <div className="routing-dialog channel-settings-content"><p>优先级数值越小越先使用，同优先级按权重分流；失败后会按冷却时间自动切换下一模型。每个部署至少保留一个能力。</p>{routingDraft.length ? <div className="routing-list">{routingDraft.map((row, index) => <div className="routing-row" key={row.id ?? row.upstream_model}><div className="routing-model"><ProviderLogo provider={settingsChannel?.provider_type ?? ''} size={18} /><strong>{row.upstream_model}</strong></div><div className="routing-capabilities"><span>能力</span><div className="routing-capability-options">{CAPABILITY_ORDER.map((capability) => {
-        const checked = row.capabilities?.includes(capability) ?? false;
-        return <label className={cn('routing-capability-option', checked && 'is-checked')} key={capability}><input type="checkbox" checked={checked} onChange={(event) => patchRouting(index, { capabilities: toggleCapability(row.capabilities, capability, event.target.checked) })} /><span>{CAPABILITY_LABELS[capability]}</span></label>;
-      })}</div></div><label><span>优先级</span><input type="number" min="1" value={row.priority} onChange={(event) => patchRouting(index, { priority: Number(event.target.value) })} /></label><label><span>权重</span><input type="number" min="1" value={row.weight} onChange={(event) => patchRouting(index, { weight: Number(event.target.value) })} /></label><label><span>超时</span><input type="number" min="3" max="300" value={row.timeout_seconds} onChange={(event) => patchRouting(index, { timeout_seconds: Number(event.target.value) })} /></label><label><span>月 Token 上限</span><input type="number" min="1" value={row.monthly_token_quota ?? ''} placeholder="不限" onChange={(event) => patchRouting(index, { monthly_token_quota: event.target.value ? Number(event.target.value) : null })} /></label><label className="routing-enabled"><span>启用</span><input type="checkbox" checked={row.enabled} onChange={(event) => patchRouting(index, { enabled: event.target.checked })} /></label><button type="button" className="icon-button danger" title="移除模型" onClick={() => setRoutingDraft((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}><Trash2 size={16} /></button></div>)}</div> : <div className="ai-pool-empty">请先在“模型管理”中导入模型，再配置路由参数。</div>}{routingMissingCapability ? <div className="notice notice-error routing-capability-warning">每个部署至少需要勾选一个能力，请补充后再保存。</div> : null}<div className="dialog-actions"><Button variant="secondary" onClick={() => setSettingsChannel(null)}>关闭</Button><Button disabled={!routingDraft.length || routingMissingCapability || routingMutation.isPending} onClick={() => routingMutation.mutate()}>{routingMutation.isPending ? '保存中…' : '保存路由参数'}</Button></div></div> : null}
+      {settingsTab === 'routing' ? (
+        <div className="routing-dialog channel-settings-content">
+          <p>优先级数值越小越先使用，同优先级按权重分流；失败后会按冷却时间自动切换下一模型。每个部署至少保留一个能力。</p>
+          {routingDraft.length ? (
+            <div className="routing-list">
+              {routingDraft.map((row, index) => (
+                <div className="routing-row" key={row.id ?? row.upstream_model}>
+                  <div className="routing-row-head">
+                    <div className="routing-model-block">
+                      <span className="routing-field-label">模型</span>
+                      <div className="routing-model">
+                        <ProviderLogo provider={settingsChannel?.provider_type ?? ''} size={18} />
+                        <strong title={row.upstream_model}>{row.upstream_model}</strong>
+                      </div>
+                    </div>
+                    <div className="routing-capabilities">
+                      <span className="routing-field-label">能力</span>
+                      <div className="routing-capability-options">
+                        {CAPABILITY_ORDER.map((capability) => {
+                          const checked = row.capabilities?.includes(capability) ?? false;
+                          return (
+                            <label
+                              className={cn('routing-capability-option', `is-${capability}`, checked && 'is-checked')}
+                              key={capability}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(event) =>
+                                  patchRouting(index, {
+                                    capabilities: toggleCapability(row.capabilities, capability, event.target.checked),
+                                  })
+                                }
+                              />
+                              <span>{CAPABILITY_LABELS[capability]}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="routing-row-actions">
+                      <label className="routing-enabled">
+                        <span>启用</span>
+                        <input
+                          type="checkbox"
+                          checked={row.enabled}
+                          onChange={(event) => patchRouting(index, { enabled: event.target.checked })}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="icon-button danger"
+                        title="移除模型"
+                        onClick={() => setRoutingDraft((rows) => rows.filter((_, rowIndex) => rowIndex !== index))}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="routing-fields">
+                    <label>
+                      <span>优先级</span>
+                      <input type="number" min="1" value={row.priority} onChange={(event) => patchRouting(index, { priority: Number(event.target.value) })} />
+                    </label>
+                    <label>
+                      <span>权重</span>
+                      <input type="number" min="1" value={row.weight} onChange={(event) => patchRouting(index, { weight: Number(event.target.value) })} />
+                    </label>
+                    <label>
+                      <span>超时（秒）</span>
+                      <input type="number" min="3" max="300" value={row.timeout_seconds} onChange={(event) => patchRouting(index, { timeout_seconds: Number(event.target.value) })} />
+                    </label>
+                    <label>
+                      <span>月 Token 上限</span>
+                      <input type="number" min="1" value={row.monthly_token_quota ?? ''} placeholder="不限" onChange={(event) => patchRouting(index, { monthly_token_quota: event.target.value ? Number(event.target.value) : null })} />
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="ai-pool-empty">请先在“模型管理”中导入模型，再配置路由参数。</div>
+          )}
+          {routingMissingCapability ? <div className="notice notice-error routing-capability-warning">每个部署至少需要勾选一个能力，请补充后再保存。</div> : null}
+          <div className="dialog-actions">
+            <Button variant="secondary" onClick={() => setSettingsChannel(null)}>关闭</Button>
+            <Button disabled={!routingDraft.length || routingMissingCapability || routingMutation.isPending} onClick={() => routingMutation.mutate()}>
+              {routingMutation.isPending ? '保存中…' : '保存路由参数'}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {settingsTab === 'connection' ? <div className="dialog-form channel-settings-content"><div className="credential-note"><KeyRound size={18} /><span>名称与 Base URL 可随时修改；新 API Key 留空会保留当前密钥，完整密钥不会出现在接口响应或日志中。</span></div><Field label="渠道名称"><input required value={connectionForm.name} placeholder="例如 主渠道" onChange={(event) => setConnectionForm({ ...connectionForm, name: event.target.value })} /></Field><Field label="Base URL" hint="填写 OpenAI 兼容接口的根地址，保存时会自动移除末尾斜杠。"><input required inputMode="url" value={connectionForm.base_url} placeholder="https://api.example.com/v1" onChange={(event) => setConnectionForm({ ...connectionForm, base_url: event.target.value })} /></Field><Field label="新 API Key" optional hint={`留空保留当前密钥 ${settingsChannel?.credential_masked ?? ''}`}><input type="password" autoComplete="new-password" value={connectionForm.credential} placeholder="不修改时请留空" onChange={(event) => setConnectionForm({ ...connectionForm, credential: event.target.value })} /></Field><div className="dialog-actions"><Button variant="secondary" onClick={() => setSettingsChannel(null)}>关闭</Button><Button disabled={!connectionForm.name.trim() || !connectionForm.base_url.trim() || connectionMutation.isPending} onClick={() => connectionMutation.mutate()}>{connectionMutation.isPending ? '保存中…' : '保存连接配置'}</Button></div></div> : null}
     </div></Dialog>
 
-    <Dialog open={Boolean(deleteChannel)} title={`删除渠道 · ${deleteChannel?.name ?? ''}`} onClose={() => !deleteMutation.isPending && setDeleteChannel(null)}><div className="dialog-form"><div className="delete-channel-warning"><TriangleAlert size={20} /><div><strong>这会永久删除整条 API 渠道</strong><span>加密保存的 API Key，以及该渠道下的全部模型路由都会一并删除；历史用量记录仍会保留。</span></div></div>{deleteChannel ? <div className="delete-channel-summary"><ProviderLogo provider={deleteChannel.provider_type} size={20} /><span><strong>{deleteChannel.name}</strong><small>{presets[deleteChannel.provider_type]?.label} · {deleteChannel.deployments.length} 个模型部署</small></span></div> : null}<div className="dialog-actions"><Button variant="secondary" disabled={deleteMutation.isPending} onClick={() => setDeleteChannel(null)}>取消</Button><Button variant="danger" disabled={deleteMutation.isPending} onClick={() => deleteChannel && deleteMutation.mutate(deleteChannel.id)}>{deleteMutation.isPending ? '删除中…' : '确认删除渠道'}</Button></div></div></Dialog>
+    <Dialog open={Boolean(deleteChannel)} title={`删除渠道 · ${deleteChannel?.name ?? ''}`} onClose={() => !deleteMutation.isPending && setDeleteChannel(null)}><div className="dialog-form"><div className="delete-channel-warning"><TriangleAlert size={20} /><div><strong>这会永久删除整条 API 渠道</strong><span>加密保存的 API Key，以及该渠道下的全部模型路由都会一并删除；历史用量记录仍会保留。</span></div></div>{deleteChannel ? <div className="delete-channel-summary"><ProviderLogo provider={deleteChannel.provider_type} size={20} /><span><strong>{deleteChannel.name}</strong><small>{presets[deleteChannel.provider_type]?.label} · {(deleteChannel.deployments ?? []).length} 个模型部署</small></span></div> : null}<div className="dialog-actions"><Button variant="secondary" disabled={deleteMutation.isPending} onClick={() => setDeleteChannel(null)}>取消</Button><Button variant="danger" disabled={deleteMutation.isPending} onClick={() => deleteChannel && deleteMutation.mutate(deleteChannel.id)}>{deleteMutation.isPending ? '删除中…' : '确认删除渠道'}</Button></div></div></Dialog>
   </>;
 }
