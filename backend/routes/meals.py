@@ -48,16 +48,49 @@ def meal_trend():
     for row in meal_repo.trend_items(user_id, *bounds):
         groups[to_local_date(row["eaten_at"], tz)].append(row)
 
+    def summarize(totals: dict[str, float]) -> dict[str, float]:
+        return {k: round(totals[k], 2) for k in ("calories", "protein", "fat", "carbs")}
+
     days = []
     for offset in range(7):
         day = start + timedelta(days=offset)
         items = groups[day]
         totals = sum_nutrition(items)
+        meals_by_id: dict[int, dict] = {}
+        for item in items:
+            meal_id = item["meal_id"]
+            eaten_at = item["eaten_at"]
+            meal = meals_by_id.setdefault(
+                meal_id,
+                {
+                    "meal_id": meal_id,
+                    "meal_type": item.get("meal_type") or "snack",
+                    "eaten_at": eaten_at.isoformat(),
+                    "local_time": eaten_at.astimezone(tz).strftime("%H:%M"),
+                    "note": item.get("note"),
+                    "items": [],
+                },
+            )
+            weight_g = item.get("weight_g")
+            meal["items"].append(
+                {
+                    "food_name": item.get("food_name"),
+                    "food_category": item.get("food_category"),
+                    "weight_g": float(weight_g) if weight_g is not None else None,
+                    "source": item.get("source"),
+                    "nutrition": item.get("nutrition") or {},
+                }
+            )
+        records = []
+        for meal in sorted(meals_by_id.values(), key=lambda entry: (entry["eaten_at"], entry["meal_id"])):
+            meal_totals = sum_nutrition(meal["items"])
+            meal["totals"] = summarize(meal_totals)
+            records.append(meal)
         days.append({
             "date": day.isoformat(),
-            "meals": len({item["meal_id"] for item in items}),
-            "totals": {k: round(totals[k], 2) for k in ("calories", "protein", "fat", "carbs")}
-            if items else None,
+            "meals": len(meals_by_id),
+            "totals": summarize(totals) if items else None,
+            "records": records,
         })
     return jsonify({"days": days})
 

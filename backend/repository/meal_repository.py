@@ -15,9 +15,11 @@ class MealRepository:
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT m.id AS meal_id, m.eaten_at, i.weight_g, i.nutrition
+                SELECT m.id AS meal_id, m.meal_type, m.eaten_at, m.note,
+                       i.food_name, i.food_category, i.weight_g, i.source, i.nutrition
                 FROM meals m JOIN meal_items i ON i.meal_id = m.id
                 WHERE m.user_id = %s AND m.eaten_at >= %s AND m.eaten_at < %s
+                ORDER BY m.eaten_at ASC, m.id ASC, i.id ASC
                 """,
                 (user_id, start, stop),
             )
