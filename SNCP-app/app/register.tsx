@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { JournalInput } from '@/components/journal-input';
-import { LinkAction, Page, Primary, Reveal } from '@/components/journal';
+import { LinkAction, Page, Primary, Reveal, Tap } from '@/components/journal';
+import { butterHatch } from '@/constants/tokens';
 import { Sketch } from '@/components/journal-art';
 import { useJournal } from '@/hooks/use-journal';
 import { getApiBaseUrl } from '@/services/api';
@@ -16,6 +17,7 @@ export default function RegisterScreen() {
   const { height, width } = useWindowDimensions();
   const [phone, setPhone] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [gender, setGender] = useState<string>();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,6 +41,7 @@ export default function RegisterScreen() {
         body: JSON.stringify({
           phone: phone.trim(),
           password,
+          gender,
           display_name: displayName.trim() || undefined,
         }),
       });
@@ -63,7 +66,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <Page contentStyle={{ justifyContent: 'center', paddingHorizontal: 26, gap: 20 }}>
+    <Page contentStyle={{ justifyContent: 'center', paddingHorizontal: 26, gap: 16 }}>
       <View style={{ gap: 6 }}>
         <Text style={s.meta}>拧心食伴</Text>
         <Text style={[s.title, { fontSize: 40 }]}>注册新账号</Text>
@@ -113,6 +116,26 @@ export default function RegisterScreen() {
             if (!isSubmitting) void handleRegister();
           }}
         />
+      </View>
+      <View style={[s.between, { flexWrap: 'wrap' }]}>
+        <Text style={s.heading}>性别<Text style={s.meta}>（选填）</Text></Text>
+        <View style={s.row}>
+          {['男', '女', '其他'].map(option => (
+            <Tap
+              key={option}
+              accessibilityState={{ selected: gender === option }}
+              disabled={isSubmitting}
+              style={{
+                backgroundColor: gender === option ? butterHatch.colors.butter : c.sticker,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                borderRadius: butterHatch.radius.pill,
+              }}
+              onPress={() => setGender(gender === option ? undefined : option)}>
+              <Text style={[s.text, gender === option && { color: butterHatch.colors.ink }]}>{option}</Text>
+            </Tap>
+          ))}
+        </View>
       </View>
       {!!error && (
         <Text accessibilityRole="alert" style={s.error}>

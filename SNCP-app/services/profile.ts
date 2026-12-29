@@ -1,3 +1,4 @@
+import { getUserProfileRaw, setUserProfileRaw } from '@/storage/auth-storage';
 import { buildAuthHeaders, getApiBaseUrl } from '@/services/api';
 import type { HealthProfile } from '@/types/profile';
 
@@ -26,5 +27,19 @@ export async function updateProfile(payload: HealthProfile, token: string) {
   if (!resp.ok) {
     throw new Error('更新档案失败');
   }
-  return (await resp.json()) as { profile: HealthProfile };
+  const result = (await resp.json()) as { profile: HealthProfile & { user_id?: string }; avatar_url?: string };
+  if (result.avatar_url) {
+    const raw = await getUserProfileRaw();
+    if (!raw) return result;
+    let account;
+    try {
+      account = JSON.parse(raw);
+    } catch {
+      return result;
+    }
+    if (account?.id && account.id === result.profile.user_id) {
+      await setUserProfileRaw(JSON.stringify({ ...account, avatar_url: result.avatar_url }));
+    }
+  }
+  return result;
 }
