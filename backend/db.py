@@ -205,7 +205,6 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS ai_channels (
             id BIGSERIAL PRIMARY KEY,
             name TEXT NOT NULL,
-            pool_kind TEXT NOT NULL,
             provider_type TEXT NOT NULL,
             base_url TEXT NOT NULL,
             credential_ciphertext BYTEA,
@@ -219,19 +218,24 @@ def init_db() -> None:
             created_by UUID REFERENCES users(id) ON DELETE SET NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            UNIQUE(name, pool_kind),
-            CHECK (pool_kind IN ('text', 'vision', 'embedding')),
             CHECK (provider_type IN ('zhipu', 'minimax', 'deepseek', 'openai', 'openai_compatible')),
             CHECK (status IN ('untested', 'healthy', 'degraded', 'disabled'))
         );
         """,
+        # 旧库统一渠道迁移：渠道不再区分号池类型，先清理旧约束与旧列，再按名称建立唯一索引。
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_name_pool_kind_key;",
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_name_key;",
+        "DROP INDEX IF EXISTS ai_channels_name_pool_kind_key;",
+        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_pool_kind_check;",
+        "ALTER TABLE ai_channels DROP COLUMN IF EXISTS pool_kind;",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ai_channels_name_uidx ON ai_channels(name);",
         """
         CREATE TABLE IF NOT EXISTS ai_deployments (
             id BIGSERIAL PRIMARY KEY,
             channel_id BIGINT NOT NULL REFERENCES ai_channels(id) ON DELETE CASCADE,
-            pool_kind TEXT NOT NULL,
             upstream_model TEXT NOT NULL,
             display_name TEXT NOT NULL,
+            capabilities TEXT[] NOT NULL DEFAULT ARRAY['text']::text[],
             enabled BOOLEAN NOT NULL DEFAULT true,
             priority INT NOT NULL DEFAULT 100,
             weight INT NOT NULL DEFAULT 100,
@@ -245,45 +249,51 @@ def init_db() -> None:
             last_success_at TIMESTAMPTZ,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            UNIQUE(channel_id, pool_kind, upstream_model),
-            CHECK (pool_kind IN ('text', 'vision', 'embedding')),
+            CONSTRAINT ai_deployments_capabilities_check CHECK (
+                cardinality(capabilities) > 0
+                AND capabilities <@ ARRAY['text', 'vision', 'embedding']::text[]
+            ),
             CHECK (weight > 0),
             CHECK (timeout_seconds BETWEEN 3 AND 300),
             CHECK (max_retries BETWEEN 0 AND 5),
             CHECK (cooldown_seconds BETWEEN 5 AND 3600)
         );
         """,
-        "ALTER TABLE ai_channels ADD COLUMN IF NOT EXISTS pool_kind TEXT;",
+        # 旧库先补齐能力列，再把旧 pool_kind 数据迁入 capabilities，最后清理旧列、约束与索引。
+        "ALTER TABLE ai_deployments ADD COLUMN IF NOT EXISTS capabilities TEXT[] NOT NULL DEFAULT ARRAY['text']::text[];",
         """
-        UPDATE ai_channels c
-        SET pool_kind = COALESCE(
-            (
-                SELECT CASE
-                    WHEN bool_or(d.pool_kind = 'text') THEN 'text'
-                    WHEN bool_or(d.pool_kind = 'vision') THEN 'vision'
-                    ELSE NULL
-                END
-                FROM ai_deployments d
-                WHERE d.channel_id = c.id
-            ),
-            'text'
-        )
-        WHERE c.pool_kind IS NULL;
+        DO $$
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'ai_deployments'
+                  AND column_name = 'pool_kind'
+            ) THEN
+                UPDATE ai_deployments
+                SET capabilities = CASE
+                    WHEN pool_kind = 'vision' THEN ARRAY['vision']::text[]
+                    WHEN pool_kind = 'embedding' THEN ARRAY['embedding']::text[]
+                    ELSE ARRAY['text']::text[]
+                END;
+            END IF;
+        END $$;
         """,
-        "ALTER TABLE ai_channels ALTER COLUMN pool_kind SET NOT NULL;",
-        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_name_key;",
-        "CREATE UNIQUE INDEX IF NOT EXISTS ai_channels_name_pool_kind_key ON ai_channels(name, pool_kind);",
-        "ALTER TABLE ai_channels DROP CONSTRAINT IF EXISTS ai_channels_pool_kind_check;",
-        """
-        ALTER TABLE ai_channels
-        ADD CONSTRAINT ai_channels_pool_kind_check CHECK (pool_kind IN ('text', 'vision', 'embedding'));
-        """,
+        "ALTER TABLE ai_deployments DROP CONSTRAINT IF EXISTS ai_deployments_channel_id_pool_kind_upstream_model_key;",
+        "DROP INDEX IF EXISTS ai_deployments_channel_id_pool_kind_upstream_model_key;",
         "ALTER TABLE ai_deployments DROP CONSTRAINT IF EXISTS ai_deployments_pool_kind_check;",
+        "DROP INDEX IF EXISTS ai_deployments_pool_idx;",
+        "ALTER TABLE ai_deployments DROP COLUMN IF EXISTS pool_kind;",
+        "ALTER TABLE ai_deployments DROP CONSTRAINT IF EXISTS ai_deployments_capabilities_check;",
         """
         ALTER TABLE ai_deployments
-        ADD CONSTRAINT ai_deployments_pool_kind_check CHECK (pool_kind IN ('text', 'vision', 'embedding'));
+        ADD CONSTRAINT ai_deployments_capabilities_check CHECK (
+            cardinality(capabilities) > 0
+            AND capabilities <@ ARRAY['text', 'vision', 'embedding']::text[]
+        );
         """,
-        "CREATE INDEX IF NOT EXISTS ai_deployments_pool_idx ON ai_deployments(pool_kind, enabled, priority);",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ai_deployments_channel_model_uidx ON ai_deployments(channel_id, upstream_model);",
+        "CREATE INDEX IF NOT EXISTS ai_deployments_capabilities_gin_idx ON ai_deployments USING GIN (capabilities);",
         """
         CREATE TABLE IF NOT EXISTS ai_gateway_attempts (
             id BIGSERIAL PRIMARY KEY,

@@ -369,7 +369,7 @@ class AdminDashboardRepository:
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT d.pool_kind, d.upstream_model, d.display_name, d.priority, d.weight,
+                SELECT d.capabilities, d.upstream_model, d.display_name, d.priority, d.weight,
                        d.cooldown_until, c.id AS channel_id, c.name AS channel_name,
                        c.provider_type, c.status AS channel_status
                 FROM ai_deployments d
@@ -377,31 +377,35 @@ class AdminDashboardRepository:
                 WHERE d.enabled AND c.enabled
                   AND c.credential_ciphertext IS NOT NULL
                   AND c.credential_nonce IS NOT NULL
-                ORDER BY d.pool_kind, d.priority, d.weight DESC, d.id
+                ORDER BY d.priority, d.weight DESC, d.id
                 """
             )
             rows = cur.fetchall()
 
         now = datetime.now(timezone.utc)
         for row in rows:
-            pool_kind = str(row.get("pool_kind") or "")
-            kind = "image" if pool_kind == "vision" else "text" if pool_kind == "text" else ""
-            if not kind:
+            capabilities = {
+                str(item).strip().lower()
+                for item in (row.get("capabilities") or [])
+                if str(item).strip()
+            }
+            kinds = [kind for kind, capability in (("text", "text"), ("image", "vision")) if capability in capabilities]
+            if not kinds:
                 continue
             cooldown_until = row.get("cooldown_until")
             cooling_down = bool(cooldown_until and cooldown_until > now)
-            routes[kind].append(
-                {
-                    "channel_id": int(row["channel_id"]),
-                    "channel_name": str(row.get("channel_name") or ""),
-                    "provider_type": str(row.get("provider_type") or ""),
-                    "upstream_model": str(row.get("upstream_model") or ""),
-                    "display_name": str(row.get("display_name") or row.get("upstream_model") or ""),
-                    "priority": int(row.get("priority") or 100),
-                    "weight": int(row.get("weight") or 100),
-                    "status": "cooldown" if cooling_down else str(row.get("channel_status") or "untested"),
-                }
-            )
+            record = {
+                "channel_id": int(row["channel_id"]),
+                "channel_name": str(row.get("channel_name") or ""),
+                "provider_type": str(row.get("provider_type") or ""),
+                "upstream_model": str(row.get("upstream_model") or ""),
+                "display_name": str(row.get("display_name") or row.get("upstream_model") or ""),
+                "priority": int(row.get("priority") or 100),
+                "weight": int(row.get("weight") or 100),
+                "status": "cooldown" if cooling_down else str(row.get("channel_status") or "untested"),
+            }
+            for kind in kinds:
+                routes[kind].append({**record})
         return routes
 
     def _count_total_users(self) -> int:

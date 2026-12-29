@@ -160,7 +160,7 @@ uv run python scripts/migrate_zhipu_to_ai_pool.py
 uv run python scripts/migrate_zhipu_to_ai_pool.py --apply
 ```
 
-后台的“AI 号池”页面支持智谱 GLM、MiniMax、DeepSeek、OpenAI 与任意 OpenAI 兼容渠道。先录入渠道和模型并完成测试，再把 `AI_ROUTER_MODE` 切为 `pool`；需要回滚时改回 `legacy`，数据库号池配置不会丢失。
+后台的“AI 号池”页面支持智谱 GLM、MiniMax、DeepSeek、OpenAI 与任意 OpenAI 兼容渠道。渠道不再区分号池类型，模型部署通过 `capabilities`（`text`、`vision`、`embedding`）声明能力，同一部署可同时服务文本与视觉路由；部署通过 `PUT /api/admin/ai/channels/<channel_id>/deployments` 按渠道整体保存，`POST /api/admin/ai/channels/test-all` 可用可选的 `capability` 过滤测试范围。先录入渠道和模型并完成测试，再把 `AI_ROUTER_MODE` 切为 `pool`；需要回滚时改回 `legacy`，数据库号池配置不会丢失。
 
 ## 新人最该先看哪些文件
 

@@ -371,6 +371,25 @@ def rotate_ai_channel_credential(channel_id: int):
     return jsonify({"updated": True}), 200
 
 
+@bp.route("/ai/channels/<int:channel_id>/deployments", methods=["PUT"])
+@admin_required
+def save_ai_channel_deployments(channel_id: int):
+    check_admin_origin(config)
+    try:
+        ai_channel_service.save_channel_deployments(
+            channel_id,
+            (request.get_json(silent=True) or {}).get("deployments"),
+            get_request_user_id(request),
+        )
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"保存模型部署失败: {exc}"}), 500
+    return jsonify({"updated": True}), 200
+
+
 @bp.route("/ai/channels/<int:channel_id>/test", methods=["POST"])
 @admin_required
 def test_ai_channel(channel_id: int):
@@ -407,33 +426,12 @@ def test_all_ai_channels():
     check_admin_origin(config)
     try:
         data = request.get_json(silent=True) or {}
-        result = ai_channel_service.test_all_channels(data.get("pool_kind"))
+        result = ai_channel_service.test_all_channels(data.get("capability"))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception as exc:
         return jsonify({"error": f"批量测试失败: {exc}"}), 500
     return jsonify(result), 200
-
-
-@bp.route("/ai/pools/<pool_kind>", methods=["PUT"])
-@admin_required
-def save_ai_pool(pool_kind: str):
-    check_admin_origin(config)
-    try:
-        ai_channel_service.save_pool(pool_kind, (request.get_json(silent=True) or {}).get("deployments"), get_request_user_id(request))
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"updated": True}), 200
-
-
-@bp.route("/ai/pools/<pool_kind>", methods=["GET"])
-@admin_required
-def get_ai_pool(pool_kind: str):
-    if pool_kind not in {"text", "vision", "embedding"}:
-        return jsonify({"error": "pool_kind 仅支持 text、vision 或 embedding"}), 400
-    channels = ai_channel_service.overview()["channels"]
-    deployments = [item for channel in channels for item in channel["deployments"] if item["pool_kind"] == pool_kind]
-    return jsonify({"pool_kind": pool_kind, "deployments": deployments}), 200
 
 
 @bp.route("/ai/usage", methods=["GET"])

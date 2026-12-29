@@ -15,12 +15,13 @@ class AiPoolRepository:
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT c.id, c.name, c.pool_kind, c.provider_type, c.base_url, c.credential_last4,
+                SELECT c.id, c.name, c.provider_type, c.base_url, c.credential_last4,
                        c.enabled, c.status, c.last_error, c.last_tested_at,
                        c.created_at, c.updated_at,
                        COALESCE(jsonb_agg(jsonb_build_object(
-                           'id', d.id, 'channel_id', d.channel_id, 'pool_kind', d.pool_kind,
+                           'id', d.id, 'channel_id', d.channel_id,
                            'upstream_model', d.upstream_model, 'display_name', d.display_name,
+                           'capabilities', d.capabilities,
                            'enabled', d.enabled, 'priority', d.priority, 'weight', d.weight,
                            'timeout_seconds', d.timeout_seconds, 'max_retries', d.max_retries,
                            'cooldown_seconds', d.cooldown_seconds,
@@ -28,7 +29,7 @@ class AiPoolRepository:
                            'cooldown_until', d.cooldown_until,
                            'consecutive_failures', d.consecutive_failures,
                            'last_error', d.last_error, 'last_success_at', d.last_success_at
-                       ) ORDER BY d.pool_kind, d.priority, d.id)
+                       ) ORDER BY d.priority, d.id)
                        FILTER (WHERE d.id IS NOT NULL), '[]'::jsonb) AS deployments
                 FROM ai_channels c
                 LEFT JOIN ai_deployments d ON d.channel_id = c.id
@@ -49,18 +50,18 @@ class AiPoolRepository:
             try:
                 cur.execute(
                     """
-                    INSERT INTO ai_channels (name, pool_kind, provider_type, base_url, enabled, created_by)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO ai_channels (name, provider_type, base_url, enabled, created_by)
+                    VALUES (%s, %s, %s, %s, %s)
                     RETURNING *
                     """,
                     (
-                        payload["name"], payload["pool_kind"], payload["provider_type"],
+                        payload["name"], payload["provider_type"],
                         payload["base_url"], payload.get("enabled", True), actor_user_id,
                     ),
                 )
             except UniqueViolation as exc:
                 conn.rollback()
-                raise ValueError("当前类型下已存在同名渠道，请继续配置已有渠道") from exc
+                raise ValueError("同名渠道已存在，请继续配置已有渠道") from exc
             row = dict(cur.fetchone())
             self._audit(
                 cur,
@@ -68,7 +69,7 @@ class AiPoolRepository:
                 "ai.channel.create",
                 "ai_channel",
                 row["id"],
-                {"name": row["name"], "pool_kind": row["pool_kind"]},
+                {"name": row["name"], "provider_type": row["provider_type"]},
             )
             conn.commit()
             return row
@@ -114,7 +115,7 @@ class AiPoolRepository:
                 cur.execute(f"UPDATE ai_channels SET {', '.join(fields)}, updated_at = now() WHERE id = %s", values)
             except UniqueViolation as exc:
                 conn.rollback()
-                raise ValueError("当前类型下的渠道名称已被占用") from exc
+                raise ValueError("同名渠道已存在") from exc
             updated = cur.rowcount > 0
             if updated:
                 self._audit(cur, actor_user_id, "ai.channel.update", "ai_channel", channel_id, {"fields": list(payload)})
@@ -194,58 +195,86 @@ class AiPoolRepository:
             conn.commit()
             return updated
 
-    def replace_pool(self, pool_kind: str, deployments: list[dict[str, Any]], actor_user_id: UUID | None) -> None:
-        ids = [int(item["id"]) for item in deployments if item.get("id")]
-        channel_ids = sorted({int(item["channel_id"]) for item in deployments})
+    def replace_channel_deployments(
+        self,
+        channel_id: int,
+        deployments: list[dict[str, Any]],
+        actor_user_id: UUID | None,
+    ) -> None:
+        """按渠道整体替换模型部署：删除未提交部署，插入新部署并更新已有部署。"""
+        submitted_ids = [int(item["id"]) for item in deployments if item.get("id")]
         with db_session() as conn, conn.cursor() as cur:
-            if channel_ids:
-                cur.execute("SELECT id, pool_kind FROM ai_channels WHERE id = ANY(%s)", (channel_ids,))
-                channel_kinds = {int(row["id"]): row["pool_kind"] for row in cur.fetchall()}
-                invalid = [channel_id for channel_id in channel_ids if channel_kinds.get(channel_id) != pool_kind]
-                if invalid:
-                    raise ValueError("模型只能导入与渠道类型一致的号池")
-            if ids:
-                cur.execute("DELETE FROM ai_deployments WHERE pool_kind = %s AND NOT (id = ANY(%s))", (pool_kind, ids))
+            if submitted_ids:
+                cur.execute(
+                    "DELETE FROM ai_deployments WHERE channel_id = %s AND NOT (id = ANY(%s))",
+                    (channel_id, submitted_ids),
+                )
             else:
-                cur.execute("DELETE FROM ai_deployments WHERE pool_kind = %s", (pool_kind,))
+                cur.execute("DELETE FROM ai_deployments WHERE channel_id = %s", (channel_id,))
             for item in deployments:
                 values = (
-                    int(item["channel_id"]), pool_kind, item["upstream_model"], item.get("display_name") or item["upstream_model"],
-                    bool(item.get("enabled", True)), int(item.get("priority", 100)), int(item.get("weight", 100)),
-                    int(item.get("timeout_seconds", 60)), int(item.get("max_retries", 1)), int(item.get("cooldown_seconds", 60)),
+                    channel_id,
+                    item["upstream_model"],
+                    item.get("display_name") or item["upstream_model"],
+                    list(item.get("capabilities") or []),
+                    bool(item.get("enabled", True)),
+                    int(item.get("priority", 100)),
+                    int(item.get("weight", 100)),
+                    int(item.get("timeout_seconds", 60)),
+                    int(item.get("max_retries", 1)),
+                    int(item.get("cooldown_seconds", 60)),
                     item.get("monthly_token_quota"),
                 )
                 if item.get("id"):
                     cur.execute(
                         """
-                        UPDATE ai_deployments SET channel_id=%s, pool_kind=%s, upstream_model=%s,
-                            display_name=%s, enabled=%s, priority=%s, weight=%s, timeout_seconds=%s,
+                        UPDATE ai_deployments SET upstream_model=%s, display_name=%s,
+                            capabilities=%s, enabled=%s, priority=%s, weight=%s, timeout_seconds=%s,
                             max_retries=%s, cooldown_seconds=%s, monthly_token_quota=%s, updated_at=now()
-                        WHERE id=%s
+                        WHERE id=%s AND channel_id=%s
                         """,
-                        (*values, int(item["id"])),
+                        (*values[1:], int(item["id"]), channel_id),
                     )
+                    if cur.rowcount == 0:
+                        conn.rollback()
+                        raise ValueError("部署不存在或不属于当前渠道")
                 else:
                     cur.execute(
                         """
                         INSERT INTO ai_deployments (
-                            channel_id, pool_kind, upstream_model, display_name, enabled, priority,
+                            channel_id, upstream_model, display_name, capabilities, enabled, priority,
                             weight, timeout_seconds, max_retries, cooldown_seconds, monthly_token_quota
                         ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                        ON CONFLICT (channel_id, pool_kind, upstream_model) DO UPDATE SET
-                            display_name=EXCLUDED.display_name, enabled=EXCLUDED.enabled,
-                            priority=EXCLUDED.priority, weight=EXCLUDED.weight,
+                        ON CONFLICT (channel_id, upstream_model) DO UPDATE SET
+                            display_name=EXCLUDED.display_name, capabilities=EXCLUDED.capabilities,
+                            enabled=EXCLUDED.enabled, priority=EXCLUDED.priority, weight=EXCLUDED.weight,
                             timeout_seconds=EXCLUDED.timeout_seconds, max_retries=EXCLUDED.max_retries,
                             cooldown_seconds=EXCLUDED.cooldown_seconds,
                             monthly_token_quota=EXCLUDED.monthly_token_quota, updated_at=now()
                         """,
                         values,
                     )
-            self._audit(cur, actor_user_id, "ai.pool.replace", "ai_pool", pool_kind, {"deployments": len(deployments)})
+            self._audit(
+                cur,
+                actor_user_id,
+                "ai.channel.deployments.replace",
+                "ai_channel",
+                channel_id,
+                {
+                    "deployments": len(deployments),
+                    "capabilities": [
+                        {
+                            "upstream_model": item["upstream_model"],
+                            "capabilities": list(item.get("capabilities") or []),
+                        }
+                        for item in deployments
+                    ],
+                },
+            )
             conn.commit()
 
-    def get_candidates(self, pool_kind: str) -> list[dict[str, Any]]:
-        usage_kind = "image" if pool_kind == "vision" else "text"
+    def get_candidates(self, capability: str) -> list[dict[str, Any]]:
+        usage_kind = "image" if capability == "vision" else "text"
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
@@ -260,13 +289,13 @@ class AiPoolRepository:
                     WHERE l.deployment_id = d.id AND l.model_kind = %s
                       AND l.created_at >= date_trunc('month', now())
                 ) u ON true
-                WHERE d.pool_kind = %s AND d.enabled AND c.enabled
+                WHERE d.capabilities @> ARRAY[%s]::text[] AND d.enabled AND c.enabled
                   AND (d.cooldown_until IS NULL OR d.cooldown_until <= now())
                   AND (d.monthly_token_quota IS NULL OR COALESCE(u.tokens_used, 0) < d.monthly_token_quota)
                   AND c.credential_ciphertext IS NOT NULL AND c.credential_nonce IS NOT NULL
                 ORDER BY d.priority, d.id
                 """,
-                (usage_kind, pool_kind),
+                (usage_kind, capability),
             )
             return [dict(row) for row in cur.fetchall()]
 
@@ -279,7 +308,7 @@ class AiPoolRepository:
                 FROM ai_deployments d JOIN ai_channels c ON c.id = d.channel_id
                 WHERE c.id = %s AND d.enabled
                   AND c.credential_ciphertext IS NOT NULL AND c.credential_nonce IS NOT NULL
-                ORDER BY d.pool_kind, d.priority, d.id
+                ORDER BY d.priority, d.id
                 """,
                 (channel_id,),
             )

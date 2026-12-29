@@ -37,7 +37,7 @@ PROVIDER_MODEL_CATALOG = {
         {"id": "MiniMax-VL-01", "owned_by": "minimax", "capabilities": ["vision"]},
     ],
     "deepseek": [
-        {"id": "deepseek-v4-flash", "owned_by": "deepseek", "capabilities": ["text"]},
+        {"id": "deepseek-flash", "owned_by": "deepseek", "capabilities": ["text", "vision"]},
         {"id": "deepseek-v4-pro", "owned_by": "deepseek", "capabilities": ["text"]},
     ],
     "openai": [
@@ -56,10 +56,24 @@ class AiChannelService:
         self.credentials = AiCredentialService(self.config.ai_channel_master_key)
 
     def overview(self) -> dict[str, Any]:
-        channels = self.repository.list_channels()
-        for channel in channels:
-            channel["credential_masked"] = self.credentials.mask(channel.pop("credential_last4", None))
-            channel["has_credential"] = bool(channel["credential_masked"])
+        channels = []
+        for channel in self.repository.list_channels():
+            credential_masked = self.credentials.mask(channel.get("credential_last4"))
+            channels.append(
+                {
+                    "id": channel["id"],
+                    "name": channel["name"],
+                    "provider_type": channel["provider_type"],
+                    "base_url": channel["base_url"],
+                    "credential_masked": credential_masked,
+                    "has_credential": bool(credential_masked),
+                    "enabled": channel["enabled"],
+                    "status": channel["status"],
+                    "last_error": channel.get("last_error"),
+                    "last_tested_at": channel.get("last_tested_at"),
+                    "deployments": channel.get("deployments") or [],
+                }
+            )
         return {
             "router_mode": self.config.ai_router_mode,
             "master_key_configured": self.credentials.configured,
@@ -117,13 +131,21 @@ class AiChannelService:
         encrypted = self.credentials.encrypt(channel_id, channel["provider_type"], credential)
         self.repository.save_credential(channel_id, *encrypted, actor_user_id)
 
-    def save_pool(self, pool_kind: str, deployments: Any, actor_user_id: UUID | None) -> None:
-        if pool_kind not in {"text", "vision", "embedding"}:
-            raise ValueError("pool_kind 仅支持 text、vision 或 embedding")
+    def save_channel_deployments(
+        self,
+        channel_id: int,
+        deployments: Any,
+        actor_user_id: UUID | None,
+    ) -> None:
         if not isinstance(deployments, list):
             raise ValueError("deployments 必须是数组")
-        normalized = [self._deployment_payload(item) for item in deployments]
-        self.repository.replace_pool(pool_kind, normalized, actor_user_id)
+        if not self.repository.get_channel_secret(channel_id):
+            raise LookupError("渠道不存在")
+        normalized = [self._deployment_payload(item, channel_id=channel_id) for item in deployments]
+        models = [item["upstream_model"] for item in normalized]
+        if len(models) != len(set(models)):
+            raise ValueError("同一渠道下模型标识不能重复")
+        self.repository.replace_channel_deployments(channel_id, normalized, actor_user_id)
 
     def test_channel(self, channel_id: int, deployment_id: int | None = None) -> dict[str, Any]:
         candidates = self.repository.get_test_candidates(channel_id)
@@ -132,9 +154,10 @@ class AiChannelService:
         if not candidates:
             raise ValueError("该渠道没有可测试的启用部署，或密钥尚未配置")
         candidate = candidates[0]
+        capability = self._probe_capability(candidate.get("capabilities"))
         gateway = AiGatewayService(self.config, self.repository, self.credentials)
         try:
-            result = gateway.test_deployment(candidate, candidate["pool_kind"])
+            result = gateway.test_deployment(candidate, capability)
             self.repository.mark_attempt(
                 "admin-test", int(candidate["id"]), channel_id,
                 success=True, latency_ms=result["latency_ms"], status_code=result["status_code"],
@@ -148,9 +171,9 @@ class AiChannelService:
             )
             raise
 
-    def test_all_channels(self, pool_kind: str | None = None) -> dict[str, Any]:
-        if pool_kind not in {None, "text", "vision", "embedding"}:
-            raise ValueError("pool_kind 仅支持 text、vision 或 embedding")
+    def test_all_channels(self, capability: str | None = None) -> dict[str, Any]:
+        if capability not in {None, "text", "vision", "embedding"}:
+            raise ValueError("capability 仅支持 text、vision 或 embedding")
         channels = self.overview()["channels"]
         results: list[dict[str, Any]] = []
         passed = 0
@@ -161,9 +184,10 @@ class AiChannelService:
                 continue
             deployments = [
                 item for item in channel["deployments"]
-                if item["enabled"] and (pool_kind is None or item["pool_kind"] == pool_kind)
+                if item["enabled"]
+                and (capability is None or capability in (item.get("capabilities") or []))
             ]
-            if pool_kind is not None and not deployments:
+            if capability is not None and not deployments:
                 continue
             channel_results: list[dict[str, Any]] = []
             channel_errors: list[str] = []
@@ -174,13 +198,14 @@ class AiChannelService:
                 failed += 1
             else:
                 for deployment in deployments:
+                    deployment_capabilities = list(deployment.get("capabilities") or [])
                     try:
                         test_result = self.test_channel(int(channel["id"]), int(deployment["id"]))
                         channel_results.append(
                             {
                                 "deployment_id": int(deployment["id"]),
                                 "model": deployment["upstream_model"],
-                                "pool_kind": deployment["pool_kind"],
+                                "capabilities": deployment_capabilities,
                                 "ok": True,
                                 "latency_ms": int(test_result["latency_ms"]),
                             }
@@ -193,7 +218,7 @@ class AiChannelService:
                             {
                                 "deployment_id": int(deployment["id"]),
                                 "model": deployment["upstream_model"],
-                                "pool_kind": deployment["pool_kind"],
+                                "capabilities": deployment_capabilities,
                                 "ok": False,
                                 "error": message,
                             }
@@ -271,11 +296,23 @@ class AiChannelService:
     @staticmethod
     def _infer_capabilities(model_id: str) -> list[str]:
         normalized = model_id.lower()
-        vision_markers = ("vision", "-vl", "_vl", "4v", "4.6v", "ocr", "image")
         embedding_markers = ("embedding", "embed", "bge", "text-embed")
         if any(marker in normalized for marker in embedding_markers):
             return ["embedding"]
+        # 这些 DeepSeek 模型原生同时支持文本与图像理解，需作为双能力部署参与路由。
+        if normalized in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp"}:
+            return ["text", "vision"]
+        vision_markers = ("vision", "-vl", "_vl", "4v", "4.6v", "ocr", "image")
         return ["vision"] if any(marker in normalized for marker in vision_markers) else ["text"]
+
+    @staticmethod
+    def _probe_capability(capabilities: Any) -> str:
+        capability_set = {str(item).strip().lower() for item in (capabilities or []) if str(item).strip()}
+        if capability_set and capability_set == {"embedding"}:
+            return "embedding"
+        if "vision" in capability_set:
+            return "vision"
+        return "text"
 
     @staticmethod
     def _channel_payload(payload: dict[str, Any], *, creating: bool) -> dict[str, Any]:
@@ -289,13 +326,8 @@ class AiChannelService:
             if provider not in PROVIDER_PRESETS:
                 raise ValueError("不支持的供应商类型")
             result["provider_type"] = provider
-        if creating:
-            pool_kind = str(payload.get("pool_kind") or "").strip().lower()
-            if pool_kind not in {"text", "vision", "embedding"}:
-                raise ValueError("创建渠道时必须指定 text、vision 或 embedding 类型")
-            result["pool_kind"] = pool_kind
-        elif "pool_kind" in payload:
-            raise ValueError("渠道类型创建后不可修改，请新建对应类型的渠道")
+        if "pool_kind" in payload:
+            raise ValueError("渠道不再区分号池类型，请通过模型部署的 capabilities 配置能力")
         if creating or "base_url" in payload:
             provider = result.get("provider_type") or str(payload.get("provider_type") or "")
             default_url = PROVIDER_PRESETS.get(provider, {}).get("base_url") or ""
@@ -308,18 +340,34 @@ class AiChannelService:
         return result
 
     @staticmethod
-    def _deployment_payload(payload: Any) -> dict[str, Any]:
+    def _deployment_payload(payload: Any, *, channel_id: int | None = None) -> dict[str, Any]:
         if not isinstance(payload, dict):
             raise ValueError("部署配置格式错误")
         model = str(payload.get("upstream_model") or "").strip()
         if not model:
             raise ValueError("模型标识不能为空")
+        raw_capabilities = payload.get("capabilities")
+        if not isinstance(raw_capabilities, list) or not raw_capabilities:
+            raise ValueError("模型能力 capabilities 必须是非空数组")
+        capabilities: list[str] = []
+        for item in raw_capabilities:
+            capability = str(item or "").strip().lower()
+            if capability not in {"text", "vision", "embedding"}:
+                raise ValueError("模型能力仅支持 text、vision 或 embedding")
+            if capability not in capabilities:
+                capabilities.append(capability)
+        payload_channel_id = payload.get("channel_id")
+        if channel_id is not None and payload_channel_id not in (None, "", 0):
+            if int(payload_channel_id) != int(channel_id):
+                raise ValueError("模型部署必须属于当前渠道")
+        resolved_channel_id = int(channel_id if channel_id is not None else (payload_channel_id or 0))
         quota = payload.get("monthly_token_quota")
         normalized = {
             "id": payload.get("id"),
-            "channel_id": int(payload.get("channel_id") or 0),
+            "channel_id": resolved_channel_id,
             "upstream_model": model,
             "display_name": str(payload.get("display_name") or model).strip(),
+            "capabilities": capabilities,
             "enabled": bool(payload.get("enabled", True)),
             "priority": max(int(payload.get("priority") or 100), 1),
             "weight": max(int(payload.get("weight") or 100), 1),

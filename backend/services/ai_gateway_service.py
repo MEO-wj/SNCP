@@ -91,7 +91,9 @@ class AiGatewayService:
                         latency_ms=latency_ms,
                         status_code=status_code,
                     )
-                    parsed["_meta_ai"] = self._build_meta(candidate, data.get("usage"), request_id, latency_ms)
+                    parsed["_meta_ai"] = self._build_meta(
+                        candidate, data.get("usage"), request_id, latency_ms, pool_kind
+                    )
                     return parsed
                 except Exception as exc:
                     latency_ms = int((time.monotonic() - started) * 1000)
@@ -199,8 +201,8 @@ class AiGatewayService:
         normalized = base_url.rstrip("/")
         return normalized if normalized.endswith("/embeddings") else f"{normalized}/embeddings"
 
-    def test_deployment(self, deployment: dict[str, Any], pool_kind: str) -> dict[str, Any]:
-        if pool_kind == "embedding":
+    def test_deployment(self, deployment: dict[str, Any], capability: str) -> dict[str, Any]:
+        if capability == "embedding":
             started = time.monotonic()
             data, status_code = self._request_embeddings(deployment, ["测试文本"])
             return {
@@ -210,7 +212,7 @@ class AiGatewayService:
                 "model": data.get("model") or deployment["upstream_model"],
             }
         messages: list[dict[str, Any]] = [{"role": "user", "content": "仅返回 JSON：{\"ok\":true}"}]
-        if pool_kind == "vision":
+        if capability == "vision":
             messages[0]["content"] = [
                 {"type": "text", "text": "仅返回 JSON：{\"ok\":true}"},
                 {"type": "image_url", "image_url": {"url": VISION_TEST_IMAGE_DATA_URL}},
@@ -329,7 +331,13 @@ class AiGatewayService:
         return parsed
 
     @staticmethod
-    def _build_meta(candidate: dict[str, Any], usage: Any, request_id: str, latency_ms: int) -> dict[str, Any]:
+    def _build_meta(
+        candidate: dict[str, Any],
+        usage: Any,
+        request_id: str,
+        latency_ms: int,
+        capability: str = "text",
+    ) -> dict[str, Any]:
         usage = usage if isinstance(usage, dict) else {}
         prompt = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
         completion = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
@@ -338,7 +346,7 @@ class AiGatewayService:
             "channel_id": int(candidate["channel_id"]),
             "deployment_id": int(candidate["id"]),
             "model": candidate["upstream_model"],
-            "model_kind": "image" if candidate["pool_kind"] == "vision" else "text",
+            "model_kind": "image" if capability == "vision" else "text",
             "request_id": request_id,
             "latency_ms": latency_ms,
             "usage": {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": int(usage.get("total_tokens") or prompt + completion)},

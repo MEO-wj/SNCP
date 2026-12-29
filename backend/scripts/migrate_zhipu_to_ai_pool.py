@@ -20,49 +20,62 @@ def main() -> None:
         raise SystemExit("AI_CHANNEL_MASTER_KEY 未配置，拒绝迁移明文密钥")
 
     if not args.apply:
-        print("迁移检查通过：将创建智谱渠道及 GLM 文本/视觉部署；传入 --apply 执行。")
+        print("迁移检查通过：将创建统一智谱渠道并保存文本/视觉能力部署；传入 --apply 执行。")
         return
 
     init_db()
     repository = AiPoolRepository()
     service = AiChannelService(config, repository)
-    channel_ids: dict[str, int] = {}
-    for pool_kind, name in (("text", "智谱文本渠道"), ("vision", "智谱视觉渠道")):
-        existing = next(
-            (
-                item for item in repository.list_channels()
-                if item["provider_type"] == "zhipu" and item["pool_kind"] == pool_kind
-            ),
+    existing = next(
+        (
+            item for item in repository.list_channels()
+            if item["name"] == "智谱渠道" or item["provider_type"] == "zhipu"
+        ),
+        None,
+    )
+    if existing:
+        channel_id = int(existing["id"])
+        service.rotate_credential(channel_id, config.zhipu_api_key, None)
+    else:
+        channel = service.create_channel(
+            {
+                "name": "智谱渠道",
+                "provider_type": "zhipu",
+                "base_url": config.zhipu_base_url,
+                "credential": config.zhipu_api_key,
+                "enabled": True,
+            },
             None,
         )
-        if existing:
-            channel_id = int(existing["id"])
-            service.rotate_credential(channel_id, config.zhipu_api_key, None)
-        else:
-            channel = service.create_channel(
-                {
-                    "name": name,
-                    "pool_kind": pool_kind,
-                    "provider_type": "zhipu",
-                    "base_url": config.zhipu_base_url,
-                    "credential": config.zhipu_api_key,
-                    "enabled": True,
-                },
-                None,
-            )
-            channel_id = int(channel["id"])
-        channel_ids[pool_kind] = channel_id
+        channel_id = int(channel["id"])
 
     current = repository.list_channels()
-    deployments = [item for channel in current for item in channel.get("deployments") or []]
-    text_rows = [item for item in deployments if item["pool_kind"] == "text"]
-    vision_rows = [item for item in deployments if item["pool_kind"] == "vision"]
-    if not any(int(item["channel_id"]) == channel_ids["text"] and item["upstream_model"] == config.zhipu_text_model for item in text_rows):
-        text_rows.append({"channel_id": channel_ids["text"], "upstream_model": config.zhipu_text_model, "display_name": config.zhipu_text_model, "enabled": True, "priority": 10, "weight": 100})
-    if not any(int(item["channel_id"]) == channel_ids["vision"] and item["upstream_model"] == config.zhipu_vision_model for item in vision_rows):
-        vision_rows.append({"channel_id": channel_ids["vision"], "upstream_model": config.zhipu_vision_model, "display_name": config.zhipu_vision_model, "enabled": True, "priority": 10, "weight": 100})
-    service.save_pool("text", text_rows, None)
-    service.save_pool("vision", vision_rows, None)
+    channel = next(item for item in current if int(item["id"]) == channel_id)
+    rows = [dict(item) for item in channel.get("deployments") or []]
+    desired = (
+        (config.zhipu_text_model, "text", 10),
+        (config.zhipu_vision_model, "vision", 10),
+    )
+    for upstream_model, capability, priority in desired:
+        matched = next((item for item in rows if item["upstream_model"] == upstream_model), None)
+        if matched:
+            capabilities = list(matched.get("capabilities") or [])
+            if capability not in capabilities:
+                capabilities.append(capability)
+            matched["capabilities"] = capabilities
+        else:
+            rows.append(
+                {
+                    "channel_id": channel_id,
+                    "upstream_model": upstream_model,
+                    "display_name": upstream_model,
+                    "capabilities": [capability],
+                    "enabled": True,
+                    "priority": priority,
+                    "weight": 100,
+                }
+            )
+    service.save_channel_deployments(channel_id, rows, None)
     print("智谱渠道迁移完成。测试通过后再将 AI_ROUTER_MODE 切换为 pool。")
 
 
