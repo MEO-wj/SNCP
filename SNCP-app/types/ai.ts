@@ -14,6 +14,7 @@ export type AiRecognizedItem = {
   nutrition?: Partial<NutritionValues>;
   matched?: boolean;
   notes?: string | null;
+  bbox?: [number, number, number, number] | null;
 };
 
 export type AiRecognitionResult = {
@@ -21,6 +22,8 @@ export type AiRecognitionResult = {
   provider: string;
   message?: string;
   scene_summary?: string;
+  image_width?: number | null;
+  image_height?: number | null;
   verification?: AiRecognitionVerification;
 };
 

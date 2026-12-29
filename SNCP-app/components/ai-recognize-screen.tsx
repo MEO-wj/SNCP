@@ -7,6 +7,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,8 +58,9 @@ const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = FOOD_CATEGORIES.reduc
   {} as Record<FoodCategory, string>,
 );
 
-type PickedImage = { uri: string; base64?: string | null };
+type PickedImage = { uri: string; base64?: string | null; width?: number; height?: number };
 type EditableRecognitionItem = AiRecognizedItem & { local_id: string };
+type StageSize = { width: number; height: number };
 type Picker =
   | { type: 'food'; target: string; category: FoodCategory }
   | { type: 'weight'; item: EditableRecognitionItem };
@@ -78,6 +80,22 @@ function buildEditableItems(items: AiRecognitionResult['items']): EditableRecogn
 
 function resolveFoodByCanonicalName(value?: string | null) {
   return FOOD_CATALOG.find((item) => item.id === value) ?? null;
+}
+
+function resolveImageAspectRatio(
+  recognition: AiRecognitionResult,
+  pickedImage: PickedImage | null,
+): number {
+  const width = recognition.image_width || pickedImage?.width || 0;
+  const height = recognition.image_height || pickedImage?.height || 0;
+  // 缺少尺寸信息时回退到常见餐盘照片比例，保证图片区域仍可展示。
+  return width > 0 && height > 0 ? width / height : 4 / 3;
+}
+
+function isValidBbox(bbox: AiRecognizedItem['bbox']): bbox is [number, number, number, number] {
+  if (!Array.isArray(bbox) || bbox.length !== 4) return false;
+  const [x1, y1, x2, y2] = bbox;
+  return [x1, y1, x2, y2].every((value) => Number.isFinite(value)) && x2 > x1 && y2 > y1;
 }
 
 function createEditableRecognitionItem(
@@ -108,6 +126,7 @@ export default function AIRecognizeScreen() {
   const recognizeLockRef = useRef(false);
 
   const [pickedImage, setPickedImage] = useState<PickedImage | null>(null);
+  const [stageSize, setStageSize] = useState<StageSize | null>(null);
   const [hintText, setHintText] = useState('');
   const [recognition, setRecognition] = useState<AiRecognitionResult | null>(null);
   const [editableItems, setEditableItems] = useState<EditableRecognitionItem[]>([]);
@@ -213,7 +232,12 @@ export default function AIRecognizeScreen() {
         allowsEditing: false,
       });
       if (!result.canceled && result.assets[0]) {
-        setPickedImage({ uri: result.assets[0].uri, base64: result.assets[0].base64 });
+        setPickedImage({
+          uri: result.assets[0].uri,
+          base64: result.assets[0].base64,
+          width: result.assets[0].width,
+          height: result.assets[0].height,
+        });
         resetRecognitionState();
       }
     } catch (error) {
@@ -242,7 +266,12 @@ export default function AIRecognizeScreen() {
         cameraType: ImagePicker.CameraType.back,
       });
       if (!result.canceled && result.assets[0]) {
-        setPickedImage({ uri: result.assets[0].uri, base64: result.assets[0].base64 });
+        setPickedImage({
+          uri: result.assets[0].uri,
+          base64: result.assets[0].base64,
+          width: result.assets[0].width,
+          height: result.assets[0].height,
+        });
         resetRecognitionState();
       }
     } catch (error) {
@@ -499,6 +528,19 @@ export default function AIRecognizeScreen() {
     );
   }
 
+  const stageAspectRatio = resolveImageAspectRatio(recognition, pickedImage);
+  const boxes = editableItems.flatMap((item) =>
+    isValidBbox(item.bbox) ? [{ item, bbox: item.bbox }] : [],
+  );
+  const handleStageLayout = (event: LayoutChangeEvent) => {
+    const { width: stageWidth, height: stageHeight } = event.nativeEvent.layout;
+    setStageSize((prev) =>
+      prev && prev.width === stageWidth && prev.height === stageHeight
+        ? prev
+        : { width: stageWidth, height: stageHeight },
+    );
+  };
+
   return (
     <Page key="review" tab>
       <JournalHeader
@@ -511,7 +553,57 @@ export default function AIRecognizeScreen() {
         }
       />
       <Reveal style={{ gap: 14 }}>
-        {!!recognition.scene_summary && <Text style={s.body}>{recognition.scene_summary}</Text>}
+        {!!pickedImage && (
+          <View
+            style={[styles.stage, { aspectRatio: stageAspectRatio, backgroundColor: c.sticker }]}
+            onLayout={handleStageLayout}
+          >
+            <ExpoImage source={{ uri: pickedImage.uri }} style={styles.stagePhoto} contentFit="contain" />
+            {!!stageSize &&
+              boxes.map(({ item, bbox }) => {
+                const [x1, y1, x2, y2] = bbox;
+                const left = x1 * stageSize.width;
+                const top = y1 * stageSize.height;
+                const width = (x2 - x1) * stageSize.width;
+                const height = (y2 - y1) * stageSize.height;
+                if (width <= 0 || height <= 0) return null;
+                const name = item.display_name || item.food_name || item.name;
+                const label =
+                  item.confidence != null ? `${name} ${Math.round(item.confidence * 100)}%` : name;
+                const labelMaxWidth = Math.max(64, Math.min(180, stageSize.width - 8));
+                const labelLeft = Math.min(Math.max(0, left), Math.max(0, stageSize.width - labelMaxWidth));
+                // 检测框靠近顶部时把标签放进框内，避免超出图片区域。
+                const labelTop = top >= 24 ? top - 22 : Math.min(top, Math.max(0, stageSize.height - 20));
+                return (
+                  <React.Fragment key={item.local_id}>
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.bbox,
+                        { left, top, width, height, borderColor: c.ink },
+                      ]}
+                    />
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.bboxLabel,
+                        {
+                          left: labelLeft,
+                          top: labelTop,
+                          maxWidth: labelMaxWidth,
+                          backgroundColor: c.ink,
+                        },
+                      ]}
+                    >
+                      <Text numberOfLines={1} style={[styles.bboxLabelText, { color: c.sticker }]}>
+                        {label}
+                      </Text>
+                    </View>
+                  </React.Fragment>
+                );
+              })}
+          </View>
+        )}
         <View style={s.between}>
           <Text style={s.section}>核对食物</Text>
           <Tap disabled={busy} style={[s.row, { gap: 4 }]} hitSlop={10} onPress={startAdding}>
@@ -570,7 +662,6 @@ export default function AIRecognizeScreen() {
                   {item.confidence != null ? ` · 置信度 ${Math.round(item.confidence * 100)}%` : ''}
                 </Text>
               )}
-              {!!item.notes && <Text style={s.body}>{item.notes}</Text>}
             </View>
           );
         })}
@@ -665,6 +756,17 @@ export default function AIRecognizeScreen() {
 const styles = StyleSheet.create({
   preview: { alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   photo: { width: '100%', height: '100%', borderRadius: 16 },
+  stage: { width: '100%', borderRadius: 16, overflow: 'hidden' },
+  stagePhoto: { width: '100%', height: '100%' },
+  bbox: { position: 'absolute', borderWidth: 2, borderRadius: 4 },
+  bboxLabel: {
+    position: 'absolute',
+    zIndex: 1,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  bboxLabelText: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
   remove: { position: 'absolute', top: 8, right: 8 },
   choices: { flexDirection: 'row', gap: 54, justifyContent: 'center', marginTop: 18, marginBottom: 28 },
   choice: { gap: 7, alignItems: 'center' },

@@ -50,7 +50,12 @@ def _decode_image(image_base64: str | None, image_url: str | None) -> Image.Imag
         return image.convert("RGB")
 
 
-def _build_item(class_id: int, confidence: float) -> dict[str, Any] | None:
+def _round_bbox(xyxy: list[float]) -> list[float]:
+    """将归一化坐标保留 4 位小数，便于前端按图片比例定位检测框。"""
+    return [round(float(value), 4) for value in xyxy]
+
+
+def _build_item(class_id: int, confidence: float, bbox: list[float]) -> dict[str, Any] | None:
     try:
         nutrition = estimate_by_model_class(class_id)
     except KeyError:
@@ -71,6 +76,7 @@ def _build_item(class_id: int, confidence: float) -> dict[str, Any] | None:
         "source": "local-yolo",
         "nutrition": nutrition["per_100g"],
         "matched": True,
+        "bbox": _round_bbox(bbox),
         "notes": f"本地 69 类菜品模型识别；份量按标准配方默认 {grams:.0f}g，可点击重量调整" + ("；该菜品识别置信度较低" if low_confidence else ""),
     }
 
@@ -80,10 +86,16 @@ def recognize(image_base64: str | None = None, image_url: str | None = None) -> 
     image = _decode_image(image_base64, image_url)
     if image is None:
         return {"items": [], "provider": "local-yolo", "message": "未收到可识别的图片。"}
+    image_size = {"image_width": image.width, "image_height": image.height}
     try:
         model = _load_model()
     except Exception as exc:
-        return {"items": [], "provider": "local-yolo", "message": f"本地模型加载失败: {exc}"}
+        return {
+            "items": [],
+            "provider": "local-yolo",
+            "message": f"本地模型加载失败: {exc}",
+            **image_size,
+        }
 
     with _lock:
         result = model.predict(
@@ -102,12 +114,19 @@ def recognize(image_base64: str | None = None, image_url: str | None = None) -> 
             "provider": "local-yolo",
             "message": "本地模型没有识别到 69 类内的菜品，可换一张更清晰的餐食照片或降低识别阈值。",
             "scene_summary": "",
+            **image_size,
         }
     class_ids = boxes.cls.cpu().tolist()
     confidences = boxes.conf.cpu().tolist()
+    normalized_boxes = boxes.xyxyn.cpu().tolist()
+    detections = sorted(
+        zip(class_ids, confidences, normalized_boxes),
+        key=lambda triple: float(triple[1]),
+        reverse=True,
+    )
     items: list[dict[str, Any]] = []
-    for class_id, confidence in sorted(zip(class_ids, confidences), key=lambda pair: float(pair[1]), reverse=True):
-        item = _build_item(int(class_id), float(confidence))
+    for class_id, confidence, xyxy in detections:
+        item = _build_item(int(class_id), float(confidence), list(xyxy))
         if item:
             items.append(item)
     names = [item["name"] for item in items]
@@ -116,6 +135,7 @@ def recognize(image_base64: str | None = None, image_url: str | None = None) -> 
         "provider": "local-yolo",
         "message": f"已使用本地 69 类菜品模型识别到 {len(items)} 道菜。",
         "scene_summary": "、".join(names),
+        **image_size,
     }
 
 

@@ -860,14 +860,24 @@ class AIService:
             if taste_preferences and any(pref and pref in name_lower for pref in taste_preferences):
                 score += 2
                 reasons.append("贴合口味偏好")
+            blocked = False
             if any(keyword and keyword in ingredient_blob for keyword in allergies):
                 score -= 6
+                blocked = True
                 reasons.append("命中过敏信息，需要规避")
             if any(keyword and keyword in ingredient_blob for keyword in forbidden_keywords):
                 score -= 4
+                blocked = True
                 reasons.append("与健康禁忌存在冲突")
             if recipe.get("nutrition"):
                 score += 1
+            # 语义分限制在 0~4 分；命中过敏或禁忌时不加分，避免负分被语义分抵消。
+            if not blocked:
+                try:
+                    literec_score = float(recipe.get("_literec_score") or 0.0)
+                except (TypeError, ValueError):
+                    literec_score = 0.0
+                score += max(0.0, min(1.0, literec_score)) * 4.0
             if not reasons:
                 reasons.append("作为均衡家常选择可纳入备选")
 

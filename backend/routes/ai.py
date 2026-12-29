@@ -302,6 +302,29 @@ def recommend_recipes():
             scope="server",
         )
     )
+    # LiteRec 按语义相似度重排候选，无 embedding 配置时自动退回离线向量。
+    if server_recipes:
+        query = recommendation_agent._build_query(
+            {
+                "keyword": data.get("keyword"),
+                "profile": profile or {},
+                "rules": rules,
+            }
+        )
+        ranked = recommendation_agent.index.search(
+            query,
+            server_recipes,
+            embed_fn=recommendation_agent._embed_fn(),
+            limit=len(server_recipes),
+        )
+        semantic_scores = {
+            str(item.get("recipe_id")): float(item.get("score") or 0.0)
+            for item in ranked
+            if isinstance(item, dict)
+        }
+        for recipe in server_recipes:
+            recipe["_literec_score"] = semantic_scores.get(str(recipe.get("id")), 0.0)
+        server_recipes.sort(key=lambda recipe: recipe.get("_literec_score", 0.0), reverse=True)
     context = {
         **data,
         "library_only": True,

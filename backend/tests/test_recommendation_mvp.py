@@ -96,6 +96,29 @@ class FakeCrawler:
         return {"recipes": [{"name": "番茄炒蛋", "source_provider": source["name"], "external_id": "x1", "ingredients": [{"name": "番茄"}]}], "errors": []}
 
 
+def test_literec_score_reorders_rules_candidates():
+    from ai_end.services.ai_service import AIService
+
+    service = AIService.__new__(AIService)
+    recipes = [
+        {"id": 1, "name": "清蒸鲈鱼", "tags": ["清淡"], "ingredients": [{"name": "鲈鱼"}], "_literec_score": 0.1},
+        {"id": 2, "name": "番茄豆腐汤", "tags": ["清淡"], "ingredients": [{"name": "番茄"}, {"name": "豆腐"}], "_literec_score": 0.9},
+        {"id": 3, "name": "花生拌面", "tags": ["家常"], "ingredients": [{"name": "花生"}], "_literec_score": 1.0},
+    ]
+    items = service._recommend_with_rules(
+        {
+            "recipes": recipes,
+            "profile": {"allergies": ["花生"]},
+            "rules": [],
+            "context": {"recommendation_limit": 4},
+        }
+    )
+    names = [item["name"] for item in items]
+    assert names[0] == "番茄豆腐汤"
+    assert "花生拌面" not in names
+    assert all(not key.startswith("_") for item in items for key in item)
+
+
 def test_agent_local_and_crawl(tmp_path):
     recipes = [{"id": 1, "name": "番茄炒蛋", "tags": ["家常"], "ingredients": [{"name": "番茄"}]}]
     repo = FakeRecipeRepo(recipes)

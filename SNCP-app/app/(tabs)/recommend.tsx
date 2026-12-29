@@ -41,19 +41,19 @@ function PullBatch({
   const reduce = useReducedMotion();
   const shift = useSharedValue(0);
   const motion = useAnimatedStyle(() => ({ transform: [{ translateY: shift.value }] }));
-  // 以松手时的位移判定。回拉、向下起手或系统取消都不会换掉当前食谱。
+  // 仅向下拖过阈值才判定换批，向上或横向滑动会提前失败，避免误触。
   const pan = Gesture.Pan()
     .enabled(!disabled)
     .runOnJS(true)
-    .activeOffsetY(-10)
-    .failOffsetY(8)
+    .activeOffsetY(10)
+    .failOffsetY(-8)
     .failOffsetX([-24, 24])
     .onUpdate(({ translationY }) => {
-      if (!reduce) shift.value = Math.max(-24, Math.min(0, translationY * 0.28));
-      onReady(translationY <= -pullDistance);
+      if (!reduce) shift.value = Math.max(0, Math.min(24, translationY * 0.28));
+      onReady(translationY >= pullDistance);
     })
     .onEnd(({ translationY }, success) => {
-      if (success && translationY <= -pullDistance) onRefresh();
+      if (success && translationY >= pullDistance) onRefresh();
     })
     .onFinalize(() => {
       shift.value = reduce ? 0 : withTiming(0, { duration: t.motion.release });
