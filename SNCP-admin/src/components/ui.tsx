@@ -52,8 +52,31 @@ const PROVIDER_LOGOS: Record<string, string> = {
   openai: '/providers/openai.svg',
 };
 
-export function ProviderLogo({ provider, size = 20 }: { provider: string; size?: number }) {
-  const source = PROVIDER_LOGOS[provider];
+// 模型名称到供应商的正则映射：自动发现的模型即使挂在自定义渠道下，也能显示对应品牌图标。
+const MODEL_PROVIDER_PATTERNS: Array<[RegExp, string]> = [
+  [/deepseek/i, 'deepseek'],
+  [/qwen|tongyi|通义/i, 'qwen'],
+  [/kimi|moonshot/i, 'kimi'],
+  [/hunyuan|混元/i, 'hunyuan'],
+  [/doubao|bytedance|volcengine|seed/i, 'bytedance'],
+  [/ernie|baidu|qianfan|千帆/i, 'baidu'],
+  [/glm|chatglm|zhipu/i, 'zhipu'],
+  [/minimax|abab/i, 'minimax'],
+  [/siliconflow/i, 'siliconflow'],
+  [/gpt|openai|^o[134]-/i, 'openai'],
+];
+
+export function resolveProviderType(provider?: string | null, modelName?: string | null): string {
+  const normalizedModel = (modelName || '').trim();
+  if (normalizedModel) {
+    const matched = MODEL_PROVIDER_PATTERNS.find(([pattern]) => pattern.test(normalizedModel));
+    if (matched) return matched[1];
+  }
+  return provider || 'openai_compatible';
+}
+
+export function ProviderLogo({ provider, model, size = 20 }: { provider: string; model?: string | null; size?: number }) {
+  const source = PROVIDER_LOGOS[resolveProviderType(provider, model)];
   return source
     ? <img className="provider-logo-image" src={source} alt="" width={size} height={size} />
     : <Network size={size} aria-hidden="true" />;

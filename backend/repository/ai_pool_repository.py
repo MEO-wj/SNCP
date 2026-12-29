@@ -352,6 +352,7 @@ class AiPoolRepository:
 
     def get_usage(self, days: int) -> dict[str, Any]:
         safe_days = max(1, min(int(days), 90))
+        capability_order = {"text": 0, "vision": 1, "embedding": 2}
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
@@ -367,8 +368,70 @@ class AiPoolRepository:
                 (safe_days,),
             )
             channels = [dict(row) for row in cur.fetchall()]
+            # 汇总每个渠道下实际被调用的模型，用于展示模型名称、能力标签和模型图标。
+            cur.execute(
+                """
+                SELECT l.channel_id, l.model_name, l.model_kind,
+                       COUNT(*)::int AS calls, COALESCE(SUM(l.total_tokens), 0)::bigint AS total_tokens,
+                       COALESCE(AVG(l.latency_ms), 0)::int AS average_latency_ms
+                FROM ai_usage_logs l
+                WHERE l.channel_id IS NOT NULL
+                  AND l.created_at >= now() - make_interval(days => %s)
+                GROUP BY l.channel_id, l.model_name, l.model_kind
+                ORDER BY l.channel_id, total_tokens DESC, l.model_name
+                """,
+                (safe_days,),
+            )
+            model_rows = [dict(row) for row in cur.fetchall()]
+            cur.execute("SELECT channel_id, upstream_model, capabilities FROM ai_deployments")
+            deployment_capabilities = {
+                (int(row["channel_id"]), str(row["upstream_model"])): list(row.get("capabilities") or [])
+                for row in cur.fetchall()
+            }
             cur.execute("SELECT COUNT(*)::int AS attempts, COUNT(*) FILTER (WHERE success)::int AS successes FROM ai_gateway_attempts WHERE created_at >= now() - make_interval(days => %s)", (safe_days,))
             attempts = dict(cur.fetchone())
+        models_by_channel: dict[int, dict[str, dict[str, Any]]] = {}
+        for row in model_rows:
+            channel_id = int(row["channel_id"])
+            model_name = str(row.get("model_name") or "未知模型")
+            entry = models_by_channel.setdefault(channel_id, {}).setdefault(
+                model_name,
+                {
+                    "model_name": model_name,
+                    "capabilities": set(),
+                    "calls": 0,
+                    "total_tokens": 0,
+                    "latency_weighted_ms": 0,
+                },
+            )
+            entry["calls"] += int(row.get("calls") or 0)
+            entry["total_tokens"] += int(row.get("total_tokens") or 0)
+            entry["latency_weighted_ms"] += int(row.get("average_latency_ms") or 0) * int(row.get("calls") or 0)
+            model_kind = str(row.get("model_kind") or "").strip().lower()
+            configured = deployment_capabilities.get((channel_id, model_name)) or []
+            if configured:
+                entry["capabilities"].update(configured)
+            elif model_kind == "image":
+                entry["capabilities"].add("vision")
+            elif model_kind in {"text", "image"}:
+                entry["capabilities"].add("text")
+            elif model_kind:
+                entry["capabilities"].add(model_kind)
+        for channel in channels:
+            channel_id = int(channel["channel_id"])
+            models = []
+            for entry in models_by_channel.get(channel_id, {}).values():
+                calls = max(int(entry["calls"]), 1)
+                models.append(
+                    {
+                        "model_name": entry["model_name"],
+                        "capabilities": sorted(entry["capabilities"], key=lambda item: capability_order.get(item, 99)),
+                        "calls": int(entry["calls"]),
+                        "total_tokens": int(entry["total_tokens"]),
+                        "average_latency_ms": round(entry["latency_weighted_ms"] / calls),
+                    }
+                )
+            channel["models"] = sorted(models, key=lambda item: (-item["total_tokens"], item["model_name"]))
         total_attempts = attempts["attempts"] or 0
         return {"days": safe_days, "channels": channels, "attempts": total_attempts, "success_rate": round((attempts["successes"] or 0) / total_attempts * 100, 1) if total_attempts else 0}
 

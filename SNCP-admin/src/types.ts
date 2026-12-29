@@ -357,6 +357,14 @@ export type AiBatchTestResponse = {
   }>;
 };
 
+export type AiUsageModel = {
+  model_name: string;
+  capabilities: AiCapability[];
+  calls: number;
+  total_tokens: number;
+  average_latency_ms: number;
+};
+
 export type AiUsageResponse = {
   days: number;
   attempts: number;
@@ -370,5 +378,6 @@ export type AiUsageResponse = {
     prompt_tokens: number;
     completion_tokens: number;
     average_latency_ms: number;
+    models?: AiUsageModel[];
   }>;
 };

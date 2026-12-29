@@ -1,9 +1,9 @@
 // AI 号池：统一管理所有供应商渠道、模型能力标签与部署路由参数。
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrainCircuit, CloudDownload, Gauge, KeyRound, Plus, Power, RotateCw, Search, Settings2, ShieldCheck, Trash2, TriangleAlert, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, CloudDownload, Gauge, KeyRound, Link2, Plus, Power, RotateCw, Search, Settings2, ShieldCheck, Sparkles, Tag, Trash2, TriangleAlert, Zap, type LucideIcon } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createAiChannel, deleteAiChannel, discoverAiChannelModels, fetchAiPool, fetchAiUsage, saveAiChannelDeployments, testAiChannel, testAllAiChannels, updateAiChannel } from '../api/admin';
 import { AnimatedNumber, Button, Card, Dialog, ErrorState, Field, LoadingState, PageHeader, ProviderLogo } from '../components/ui';
 import { cn } from '../lib/cn';
@@ -54,6 +54,82 @@ function CapabilityTags({ capabilities }: { capabilities?: AiCapability[] }) {
   const ordered = CAPABILITY_ORDER.filter((item) => selected.has(item));
   if (!ordered.length) return <span className="capability-tag">未标注</span>;
   return <span className="capability-tags">{ordered.map((item) => <span className={cn('capability-tag', `is-${item}`)} key={item}>{CAPABILITY_LABELS[item]}</span>)}</span>;
+}
+
+function ProviderSelect({
+  value,
+  presets,
+  disabled,
+  onChange,
+}: {
+  value: AiProviderType;
+  presets: Record<AiProviderType, { label: string; base_url: string }>;
+  disabled?: boolean;
+  onChange: (provider: AiProviderType) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = presets[value];
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className={cn('provider-select', open && 'is-open')} ref={rootRef}>
+      <button
+        type="button"
+        className="provider-select-trigger"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="provider-select-icon"><ProviderLogo provider={value} size={22} /></span>
+        <span className="provider-select-copy">
+          <strong>{selected?.label ?? value}</strong>
+          <small>{selected?.base_url || '自定义 OpenAI 兼容地址'}</small>
+        </span>
+        <ChevronDown className="provider-select-arrow" size={17} />
+      </button>
+      {open ? (
+        <div className="provider-select-menu" role="listbox">
+          {(Object.entries(presets) as Array<[AiProviderType, { label: string; base_url: string }]>).map(([key, preset]) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={key === value}
+              className={cn('provider-select-option', key === value && 'is-selected')}
+              key={key}
+              onClick={() => {
+                onChange(key);
+                setOpen(false);
+              }}
+            >
+              <span className="provider-select-icon"><ProviderLogo provider={key} size={20} /></span>
+              <span className="provider-select-copy">
+                <strong>{preset.label}</strong>
+                <small>{preset.base_url || '自定义 Base URL'}</small>
+              </span>
+              {key === value ? <Check size={16} /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function StatusLight({ channel }: { channel: AiChannel }) {
@@ -275,9 +351,9 @@ export default function AiPoolPage() {
         const status = channel.enabled ? channel.status : 'disabled';
         const testing = testMutation.isPending && testMutation.variables?.channel.id === channel.id;
         return <motion.article layout={!reducedMotion} key={channel.id} className={cn('channel-row channel-row-single-pool', !channel.enabled && 'is-disabled')} initial={reducedMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reducedMotion ? 0 : index * 0.035 }} whileHover={reducedMotion ? undefined : { y: -2, backgroundColor: '#fffaf5' }}>
-          <div className="channel-identity" data-label="渠道"><span className="channel-provider-icon"><ProviderLogo provider={channel.provider_type} size={20} /></span><span><strong>{channel.name}</strong><small>{presets[channel.provider_type]?.label ?? channel.provider_type}</small></span></div>
+          <div className="channel-identity" data-label="渠道"><span className="channel-provider-icon"><ProviderLogo provider={channel.provider_type} model={channel.deployments?.[0]?.upstream_model} size={20} /></span><span><strong>{channel.name}</strong><small>{presets[channel.provider_type]?.label ?? channel.provider_type}</small></span></div>
           <div className="channel-connection" data-label="连接信息"><span className="channel-endpoint" title={channel.base_url}>{channel.base_url}</span><span className="channel-key"><KeyRound size={13} />{channel.credential_masked ?? '未配置 API Key'}</span></div>
-          <div className="channel-models" data-label="模型与能力">{deployments.length ? deployments.map((deployment) => <span className="channel-model-chip" key={deployment.id ?? deployment.upstream_model}><ProviderLogo provider={channel.provider_type} size={13} /><span className="channel-model-name">{deployment.upstream_model}</span><CapabilityTags capabilities={deployment.capabilities} /></span>) : <span className="channel-model-empty">尚未导入模型</span>}</div>
+          <div className="channel-models" data-label="模型与能力">{deployments.length ? deployments.map((deployment) => <span className="channel-model-chip" key={deployment.id ?? deployment.upstream_model}><ProviderLogo provider={channel.provider_type} model={deployment.upstream_model} size={13} /><span className="channel-model-name">{deployment.upstream_model}</span><CapabilityTags capabilities={deployment.capabilities} /></span>) : <span className="channel-model-empty">尚未导入模型</span>}</div>
           <div className="channel-status" data-label="状态"><span className={cn('channel-status-label', `is-${status}`)}><StatusLight channel={channel} />{STATUS_LABELS[status]}</span><small>{channel.last_tested_at ? formatDateTime(channel.last_tested_at) : '尚未测试'}</small></div>
           <div className="channel-actions" data-label="操作"><Button variant="secondary" size="sm" disabled={!channel.has_credential || !testDeployment || testMutation.isPending} onClick={() => testDeployment && testMutation.mutate({ channel, deployment: testDeployment })}><RotateCw className={testing ? 'is-spinning' : ''} size={14} />{testing ? '测试中' : '测试'}</Button><Button variant="ghost" size="sm" onClick={() => openChannelSettings(channel)}><Settings2 size={14} />渠道设置</Button><Button variant="ghost" size="sm" disabled={toggleMutation.isPending} onClick={() => toggleMutation.mutate(channel)}><Power size={14} />{channel.enabled ? '停用' : '启用'}</Button><Button variant="danger" size="sm" onClick={() => setDeleteChannel(channel)}><Trash2 size={14} />删除</Button></div>
           {channel.last_error ? <div className="channel-error"><TriangleAlert size={13} /><span>{channel.last_error}</span></div> : null}
@@ -285,54 +361,131 @@ export default function AiPoolPage() {
       })}{!channels.length ? <div className="ai-pool-empty">当前还没有渠道，请先创建渠道。</div> : null}</div></div>
     </Card>
 
-    <Card title="近 30 天渠道用量" subtitle="按实际成功调用统计 Token 和平均延迟。"><div className="table-wrap"><table className="table ai-usage-table"><thead><tr><th>渠道</th><th>供应商</th><th>调用</th><th>输入 Token</th><th>输出 Token</th><th>总 Token</th><th>平均延迟</th></tr></thead><tbody>{(usageQuery.data?.channels ?? []).map((item) => <tr key={item.channel_id}><td><strong>{item.channel_name}</strong></td><td>{presets[item.provider_type]?.label}</td><td>{item.calls}</td><td>{item.prompt_tokens.toLocaleString()}</td><td>{item.completion_tokens.toLocaleString()}</td><td>{item.total_tokens.toLocaleString()}</td><td>{item.average_latency_ms} ms</td></tr>)}</tbody></table></div></Card>
+    <Card title="近 30 天渠道用量" subtitle="按实际成功调用统计 Token、模型能力与平均延迟。">
+      <div className="table-wrap">
+        <table className="table ai-usage-table">
+          <thead>
+            <tr>
+              <th>渠道</th>
+              <th>供应商</th>
+              <th>模型与能力</th>
+              <th>调用</th>
+              <th>输入 Token</th>
+              <th>输出 Token</th>
+              <th>总 Token</th>
+              <th>平均延迟</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(usageQuery.data?.channels ?? []).map((item) => (
+              <tr key={item.channel_id}>
+                <td>
+                  <span className="ai-usage-channel">
+                    <ProviderLogo provider={item.provider_type} model={item.models?.[0]?.model_name} size={18} />
+                    <strong>{item.channel_name}</strong>
+                  </span>
+                </td>
+                <td>
+                  <span className="ai-usage-provider">
+                    <ProviderLogo provider={item.provider_type} model={item.models?.[0]?.model_name} size={16} />
+                    <span>{presets[item.provider_type]?.label ?? item.provider_type}</span>
+                  </span>
+                </td>
+                <td>
+                  <div className="ai-usage-models">
+                    {(item.models ?? []).length ? (item.models ?? []).map((model) => (
+                      <span className="ai-usage-model" key={model.model_name}>
+                        <ProviderLogo provider={item.provider_type} model={model.model_name} size={16} />
+                        <span className="ai-usage-model-name" title={model.model_name}>{model.model_name}</span>
+                        <CapabilityTags capabilities={model.capabilities} />
+                      </span>
+                    )) : <span className="ai-usage-empty-model">近 30 天暂无调用</span>}
+                  </div>
+                </td>
+                <td>{item.calls}</td>
+                <td>{item.prompt_tokens.toLocaleString()}</td>
+                <td>{item.completion_tokens.toLocaleString()}</td>
+                <td><strong>{item.total_tokens.toLocaleString()}</strong></td>
+                <td>{item.average_latency_ms} ms</td>
+              </tr>
+            ))}
+            {!(usageQuery.data?.channels ?? []).length ? (
+              <tr><td colSpan={8} className="ai-usage-empty-cell">暂无渠道数据</td></tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </Card>
 
     <Dialog open={addRowOpen} title="新增渠道" onClose={() => { if (!createMutation.isPending) setAddRowOpen(false); }}>
       <form className="dialog-form channel-create-dialog" onSubmit={handleCreate}>
+        <div className="channel-create-hero">
+          <span className="channel-create-hero-icon"><Sparkles size={20} /></span>
+          <div>
+            <strong>接入新的 AI 供应商</strong>
+            <span>保存连接配置后即可发现并导入模型能力。</span>
+          </div>
+        </div>
         {createError ? <div className="error-banner" role="alert">{createError}</div> : null}
-        <Field label="供应商">
-          <select
-            value={form.provider_type}
-            disabled={createMutation.isPending}
-            onChange={(event) => {
-              const provider = event.target.value as AiProviderType;
-              setForm({ ...form, provider_type: provider, base_url: presets[provider]?.base_url ?? '' });
-            }}
-          >
-            {Object.entries(presets).map(([key, preset]) => <option value={key} key={key}>{preset.label}</option>)}
-          </select>
-        </Field>
-        <Field label="渠道名称">
-          <input
-            required
-            value={form.name}
-            disabled={createMutation.isPending}
-            placeholder="例如 DeepSeek 主渠道"
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-          />
-        </Field>
-        <Field label="Base URL" hint="填写 OpenAI 兼容接口根地址，保存时会自动去掉末尾斜杠。">
-          <input
-            required
-            inputMode="url"
-            value={form.base_url}
-            disabled={createMutation.isPending}
-            placeholder="https://api.example.com/v1"
-            onChange={(event) => setForm({ ...form, base_url: event.target.value })}
-          />
-        </Field>
-        <Field label="API Key" hint="密钥会加密保存，页面只展示末尾四位。">
-          <input
-            required
-            type="password"
-            autoComplete="new-password"
-            value={form.credential}
-            disabled={createMutation.isPending}
-            placeholder="sk-••••••••"
-            onChange={(event) => setForm({ ...form, credential: event.target.value })}
-          />
-        </Field>
-        <div className="dialog-actions">
+        <div className="channel-create-fields">
+          <div className="channel-field">
+            <span className="channel-field-label"><Bot size={14} />供应商</span>
+            <ProviderSelect
+              value={form.provider_type}
+              presets={presets}
+              disabled={createMutation.isPending}
+              onChange={(provider) => setForm({ ...form, provider_type: provider, base_url: presets[provider]?.base_url ?? '' })}
+            />
+          </div>
+          <label className="channel-field">
+            <span className="channel-field-label"><Tag size={14} />渠道名称</span>
+            <span className="channel-input-shell">
+              <span className="channel-input-icon"><Tag size={16} /></span>
+              <input
+                required
+                className="channel-input"
+                value={form.name}
+                disabled={createMutation.isPending}
+                placeholder="例如 DeepSeek 主渠道"
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+            </span>
+          </label>
+          <label className="channel-field">
+            <span className="channel-field-label"><Link2 size={14} />Base URL</span>
+            <span className="channel-input-shell">
+              <span className="channel-input-icon"><Link2 size={16} /></span>
+              <input
+                required
+                inputMode="url"
+                className="channel-input"
+                value={form.base_url}
+                disabled={createMutation.isPending}
+                placeholder="https://api.example.com/v1"
+                onChange={(event) => setForm({ ...form, base_url: event.target.value })}
+              />
+            </span>
+            <span className="channel-field-hint">填写 OpenAI 兼容接口根地址，保存时会自动去掉末尾斜杠。</span>
+          </label>
+          <label className="channel-field">
+            <span className="channel-field-label"><KeyRound size={14} />API Key</span>
+            <span className="channel-input-shell">
+              <span className="channel-input-icon"><KeyRound size={16} /></span>
+              <input
+                required
+                type="password"
+                autoComplete="new-password"
+                className="channel-input"
+                value={form.credential}
+                disabled={createMutation.isPending}
+                placeholder="sk-••••••••"
+                onChange={(event) => setForm({ ...form, credential: event.target.value })}
+              />
+            </span>
+            <span className="channel-field-hint">密钥会加密保存，页面只展示末尾四位。</span>
+          </label>
+        </div>
+        <div className="dialog-actions channel-create-actions">
           <Button variant="secondary" disabled={createMutation.isPending} onClick={() => setAddRowOpen(false)}>取消</Button>
           <Button type="submit" disabled={createMutation.isPending}>
             {createMutation.isPending ? '保存中…' : '保存并发现模型'}
@@ -352,7 +505,7 @@ export default function AiPoolPage() {
           <div className="model-import-toolbar"><label><Search size={15} /><input value={modelSearch} placeholder={`搜索 ${visibleModels.length} 个模型`} onChange={(event) => setModelSearch(event.target.value)} /></label><span>已选 {selectedCount} 个</span></div>
           <div className="model-import-list"><div className="model-import-head"><span>模型</span><span>能力</span><span>选择</span></div>{visibleModels.map((model: AiDiscoveredModel) => {
             const imported = routingDraft.some((item) => item.upstream_model === model.id);
-            return <label className={cn('model-import-row', imported && 'is-imported')} key={model.id}><span className="model-import-name"><span className="model-provider-mark"><ProviderLogo provider={settingsChannel?.provider_type ?? ''} size={18} /></span><span><strong>{model.id}</strong><small>{model.source?.includes('catalog') ? '官方目录' : model.owned_by || '上游发现'}</small></span></span><span><CapabilityTags capabilities={model.capabilities} /></span><span><input type="checkbox" disabled={imported} checked={imported || Boolean(modelSelections[model.id])} onChange={(event) => setModelSelections({ ...modelSelections, [model.id]: event.target.checked })} />{imported ? '已导入' : '导入'}</span></label>;
+            return <label className={cn('model-import-row', imported && 'is-imported')} key={model.id}><span className="model-import-name"><span className="model-provider-mark"><ProviderLogo provider={settingsChannel?.provider_type ?? ''} model={model.id} size={18} /></span><span><strong>{model.id}</strong><small>{model.source?.includes('catalog') ? '官方目录' : model.owned_by || '上游发现'}</small></span></span><span><CapabilityTags capabilities={model.capabilities} /></span><span><input type="checkbox" disabled={imported} checked={imported || Boolean(modelSelections[model.id])} onChange={(event) => setModelSelections({ ...modelSelections, [model.id]: event.target.checked })} />{imported ? '已导入' : '导入'}</span></label>;
           })}{!visibleModels.length ? <div className="ai-pool-empty">没有匹配的模型，可在下方手动填写。</div> : null}</div>
         </>}
         <section className="manual-model-panel">
@@ -383,7 +536,7 @@ export default function AiPoolPage() {
                     <div className="routing-model-block">
                       <span className="routing-field-label">模型</span>
                       <div className="routing-model">
-                        <ProviderLogo provider={settingsChannel?.provider_type ?? ''} size={18} />
+                        <ProviderLogo provider={settingsChannel?.provider_type ?? ''} model={row.upstream_model} size={18} />
                         <strong title={row.upstream_model}>{row.upstream_model}</strong>
                       </div>
                     </div>

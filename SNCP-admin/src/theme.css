@@ -3150,3 +3150,316 @@ textarea {
   .content .pagination-info { min-width: 78px }
   .content .pagination .btn { padding-inline: 5px }
 }
+
+/* ---------- AI 号池：新增渠道弹窗与渠道用量模型 ---------- */
+.channel-create-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.channel-create-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 13px;
+  border: 1px solid var(--accent-border);
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.channel-create-hero-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent-dark);
+}
+
+.channel-create-hero > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.channel-create-hero strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.channel-create-hero span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.channel-create-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.channel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.channel-field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 680;
+}
+
+.channel-field-label svg {
+  color: var(--text-muted);
+}
+
+.channel-input-shell {
+  position: relative;
+  display: block;
+}
+
+.channel-input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  z-index: 1;
+  display: flex;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.channel-create-dialog .channel-input-shell input.channel-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px 10px 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: none;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.channel-create-dialog .channel-input-shell input.channel-input:hover {
+  border-color: var(--accent);
+}
+
+.channel-create-dialog .channel-input-shell input.channel-input:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(117, 80, 21, 0.12);
+}
+
+.channel-create-dialog .channel-input-shell:focus-within .channel-input-icon {
+  color: var(--accent-dark);
+}
+
+.channel-field-hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.provider-select {
+  position: relative;
+}
+
+.provider-select-trigger {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.provider-select-trigger:hover {
+  border-color: var(--accent);
+  background: var(--surface-warm);
+}
+
+.provider-select.is-open .provider-select-trigger {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(117, 80, 21, 0.12);
+}
+
+.provider-select-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.provider-select-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.provider-select-copy strong,
+.provider-select-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-select-copy strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.provider-select-copy small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.provider-select-arrow {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.provider-select.is-open .provider-select-arrow {
+  transform: rotate(180deg);
+}
+
+.provider-select-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.provider-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.provider-select-option:hover {
+  background: var(--surface-soft);
+}
+
+.provider-select-option.is-selected {
+  background: var(--accent-soft);
+}
+
+.provider-select-option > svg {
+  flex: 0 0 auto;
+  color: var(--accent-dark);
+}
+
+.provider-select-option .provider-select-icon {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+}
+
+.channel-create-actions {
+  margin-top: 0;
+  justify-content: flex-end;
+}
+
+.ai-usage-table {
+  min-width: 980px;
+}
+
+.ai-usage-table th {
+  white-space: nowrap;
+}
+
+.ai-usage-channel,
+.ai-usage-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ai-usage-channel strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-usage-provider {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.ai-usage-models {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.ai-usage-model {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-usage-model-name {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-usage-empty-model,
+.ai-usage-empty-cell {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
