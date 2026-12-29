@@ -1,6 +1,7 @@
 // 管理员登录页：账号密码 + 会话建立后跳转来源页
 
-import { ArrowRight, Eye, EyeOff, HeartPulse, LockKeyhole, ShieldCheck, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { Button, Field } from '../components/ui';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/';
 
@@ -28,6 +30,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const result = await login(identifier.trim(), password);
+      queryClient.clear();
       setSession(result.access_token, result.user);
       navigate(from, { replace: true });
     } catch (err) {
@@ -47,40 +50,12 @@ export default function LoginPage() {
           transition={{ duration: 0.35, ease: 'easeOut' }}
         >
           <div className="login-brand">
-            <span className="login-brand-mark">
-              <HeartPulse size={22} strokeWidth={2.3} />
-            </span>
-            <span>
-              <strong>SNCP</strong>
-              <small>营养健康管理</small>
-            </span>
+            <img src="/art/doctor.png" alt="" />
+            <strong>拧心食伴</strong>
+            <small>管理后台</small>
           </div>
-          <div className="login-intro-copy">
-            <span className="login-kicker">运营管理中心</span>
-            <h1>让健康服务的每一次运行，都清晰可见。</h1>
-            <p>统一管理用户、健康规则、公共食谱与 AI 资源，为 SNCP 客户端提供稳定可靠的运营支持。</p>
-          </div>
-          <div className="login-feature-grid">
-            <div className="login-feature">
-              <span><ShieldCheck size={18} /></span>
-              <div>
-                <strong>安全访问</strong>
-                <small>独立管理员会话</small>
-              </div>
-            </div>
-            <div className="login-feature">
-              <span><Sparkles size={18} /></span>
-              <div>
-                <strong>资源洞察</strong>
-                <small>AI 用量集中巡检</small>
-              </div>
-            </div>
-          </div>
-          <div className="login-orbit" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+          <h1>再忙，也要<br /><span className="marker">好好吃饭</span>。</h1>
+          <img className="welcome-art" src="/art/welcome.webp" alt="" />
         </motion.section>
 
         <motion.section
@@ -90,10 +65,9 @@ export default function LoginPage() {
           transition={{ duration: 0.32, delay: 0.08, ease: 'easeOut' }}
         >
           <div className="login-card-heading">
-            <span className="login-security-icon"><LockKeyhole size={19} /></span>
             <div>
               <h2>欢迎回来</h2>
-              <p className="login-sub">请使用内部管理员账号继续</p>
+              <p className="login-sub">请使用内部管理员账号登录</p>
             </div>
           </div>
 
@@ -146,7 +120,7 @@ export default function LoginPage() {
           </form>
           <p className="login-notice">
             <ShieldCheck size={14} />
-            仅限授权人员访问，操作会受到权限策略保护
+            仅限授权人员访问
           </p>
         </motion.section>
       </div>

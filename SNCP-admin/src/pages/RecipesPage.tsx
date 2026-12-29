@@ -326,7 +326,7 @@ export default function RecipesPage() {
 
   return (
     <>
-      <PageHeader title="公共食谱" subtitle="维护所有用户可见的服务器食谱库，改动会同步到用户端。" />
+      <PageHeader title="公共食谱" />
 
       {error ? <div className="error-banner">{error}</div> : null}
 

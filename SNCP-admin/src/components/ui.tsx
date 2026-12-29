@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import { AlertCircle, ChevronLeft, ChevronRight, Inbox, LoaderCircle, Network, RefreshCw, X } from 'lucide-react';
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { updateCardSpotlight } from '../lib/motion';
+import { Link } from 'react-router-dom';
 
 export function AnimatedNumber({
   value,
@@ -19,7 +19,7 @@ export function AnimatedNumber({
 }) {
   const reducedMotion = useReducedMotion();
   const motionValue = useMotionValue(0);
-  const [display, setDisplay] = useState(value ?? 0);
+  const [display, setDisplay] = useState(reducedMotion ? value ?? 0 : 0);
 
   useMotionValueEvent(motionValue, 'change', setDisplay);
   useEffect(() => {
@@ -109,12 +109,10 @@ export function Card({
   const reducedMotion = useReducedMotion();
   return (
     <motion.section
-      className="card fx-card"
+      className="card"
       initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.994 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      whileHover={reducedMotion ? undefined : { y: -3, scale: 1.002 }}
       transition={{ type: 'spring', stiffness: 310, damping: 28 }}
-      onPointerMove={updateCardSpotlight}
     >
       {title || actions ? (
         <div className="card-heading">
@@ -130,15 +128,30 @@ export function Card({
   );
 }
 
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+const chapters = {
+  '运营总览': ['overview', ''],
+  '用户管理': ['users', '工作台　/　账号管理'],
+  '用户档案': ['detail', ''],
+  '健康规则': ['rules', '内容管理　/　规则库'],
+  '公共食谱': ['recipes', '内容管理　/　食谱库'],
+  'AI 号池': ['pool', '系统管理　/　模型服务'],
+  '应用更新': ['update', '系统管理　/　版本发布'],
+};
+
+export function PageHeader({ title, actions }: { title: keyof typeof chapters; actions?: ReactNode }) {
+  const [art, context] = chapters[title];
   return (
-    <motion.header className="page-header" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.32 }}>
+    <header className="page-header">
       <div>
-        <span className="page-kicker">控制中心</span>
-        <h1>{title}</h1>
-        {subtitle ? <p>{subtitle}</p> : null}
+        <div className="page-kicker">
+          {art === 'detail' ? <Link to="/users">← 返回用户列表</Link> :
+            context || new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })}
+        </div>
+        <h1 className="marker">{title}</h1>
       </div>
-    </motion.header>
+      <img className="chapter-art" src={`/art/${art}.webp`} alt="" />
+      {actions}
+    </header>
   );
 }
 
@@ -193,11 +206,11 @@ export function UserAvatar({
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const text = (name || 'U').slice(0, 1).toUpperCase();
   const avatarStyle = { width: size, height: size };
 
   useEffect(() => {
     setLoadFailed(false);
+    setPreviewOpen(false);
   }, [avatarUrl]);
 
   return (
@@ -207,7 +220,7 @@ export function UserAvatar({
           type="button"
           className="user-avatar-button"
           style={avatarStyle}
-          onClick={() => setPreviewOpen(true)}
+          onClick={(event) => { event.preventDefault(); event.stopPropagation(); setPreviewOpen(true); }}
           title="点击放大头像"
         >
           <img
@@ -221,7 +234,7 @@ export function UserAvatar({
         </button>
       ) : (
         <div className="user-avatar" style={avatarStyle} aria-hidden="true">
-          {text}
+          <img src="/art/doctor.png" alt="" width={size} height={size} />
         </div>
       )}
       <Dialog open={previewOpen} title="头像预览" onClose={() => setPreviewOpen(false)}>

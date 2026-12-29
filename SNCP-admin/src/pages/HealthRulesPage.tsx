@@ -101,7 +101,7 @@ export default function HealthRulesPage() {
 
   return (
     <>
-      <PageHeader title="健康规则" subtitle="按标签维护用户的禁忌食材与营养建议，推荐与分析时会参考这些规则。" />
+      <PageHeader title="健康规则" />
 
       {error ? <div className="error-banner">{error}</div> : null}
 

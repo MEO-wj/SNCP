@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
-  ArrowLeft,
   Beef,
   CalendarDays,
   Candy,
@@ -23,7 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { fetchUserDetail, promoteAdmin, revokeAdmin } from '../api/admin';
 import {
   AnimatedNumber,
@@ -158,10 +157,7 @@ export default function UserDetailPage() {
 
   return (
     <>
-      <div className="user-detail-page-header">
-        <PageHeader title="用户档案" subtitle="查看账号状态、使用概况与个性化健康配置。" />
-        <Link className="user-back-link" to="/users"><ArrowLeft size={16} /> 返回用户列表</Link>
-      </div>
+      <PageHeader title="用户档案" />
 
       {mutationError ? <div className="error-banner">{mutationError}</div> : null}
 

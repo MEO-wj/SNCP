@@ -204,7 +204,7 @@ export default function AiPoolPage() {
   const ActiveIcon = KIND_COPY[activeKind].icon;
 
   return <>
-    <PageHeader title="AI 渠道" subtitle="文本与视觉能力分开配置；每个渠道直接管理 Base URL、API Key、模型和路由参数。" />
+    <PageHeader title="AI 号池" />
     {message ? <div className={`notice notice-${message.tone}`}>{message.text}</div> : null}
     {!poolQuery.data.master_key_configured ? <div className="notice notice-warning ai-pool-warning"><TriangleAlert size={18} /><div><strong>号池主密钥尚未配置</strong><span>请先设置 AI_CHANNEL_MASTER_KEY，才能加密保存渠道 API Key。</span></div></div> : null}
 

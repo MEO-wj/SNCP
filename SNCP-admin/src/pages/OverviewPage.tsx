@@ -244,7 +244,7 @@ export default function OverviewPage() {
 
   return (
     <>
-      <PageHeader title="运营总览" subtitle="关注用户活跃、模型消耗和内容运营，快速定位今天需要处理的事项。" />
+      <PageHeader title="运营总览" />
 
       <div className="metric-grid">
         {METRICS.map((metric, index) => {

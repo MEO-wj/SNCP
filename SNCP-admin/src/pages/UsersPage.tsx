@@ -27,7 +27,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title="用户管理" subtitle="按账号、角色与活跃状态检索用户，点击行进入用户详情。" />
+      <PageHeader title="用户管理" />
 
       <div className="toolbar">
         <input

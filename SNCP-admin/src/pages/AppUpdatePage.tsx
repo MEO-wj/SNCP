@@ -175,7 +175,7 @@ export default function AppUpdatePage() {
 
   return (
     <>
-      <PageHeader title="应用更新" subtitle="配置安卓安装包发布信息，保存后用户端会按新配置提示升级。" />
+      <PageHeader title="应用更新" />
 
       {message ? (
         <div className={message.tone === 'error' ? 'error-banner' : 'success-banner'}>{message.text}</div>
