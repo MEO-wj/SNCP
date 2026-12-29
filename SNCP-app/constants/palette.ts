@@ -1,6 +1,6 @@
 import { butterHatch } from './tokens';
 
-const lightColors = { ...butterHatch.colors, error: '#983D2E' };
+const lightColors = { ...butterHatch.colors, error: '#983D2E', danger: '#D32F2F' };
 export type Palette = { [K in keyof typeof lightColors]: string };
 
 // 深色模式保留图版和套印色，只反转纸面与墨色的明暗关系。
@@ -16,6 +16,7 @@ const darkColors: Palette = {
   hairline: '#615C4E',
   green: '#78D1BA',
   error: '#FFB6A4',
+  danger: '#FF6B6B',
 };
 
 export function getPalette(scheme: 'light' | 'dark' | null | undefined): Palette {

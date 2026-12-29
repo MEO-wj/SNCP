@@ -43,11 +43,10 @@ export default function HomeScreen() {
       <Reveal style={[styles.art, compact && { marginVertical: 10 }]}>
         <Sketch width={artWidth} name="meal" />
       </Reveal>
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 8 }}>
         <Primary label="记录这一餐" onPress={() => router.navigate('/record')} />
-        <View style={[s.row, { justifyContent: 'space-evenly' }]}>
+        <View style={styles.links}>
           <LinkAction label="观看趋势" onPress={() => router.push('/trend')} />
-          <LinkAction label="看看推荐食谱" onPress={() => router.navigate('/recommend')} />
         </View>
       </View>
     </Page>
@@ -66,4 +65,5 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-2deg' }],
   },
   art: { alignItems: 'center', marginVertical: 20 },
+  links: { alignItems: 'center' },
 });

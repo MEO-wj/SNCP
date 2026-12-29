@@ -116,12 +116,18 @@ export function Primary({ label, onPress, disabled, busy }: ActionProps) {
   );
 }
 
-export function LinkAction({ label, onPress, disabled }: ActionProps) {
+export function LinkAction({
+  label,
+  onPress,
+  disabled,
+  tone = 'default',
+}: ActionProps & { tone?: 'default' | 'danger' }) {
   const { c } = useJournal();
+  const color = tone === 'danger' ? c.danger : c.warmInk;
   return (
     <Tap onPress={onPress} disabled={disabled} style={styles.link}>
-      <Text style={{ color: c.warmInk, fontSize: t.size.tab }}>{label}</Text>
-      <Squiggle color={c.warmInk} width={Math.min(200, label.length * t.size.tab)} />
+      <Text style={{ color, fontSize: t.size.tab, fontWeight: tone === 'danger' ? '600' : '400' }}>{label}</Text>
+      <Squiggle color={color} width={Math.min(200, label.length * t.size.tab)} />
     </Tap>
   );
 }

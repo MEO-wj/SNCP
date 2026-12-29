@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Bell, CaretRight, Desktop, Moon, PencilSimpleLine, SunDim, TagSimple } from 'phosphor-react-native';
 
 import { Figures, JournalHeader, LinkAction, Page, Reveal, Tap } from '@/components/journal';
+import { RoleBadge } from '@/components/role-badge';
 import { Sketch, Squiggle } from '@/components/journal-art';
 import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
@@ -38,7 +39,6 @@ export default function SettingsScreen() {
     avatar_url?: string | null;
   } | null>(null);
   const activeUserProfile = accountProfile || userProfile;
-  const roleSet = new Set(activeUserProfile?.roles || []);
 
   const [profile, setProfile] = useState<HealthProfile>({});
   const [themePreference, setThemePreference] = useState<ThemePreference>('system');
@@ -107,7 +107,6 @@ export default function SettingsScreen() {
   ]
     .filter(Boolean)
     .join(' · ');
-  const role = roleSet.has('webmaster') ? '站长' : roleSet.has('admin') ? '管理员' : '成员';
   const displayName = activeUserProfile?.display_name || '未设置昵称';
   const avatar = activeUserProfile?.avatar_url;
   const phone = activeUserProfile?.phone?.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
@@ -128,11 +127,11 @@ export default function SettingsScreen() {
       >
         <Avatar uri={avatar} size={58} />
         <View style={[s.fill, { gap: 6 }]}>
-          <View style={s.row}>
+          <View style={styles.nameRow}>
             <Text numberOfLines={1} style={[s.title, { flexShrink: 1 }]}>
               {displayName}
             </Text>
-            <Text style={s.meta}>{role}</Text>
+            <RoleBadge roles={activeUserProfile?.roles} />
           </View>
           <Text style={s.meta}>{phone ? `已绑定　${phone}` : '未绑定手机号'}</Text>
         </View>
@@ -202,12 +201,13 @@ export default function SettingsScreen() {
           <Text style={s.body}>想按时记餐，可以设个提醒。</Text>
         </View>
       </View>
-      <LinkAction label="退出登录" onPress={handleLogout} />
+      <LinkAction label="退出登录" onPress={handleLogout} tone="danger" />
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   edit: { alignItems: 'center', gap: 4 },
   section: { marginTop: t.spacing.section, gap: 12 },
   underline: { position: 'absolute', bottom: 2, right: 3 },

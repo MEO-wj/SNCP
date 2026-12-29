@@ -4,11 +4,12 @@ import { JournalInput } from '@/components/journal-input';
 import { Avatar } from '@/components/avatar';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { Camera } from 'phosphor-react-native';
+import { Camera, LockSimple, Phone } from 'phosphor-react-native';
 
 import { Page, Primary } from '@/components/journal';
 import { PageHeader } from '@/components/page-header';
 import { Palette } from '@/constants/palette';
+import { butterHatch as t } from '@/constants/tokens';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { usePalette } from '@/hooks/use-palette';
 import { changeMyPassword, fetchMyAccount, updateMyAccount } from '@/services/account';
@@ -204,27 +205,36 @@ export default function AccountDetailScreen() {
           </View>
         </View>
 
-        <View style={styles.formRow}>
-          <Text style={styles.formLabel}>手机号</Text>
-          <JournalInput value={phone} editable={false} style={[styles.formInput, styles.disabledInput]} />
+        <View style={styles.divider} />
+
+        <View style={styles.readonlyRow}>
+          <View style={styles.readonlyIcon}>
+            <Phone size={18} color={palette.secondary} />
+          </View>
+          <View style={styles.readonlyTextGroup}>
+            <Text style={styles.fieldLabel}>手机号</Text>
+            <Text style={styles.readonlyValue}>{phone || '未绑定手机号'}</Text>
+          </View>
+          <View style={styles.readonlyHint}>
+            <LockSimple size={13} color={palette.secondary} />
+            <Text style={styles.readonlyHintText}>不可修改</Text>
+          </View>
         </View>
 
-        <View style={styles.formRow}>
-          <Text style={styles.formLabel}>昵称</Text>
-          <View style={styles.formInputWithCounter}>
-            <JournalInput
-              value={displayName}
-              onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
-              style={styles.formInputText}
-              placeholder="请输入昵称"
-              placeholderTextColor={palette.secondary}
-            />
-            <View style={styles.counterBadge}>
-              <Text style={styles.counterText}>
-                {displayNameUnits}/{DISPLAY_NAME_MAX_UNITS}
-              </Text>
-            </View>
+        <View style={styles.fieldGroup}>
+          <View style={styles.fieldLabelRow}>
+            <Text style={styles.fieldLabel}>昵称</Text>
+            <Text style={styles.counterText}>
+              {displayNameUnits}/{DISPLAY_NAME_MAX_UNITS}
+            </Text>
           </View>
+          <JournalInput
+            value={displayName}
+            onChangeText={(value) => setDisplayName(trimDisplayNameToMax(value))}
+            style={styles.input}
+            placeholder="请输入昵称"
+            placeholderTextColor={palette.secondary}
+          />
         </View>
 
         <Text style={styles.helperText}>支持修改头像、昵称和登录密码，手机号暂不支持修改。</Text>
@@ -236,12 +246,12 @@ export default function AccountDetailScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>修改密码</Text>
 
-        <View style={styles.formRow}>
-          <Text style={styles.formLabel}>当前</Text>
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>当前</Text>
           <JournalInput
             value={currentPassword}
             onChangeText={setCurrentPassword}
-            style={styles.formInput}
+            style={styles.input}
             placeholder="请输入当前密码"
             placeholderTextColor={palette.secondary}
             secureTextEntry
@@ -250,12 +260,12 @@ export default function AccountDetailScreen() {
           />
         </View>
 
-        <View style={styles.formRow}>
-          <Text style={styles.formLabel}>新密码</Text>
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>新密码</Text>
           <JournalInput
             value={newPassword}
             onChangeText={setNewPassword}
-            style={styles.formInput}
+            style={styles.input}
             placeholder="请输入新密码"
             placeholderTextColor={palette.secondary}
             secureTextEntry
@@ -264,12 +274,12 @@ export default function AccountDetailScreen() {
           />
         </View>
 
-        <View style={styles.formRow}>
-          <Text style={styles.formLabel}>确认</Text>
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>确认</Text>
           <JournalInput
             value={confirmPassword}
             onChangeText={setConfirmPassword}
-            style={styles.formInput}
+            style={styles.input}
             placeholder="再输入一次新密码"
             placeholderTextColor={palette.secondary}
             secureTextEntry
@@ -282,11 +292,13 @@ export default function AccountDetailScreen() {
         {passwordErrorText ? <Text style={styles.errorText}>{passwordErrorText}</Text> : null}
         {passwordSuccessText ? <Text style={styles.successText}>{passwordSuccessText}</Text> : null}
 
-        <Primary
-          label={passwordSaving ? '修改中…' : '修改密码'}
-          onPress={handleChangePassword}
-          busy={passwordSaving}
-        />
+        <View style={styles.cardAction}>
+          <Primary
+            label={passwordSaving ? '修改中…' : '修改密码'}
+            onPress={handleChangePassword}
+            busy={passwordSaving}
+          />
+        </View>
       </View>
     </Page>
   );
@@ -294,17 +306,28 @@ export default function AccountDetailScreen() {
 
 function createStyles(palette: Palette) {
   return StyleSheet.create({
-    card: { gap: 16 },
+    card: {
+      gap: 16,
+      padding: 18,
+      borderRadius: t.radius.hero,
+      backgroundColor: palette.sticker,
+      borderWidth: 1,
+      borderColor: palette.hairline,
+    },
     cardTitle: {
       fontSize: 16,
       fontWeight: '800',
       color: palette.ink,
     },
+    cardAction: { marginTop: 2 },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: palette.hairline,
+    },
     avatarSection: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 14,
-      paddingBottom: 4,
     },
     avatarPicker: {
       width: 76,
@@ -349,76 +372,88 @@ function createStyles(palette: Palette) {
       color: palette.secondary,
       lineHeight: 17,
     },
-    formRow: {
+    readonlyRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      borderRadius: t.radius.note,
+      backgroundColor: palette.paper,
     },
-    formLabel: {
-      width: 68,
-      fontSize: 14,
+    readonlyIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 999,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: palette.sheet,
+    },
+    readonlyTextGroup: {
+      flex: 1,
+      gap: 2,
+    },
+    readonlyValue: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: palette.ink,
+    },
+    readonlyHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: t.radius.pill,
+      backgroundColor: palette.sheet,
+    },
+    readonlyHintText: {
+      fontSize: 11,
       color: palette.secondary,
     },
-    formInput: {
-      flex: 1,
+    fieldGroup: {
+      gap: 6,
+    },
+    fieldLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    fieldLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: palette.secondary,
+      letterSpacing: 0.5,
+    },
+    input: {
       minHeight: 46,
-      borderBottomWidth: 1,
+      borderRadius: t.radius.detail,
+      borderWidth: 1,
       borderColor: palette.hairline,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
+      backgroundColor: palette.paper,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
       fontSize: 16,
       color: palette.ink,
     },
-    formInputWithCounter: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      borderBottomWidth: 1,
-      borderColor: palette.hairline,
-      minHeight: 46,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-    },
-    formInputText: {
-      flex: 1,
-      fontSize: 14,
-      color: palette.ink,
-      paddingVertical: 0,
-    },
-    disabledInput: {
-      color: palette.secondary,
-      backgroundColor: palette.sheet,
-    },
-    counterBadge: {
-      minWidth: 46,
-      height: 28,
-      paddingHorizontal: 10,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: palette.paper,
-      borderWidth: 1,
-      borderColor: palette.sheet,
-    },
     counterText: {
       fontSize: 11,
-      fontWeight: '700',
-      color: palette.ink,
+      fontWeight: '600',
+      color: palette.secondary,
     },
     helperText: {
-      marginTop: 2,
       fontSize: 12,
+      lineHeight: 18,
       color: palette.secondary,
     },
     errorText: {
-      marginTop: 2,
       fontSize: 12,
+      lineHeight: 18,
       color: palette.error,
     },
     successText: {
-      marginTop: 2,
       fontSize: 12,
+      lineHeight: 18,
       color: palette.green,
     },
   });
