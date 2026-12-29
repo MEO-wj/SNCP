@@ -185,6 +185,9 @@ export default function AppUpdatePage() {
         title="当前发布状态"
         actions={
           <>
+            <Button variant="danger" disabled={revokeMutation.isPending || saveMutation.isPending} onClick={() => setConfirmRevoke(true)}>
+              撤销本次更新
+            </Button>
             <span className="badge badge-source" style={{ marginRight: 8 }}>
               配置来源：{data.config.source === 'database' ? '数据库' : '环境变量'}
             </span>
@@ -269,6 +272,8 @@ export default function AppUpdatePage() {
               }}
             />
           </Field>
+          <details className="fold" onInvalidCapture={event => { event.currentTarget.open = true; }}>
+            <summary>下载配置</summary>
           <div className="grid-2">
             <Field label="安卓 APK 下载地址" optional hint="外部 HTTPS 下载链接。">
               <input
@@ -303,6 +308,7 @@ export default function AppUpdatePage() {
               onChange={(event) => setForm({ ...currentForm, iosUrl: event.target.value })}
             />
           </Field>
+          </details>
           <label className="checkbox-row" style={{ marginBottom: 16 }}>
             <input
               type="checkbox"
@@ -311,12 +317,9 @@ export default function AppUpdatePage() {
             />
             强制更新（低于最低支持构建的用户必须升级）
           </label>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <Button type="submit" disabled={saveMutation.isPending}>
+          <div className="dialog-actions">
+            <Button type="submit" disabled={!form || saveMutation.isPending || revokeMutation.isPending}>
               {saveMutation.isPending ? '保存中…' : '保存配置'}
-            </Button>
-            <Button variant="danger" disabled={revokeMutation.isPending} onClick={() => setConfirmRevoke(true)}>
-              撤销本次更新
             </Button>
           </div>
         </form>
