@@ -31,9 +31,11 @@ export function Page({
   children,
   tab = false,
   contentStyle,
+  footer,
 }: PropsWithChildren<{
   tab?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  footer?: ReactNode;
 }>) {
   const { s } = useJournal();
   return (
@@ -48,6 +50,7 @@ export function Page({
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
+      {footer}
     </SafeAreaView>
   );
 }

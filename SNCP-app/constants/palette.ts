@@ -8,6 +8,7 @@ const darkColors: Palette = {
   ...lightColors,
   paper: '#24221D',
   sheet: '#302E27',
+  mealPaper: '#3B3529',
   sticker: '#3A372F',
   ink: '#F7F5EC',
   warmInk: '#F0EAD8',

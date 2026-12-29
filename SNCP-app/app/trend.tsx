@@ -1,15 +1,16 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CaretLeft, CaretRight } from 'phosphor-react-native';
 import Animated, { useReducedMotion, withTiming, useAnimatedStyle } from 'react-native-reanimated';
 
+import { DayMeals, DeleteMealsBar } from '@/components/day-meals';
 import { Figures, LinkAction, Page, Reveal, RoundKey, Tap } from '@/components/journal';
 import { Squiggle } from '@/components/journal-art';
 import { butterHatch as t } from '@/constants/tokens';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { numberFont, useJournal } from '@/hooks/use-journal';
-import { getMealTrend, type MealDay } from '@/services/meals';
+import { deleteMeals, getMealTrend, type MealDay } from '@/services/meals';
 
 const labels = { calories: '热量', protein: '蛋白质', fat: '脂肪', carbs: '碳水' };
 type Metric = keyof typeof labels;
@@ -42,48 +43,22 @@ function Column({ fraction, selected }: { fraction: number; selected: boolean })
   );
 }
 
-const mealLabels: Record<string, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' };
-
-function DayMeals({ day }: { day: MealDay }) {
-  const { c, s } = useJournal();
-  if (!day.records?.length) return null;
-  return (
-    <View style={{ gap: 12, marginTop: 10 }}>
-      <Text style={s.heading}>{dateLabel(day.date)} · 餐食记录</Text>
-      {day.records.map((meal) => (
-        <View key={meal.meal_id} style={[s.sticker, { gap: 10 }]}>
-          <View style={[s.between, s.rule, { paddingBottom: 10, flexWrap: 'wrap' }]}>
-            <View style={s.row}>
-              <Text style={s.heading}>{mealLabels[meal.meal_type] ?? '餐食'}</Text>
-              <Text style={s.meta}>{meal.local_time}</Text>
-            </View>
-            {meal.totals && <Text style={[s.heading, { color: c.green }]}>{Math.round(meal.totals.calories)} 千卡</Text>}
-          </View>
-          {meal.items.map((item, i) => (
-            <View key={i} style={s.between}>
-              <Text style={[s.text, s.fill]}>{item.food_name || '未命名食物'}</Text>
-              <Text style={s.body}>{item.weight_g == null ? '份量未记录' : `${item.weight_g} 克`}</Text>
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function WeekChart({
   days,
   current,
+  index,
+  setIndex,
   metric,
   setMetric,
 }: {
   days: MealDay[];
   current: boolean;
+  index: number;
+  setIndex: (value: number) => void;
   metric: Metric;
   setMetric: (metric: Metric) => void;
 }) {
   const { c, s } = useJournal();
-  const [index, setIndex] = useState(current ? 6 : Math.max(0, days.map((d) => !!d.meals).lastIndexOf(true)));
   const day = days[index];
   const totals = day.totals;
   const values = days.flatMap((d) => (d.totals ? [d.totals[metric]] : []));
@@ -171,7 +146,6 @@ function WeekChart({
           {metric !== 'calories' && (
             <Text style={s.body}>当日热量　{formatAmount(totals.calories, 'calories')} 千卡</Text>
           )}
-          <DayMeals day={day} />
         </Reveal>
       )}
     </View>
@@ -186,29 +160,83 @@ export default function TrendScreen() {
   const { week } = request;
   const [metric, setMetric] = useState<Metric>('calories');
   const [days, setDays] = useState<MealDay[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [index, setIndex] = useState(6);
+  const [selection, setSelection] = useState<number[] | null>(null);
+  const [failure, setFailure] = useState('');
+  const activeRequest = useRef<AbortController | null>(null);
+  const day = days[index];
+  const selected = day?.records?.filter(record => selection?.includes(record.meal_id)) ?? [];
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!selection) return;
+      const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+        setSelection(null);
+        return true;
+      });
+      return () => handler.remove();
+    }, [selection]),
+  );
+
+  const removeSelected = async () => {
+    const controller = activeRequest.current;
+    if (!token || !controller || !selected.length) return;
+    await deleteMeals(token, selected.map(record => record.meal_id));
+    if (controller.signal.aborted) return;
+    // 删除已提交，二次读取失败时只能重试加载，不能再次提交删除。
+    try {
+      const result = await getMealTrend(token, week, controller.signal);
+      if (controller.signal.aborted) return;
+      const sameDate = result.findIndex(entry => entry.date === day.date);
+      setIndex(sameDate < 0 ? 6 : sameDate);
+      setDays(result);
+    } catch {
+      if (controller.signal.aborted) return;
+      setDays([]);
+      setFailure('记录已删除，暂时无法刷新饮食趋势');
+    }
+    setSelection(null);
+  };
 
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
       const controller = new AbortController();
-      setFailed(false);
+      activeRequest.current = controller;
+      setSelection(null);
+      setFailure('');
       setDays([]);
       getMealTrend(token, request.week, controller.signal)
         .then((result) => {
-          if (!controller.signal.aborted) setDays(result);
+          if (controller.signal.aborted) return;
+          setIndex(request.week === 0 ? 6 : Math.max(0, result.map(d => !!d.meals).lastIndexOf(true)));
+          setDays(result);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setFailed(true);
+          if (!controller.signal.aborted) setFailure('暂时无法读取饮食记录');
         });
       return () => controller.abort();
     }, [token, request]),
   );
 
   return (
-    <Page contentStyle={{ gap: 22 }}>
+    <Page
+      contentStyle={{ gap: 22 }}
+      footer={selection && day && (
+        <DeleteMealsBar
+          date={dateLabel(day.date)}
+          records={selected}
+          onDelete={removeSelected}
+          onReload={() => setRequest({ week })}
+        />
+      )}
+    >
       <View style={s.between}>
-        <RoundKey label="返回首页" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+        <RoundKey label={selection ? '取消选择' : '返回首页'} onPress={() => {
+          if (selection) setSelection(null);
+          else if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }}>
           <CaretLeft size={18} color={c.ink} />
         </RoundKey>
         <Text accessibilityRole="header" style={s.title}>
@@ -238,9 +266,9 @@ export default function TrendScreen() {
           <CaretRight size={20} color={c.ink} />
         </Tap>
       </View>
-      {failed ? (
+      {failure ? (
         <View style={styles.empty}>
-          <Text style={s.body}>暂时无法读取饮食记录</Text>
+          <Text style={s.body}>{failure}</Text>
           <LinkAction label="重新加载" onPress={() => setRequest({ week })} />
         </View>
       ) : !days.length ? (
@@ -248,7 +276,22 @@ export default function TrendScreen() {
       ) : (
         <Reveal key={days[0].date} sheet style={{ gap: 24 }}>
           {days.some((d) => d.totals) ? (
-            <WeekChart days={days} current={!week} metric={metric} setMetric={setMetric} />
+            <>
+              <WeekChart
+                days={days}
+                index={index}
+                setIndex={next => {
+                  if (next !== index) setSelection(null);
+                  setIndex(next);
+                }}
+                current={!week}
+                metric={metric}
+                setMetric={setMetric}
+              />
+              <Reveal key={day.date}>
+                <DayMeals date={dateLabel(day.date)} records={day.records ?? []} selection={selection} onChange={setSelection} />
+              </Reveal>
+            </>
           ) : (
             <View style={styles.empty}>
               <Text style={s.section}>这七天还没有记录</Text>

@@ -56,6 +56,17 @@ export async function createMeal(payload: Record<string, unknown> & { meal_type:
   return parseJsonResponse<{ meal_id: number; created: boolean }>(resp, '创建餐次失败');
 }
 
+export async function deleteMeals(token: string, ids: number[]) {
+  const response = await fetch(`${getApiBaseUrl()}/meals`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(token) },
+    body: JSON.stringify({ meal_ids: ids }),
+  });
+  if (!response.ok) await buildApiError(response, '未能删除餐食记录，请稍后重试');
+  const result = await parseJsonResponse<{ deleted: number }>(response, '无法确认删除结果');
+  if (result.deleted !== ids.length) throw new Error('请刷新后核对餐食记录');
+}
+
 export type MealRecordItem = {
   food_name: string | null;
   food_category: string | null;

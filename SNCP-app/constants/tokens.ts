@@ -3,6 +3,7 @@ export const butterHatch = {
   colors: {
     paper: '#F0EAD8',
     sheet: '#F7F5EC',
+    mealPaper: '#FBF3DD',
     sticker: '#FDFCF7',
     ink: '#222322',
     warmInk: '#38332C',

@@ -24,18 +24,18 @@ import {
 import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 
-function Sheet({ children, title, close }: PropsWithChildren<{ title: string; close: () => void }>) {
+export function MealSheet({ children, title, close, busy }: PropsWithChildren<{ title: string; close: () => void; busy?: boolean }>) {
   const { c, s } = useJournal();
   const reduce = useReducedMotion();
   return (
-    <Modal transparent visible onRequestClose={close} animationType={reduce ? 'none' : 'fade'}>
+    <Modal transparent visible onRequestClose={() => !busy && close()} animationType={reduce ? 'none' : 'fade'}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable accessibilityLabel="关闭选择器" style={StyleSheet.absoluteFill} onPress={close} />
+        <Pressable accessibilityLabel="关闭面板" disabled={busy} style={StyleSheet.absoluteFill} onPress={close} />
         <Reveal sheet style={[styles.sheet, { backgroundColor: c.sheet }]}>
           <SafeAreaView edges={['bottom']} style={{ flexShrink: 1 }}>
             <View style={[s.between, { marginBottom: 14 }]}>
               <Text style={s.section}>{title}</Text>
-              <RoundKey label="关闭" onPress={close}>
+              <RoundKey label="关闭" disabled={busy} onPress={close}>
                 <X size={17} color={c.ink} />
               </RoundKey>
             </View>
@@ -66,7 +66,7 @@ export function FoodPicker({
     (item.name + item.portionHint + item.id).toLowerCase().replace(/\s+/g, '').includes(keyword),
   );
   return (
-    <Sheet title={adding ? '新增食物' : '更换食物'} close={close}>
+    <MealSheet title={adding ? '新增食物' : '更换食物'} close={close}>
       <View style={[s.row, s.rule]}>
         <MagnifyingGlass size={18} color={c.secondary} />
         <JournalInput
@@ -127,7 +127,7 @@ export function FoodPicker({
           );
         })}
       </ScrollView>
-    </Sheet>
+    </MealSheet>
   );
 }
 
@@ -147,7 +147,7 @@ export function WeightPicker({
   const number = Number(value);
   const valid = Number.isFinite(number) && number > 0;
   return (
-    <Sheet title="调整重量" close={close}>
+    <MealSheet title="调整重量" close={close}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18 }}>
         <Text style={s.body}>{name} · 选择常用分量或填写克重</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
@@ -180,7 +180,7 @@ export function WeightPicker({
         {!valid && <Text style={s.error}>请输入大于零的克重。</Text>}
         <Primary label="应用" disabled={!valid} onPress={() => onSelect(number)} />
       </ScrollView>
-    </Sheet>
+    </MealSheet>
   );
 }
 
