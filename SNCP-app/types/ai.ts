@@ -52,6 +52,17 @@ export type AiRecommendationResult = {
   total: number;
   offset: number;
   has_more: boolean;
+  // 直接回传给下一次换批，跨轮时可大于等于 total。
+  next_offset?: number;
+  matching?: {
+    cold_start: boolean;
+    library_total: number;
+    eligible_total: number;
+    exclusions: Record<string, number>;
+    vector_mode: 'none' | 'embedding' | 'local' | 'failed';
+    vector_total: number;
+  };
+  reused_order?: boolean;
   refill?: { job_id?: number; status: string } | null;
   items: (Recipe & { recipe_id: number; reason: string })[];
   provider: string;

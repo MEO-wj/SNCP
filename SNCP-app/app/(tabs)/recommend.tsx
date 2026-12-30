@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type PropsWithChildren } from 'react';
-import { ActivityIndicator, Keyboard, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Keyboard, Text, View } from 'react-native';
+import { useRecipeGrid } from '@/hooks/use-recipe-grid';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -70,13 +70,7 @@ export default function RecommendScreen() {
 
   const token = useAuthToken();
   const { c, s } = useJournal();
-  const { width, height, fontScale } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const cols = width < 360 || fontScale > 1.2 ? 2 : 3;
-  const gap = t.spacing.column;
-  const tileWidth = Math.floor(
-    (Math.min(width - insets.left - insets.right, 560) - 2 * t.spacing.page - (cols - 1) * gap) / cols,
-  );
+  const { height, fontScale, insets, cols, gap, tileWidth } = useRecipeGrid();
   const available = height - insets.top - Math.max(insets.bottom, 8) - 66;
   // 保持卡片原始比例，在较矮的屏幕上按一行换批。
   const gridHeight = available - 202 - Math.max(0, fontScale - 1) * 100;
@@ -92,9 +86,7 @@ export default function RecommendScreen() {
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState('');
 
-  const cursor = useRef({ query: '', offset: 0, version: '', total: 0 });
-  const [total, setTotal] = useState(0);
-  const [done, setDone] = useState(false);
+  const cursor = useRef({ query: '', offset: 0, version: '', nextOffset: 0 });
   const load = useCallback(async (search: string, offset = 0, resume = false) => {
     if (!token) return;
     Keyboard.dismiss();
@@ -104,7 +96,6 @@ export default function RecommendScreen() {
     pending.current = controller;
     setLoading(true);
     setErrorText('');
-    setDone(false);
     setQuery(search);
     if (!resume) setRecipes([]);
     try {
@@ -115,9 +106,9 @@ export default function RecommendScreen() {
         }, signal);
         if (signal.aborted) return;
         setRecipes(mapLibraryRecipesToPosts(result.items));
-        cursor.current = { query: search, offset: result.offset, version: result.version, total: result.total };
+        const nextOffset = result.next_offset ?? (result.has_more ? result.offset + result.items.length : 0);
+        cursor.current = { query: search, offset: result.offset, version: result.version, nextOffset };
         setStart(result.offset);
-        setTotal(result.total);
         setLoading(false);
         return result.refill?.job_id;
       };
@@ -146,11 +137,7 @@ export default function RecommendScreen() {
 
   const nextBatch = () => {
     if (loading) return;
-    if (start + recipes.length >= total) {
-      setDone(true);
-      return;
-    }
-    void load(query, start + recipes.length, true);
+    void load(query, cursor.current.nextOffset, true);
   };
   const visible = recipes.map((post, index) => ({ ...post, coverIndex: start + index }));
   return (
@@ -190,7 +177,7 @@ export default function RecommendScreen() {
           <ActivityIndicator color={c.ink} />
         ) : recipes.length ? (
           <Tap onPress={nextBatch} hitSlop={10} accessibilityLabel="换一批">
-            <Text style={s.meta}>{ready ? '松开换一批' : done ? '没有更多了' : `共 ${total} 道`}</Text>
+            <Text style={s.meta}>{ready ? '松开换一批' : '换一批'}</Text>
           </Tap>
         ) : null}
       </View>
@@ -215,7 +202,7 @@ export default function RecommendScreen() {
       ) : (
         !loading && (
           <Note title="没有找到食谱" book>
-            <Text style={s.body}>换个食材或菜名再试试。</Text>
+            <Text style={s.body}>{query ? '换个食材或菜名再试试。' : '暂时没有符合当前饮食限制的食谱。'}</Text>
           </Note>
         )
       )}
