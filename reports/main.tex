@@ -1,0 +1,146 @@
+% ============================================================
+% 拧心食伴（SNCP）· 课程论文报告
+% 编译：XeLaTeX（中文必须 XeLaTeX），编译两遍生成目录与交叉引用
+%   cd reports && xelatex main.tex && xelatex main.tex
+% 骨架：封面 → 摘要 → 目录 → 正文各章 → 参考文献 → 附录
+% 本目录已由仓库根 .gitignore 忽略，仅本地撰写
+% ============================================================
+\documentclass[12pt,a4paper]{ctexart}
+% 中文默认使用 ctex 自带的 fandol 字体（TeX Live / MiKTeX 均自带）。
+% 若在 Windows 上希望使用宋体/黑体，可改为 fontset=windows。
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{float}   % 用 [H] 精确放置图表，避免浮动造成的大片空白
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\geometry{left=2.6cm,right=2.6cm,top=2.6cm,bottom=2.6cm}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelsep=quad}
+\renewcommand{\arraystretch}{1.15}
+
+\linespread{1.18}                    % 行距稍松，中文更耐看
+\setlength{\parskip}{0.35em}          % 段间距
+\setlength{\parindent}{2em}           % 首行缩进两字
+\setlength{\emergencystretch}{2em}    % 减少中文断行溢出
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\bfseries,
+    numbers=left,
+    numberstyle=\tiny,
+    numbersep=6pt,
+    frame=single,
+    breaklines=true,
+    breakindent=2em,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    tabsize=4,
+    xleftmargin=1.2em,
+}
+
+% 标题间距：section 前多留白、后少留白（视觉上归属感更强）
+\ctexset{
+    section = {beforeskip = 1.6em plus 0.4em minus 0.2em,
+               afterskip  = 0.9em plus 0.2em minus 0.1em},
+    subsection = {beforeskip = 1.1em plus 0.3em minus 0.1em,
+                  afterskip  = 0.7em plus 0.15em minus 0.05em},
+}
+
+% 放宽浮动体限制，避免"图在上、表在下、中间空白"的排版
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{4}
+
+\begin{document}
+
+% ==================== 封面 ====================
+\begin{titlepage}
+    \centering
+    \vspace*{1.6cm}
+    \includegraphics[width=4.2cm]{assets/logo.png}\\[1.2cm]
+    {\zihao{2} \textbf{汕头大学}}\\[0.6cm]
+    {\zihao{1} \textbf{课 程 论 文 报 告}}\\[2cm]
+    {\zihao{3} 拧心食伴：面向饮食管理的智能识图与食谱推荐系统}\\[2.4cm]
+
+    \zihao{4}
+    \renewcommand{\arraystretch}{1.8}
+    \begin{tabular}{rl}
+        姓\hspace{2em}名： & 陈子俊 \\
+        学\hspace{2em}号： & 2024612033 \\
+        专\hspace{2em}业： & 数据科学与大数据技术 \\
+        指导教师： & \\
+    \end{tabular}
+
+    \vfill
+    {\zihao{4} \the\year 年 5 月}
+\end{titlepage}
+
+% ==================== 摘要 ====================
+\pagestyle{empty}
+\begin{center}
+    {\zihao{3} \textbf{摘\quad 要}}
+\end{center}
+
+% TODO: 摘要正文（背景问题、方法、实验/结果、结论）
+待撰写。
+
+\vspace{0.5cm}
+\noindent\textbf{关键词：}饮食记录；食物识别；营养分析；食谱推荐
+
+\newpage
+\pagestyle{plain}
+\tableofcontents
+\newpage
+
+% ==================== 正文 ====================
+% 正文各章仅保留标题与标签，内容待撰写；
+% 若某章拆成多个文件，可放入 sections/ 目录后在此 \input。
+
+\section{绪论}\label{sec:intro}
+% TODO: 研究背景与意义、国内外现状、本文主要工作与组织结构
+
+\section{系统需求与总体设计}\label{sec:design}
+% TODO: 需求分析、系统架构、模块划分、数据库设计
+% 架构图建议放 figures/system-architecture.png
+
+\section{关键技术实现}\label{sec:impl}
+% TODO: 拍照识图、营养分析、食谱推荐、Cook1Cook 采集与 AI 号池
+
+\section{系统实现与展示}\label{sec:demo}
+% TODO: 移动端（SNCP-app）、管理后台（SNCP-admin）、关键界面截图
+
+\section{系统测试与结果分析}\label{sec:eval}
+% TODO: 测试方案、功能与性能结果、结果分析与讨论
+
+\section{总结与展望}\label{sec:concl}
+% TODO: 工作总结、不足与后续改进方向
+
+% ==================== 参考文献 ====================
+% TODO: 正文引用处用 \cite{...}，条目按 GB/T 7714 格式填写
+\begin{thebibliography}{99}
+    \bibitem{placeholder} 待补充参考文献.
+\end{thebibliography}
+
+% ==================== 附录 ====================
+\appendix
+
+\section{程序目录与运行说明}\label{app:code}
+% TODO: 仓库目录结构、本地启动与测试命令
+
+\section{AI 工具使用说明}\label{app:ai}
+% TODO: 说明 AI 工具的使用范围、涉及章节与人工核对方式
+
+\end{document}
