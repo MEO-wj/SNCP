@@ -142,7 +142,7 @@
 - 为长期饮食变化提供复盘入口
 
 ### 6. 食谱库与推荐
-- 支持私有食谱、公共食谱、内置默认食谱
+- 支持公共食谱、内置食谱和个人收藏
 - 支持关键字、标签和作用域筛选
 - 支持食谱封面、来源、标签、适宜人群、步骤和营养信息
 - 支持基于用户档案、目标和规则生成推荐
@@ -150,7 +150,7 @@
 ### 7. AI 能力
 - 支持食物识别
 - 支持营养分析
-- 支持推荐理由增强
+- 使用内核的营养评分与命中信息说明推荐依据
 - 支持从食物图片抽取食谱草稿
 
 ### 8. 提醒系统
@@ -167,26 +167,17 @@
 <a id="ai-workflow"></a>
 ## AI 工作流
 
-本项目的 AI 设计重点不是“绑定某一个模型”，而是保证主流程稳定。
+### 1. 识图与分析
 
-当前仓库采用多级回退策略：
+新图先走本地 YOLO。空结果、低置信度、推理失败或带提示词时由视觉模型复核一次。同图重试直接复核。用户确认后写入餐次，详细营养分析按需执行。
 
-### 1. 识图与分析入口统一
-- 后端统一通过 `AIService` 调用 AI 能力
-- 前端只关心 `/api/ai/*` 接口，不直接感知底层模型差异
+### 2. 推荐与采集
 
-### 2. 模型与服务回退顺序
-1. 优先走独立远端 `AI_*` 接口
-2. 否则优先走智谱
-3. 再退到 OpenAI
-4. 最后退到本地规则或本地食物目录匹配
+普通推荐和搜索统一由 LiteRec 返回库内食谱。先检查硬性限制，再按已记录的营养目标剩余量评分，同分比较兴趣相似度。换批读取 PostgreSQL 中的有序 ID。
 
-### 3. 设计目标
-- 避免业务强绑定单一供应商
-- 开发环境没有完整模型配置时仍可工作
-- 模型不可用时不让主流程直接中断
+Cook1Cook 采集须经授权并启用。管理端可以更新今天或回拉指定历史日期。接口和配置见 [Agent 实施记录](./docs/Agent实施TODO.md)。
 
-### 4. 已实现 AI 能力
+### 3. 接口
 - `POST /api/ai/recognize`
 - `POST /api/ai/recipe-draft`
 - `POST /api/ai/analyze`
@@ -207,7 +198,10 @@
 | `meals` | 餐次主记录 |
 | `meal_items` | 一餐内的食物项 |
 | `recipes` | 公共食谱 |
-| `recipe_sources` | 外部食谱来源配置 |
+| `recipe_sources` | 固定食谱来源开关 |
+| `recipe_orders` | 用户排序和版本 |
+| `recipe_interactions` | 收藏和点击 |
+| `cook1cook_jobs` 和 `cook1cook_catalog` | 采集任务和来源索引 |
 | `health_rules` | 健康禁忌规则 |
 | `reminders` | 提醒事项 |
 | `ai_usage_logs` | AI 调用日志 |
@@ -216,8 +210,6 @@
 关键约束：
 
 - 餐次时间统一以 UTC 存储，但按用户本地日期聚合
-- 食谱的公共 / 私有作用域通过 `user_id is null` 与 `user_id = 当前用户` 区分
-- 今日看板和推荐结果会进入 Redis 缓存
 - 用户档案、目标、餐次和食谱变更会触发状态版本更新
 
 <a id="tech-direction"></a>
@@ -233,14 +225,12 @@
   负责 API 服务和业务编排。
 - `PostgreSQL`
   负责主业务数据存储。
-- `Redis`
-  负责缓存、限流存储和状态版本。
 - `psycopg`
   负责直连数据库，不额外引入 ORM 复杂度。
 - `PyJWT + bcrypt`
   负责认证和密码安全。
 - `Zhipu / OpenAI / 远端 AI 接口`
-  负责视觉识别、营养分析和推荐增强。
+  负责视觉复核、营养分析和语义向量。
 - `Docker Compose`
   负责本地一键拉起后端依赖。
 
@@ -254,19 +244,17 @@ cd backend
 copy .env.example .env
 ```
 
-如果你要在宿主机直接运行后端，而不是跑在 Docker 容器里，请把 `.env` 中的数据库和 Redis 主机改成 `localhost`：
+如果你要在宿主机直接运行后端，而不是跑在 Docker 容器里，请把 `.env` 中的数据库主机改成 `localhost`：
 
 ```env
 DATABASE_URL=postgresql://sncp:change-me@localhost:5432/sncp
-REDIS_HOST=localhost
-REDIS_PORT=6379
 ```
 
-### 2. 启动数据库和 Redis
+### 2. 启动数据库
 
 ```bash
 cd backend
-docker compose up -d db redis
+docker compose up -d db
 ```
 
 ### 3. 启动后端

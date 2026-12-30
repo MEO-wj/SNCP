@@ -11,7 +11,7 @@ backend/
 ├── db.py          # 数据库连接与初始化建表
 ├── routes/        # API 路由
 ├── repository/    # SQL 访问层
-├── services/      # 认证、缓存、营养计算等领域逻辑
+├── services/      # 认证、推荐、营养计算等领域逻辑
 ├── models/        # 轻量数据模型
 ├── data/          # 内置默认数据
 ├── scripts/       # 辅助脚本
@@ -25,7 +25,6 @@ backend/
 - Flask 3.1
 - psycopg 3
 - PostgreSQL
-- Redis
 - bcrypt + PyJWT
 - Pillow
 
@@ -54,14 +53,12 @@ copy .env.example .env
 
 ```env
 DATABASE_URL=postgresql://sncp:change-me-db-password@localhost:5432/sncp
-REDIS_HOST=localhost
-REDIS_PORT=6379
 ```
 
-启动 PostgreSQL 和 Redis：
+启动 PostgreSQL
 
 ```bash
-docker compose up -d db redis
+docker compose up -d db
 ```
 
 安装依赖并启动服务：
@@ -88,8 +85,7 @@ docker compose up --build
 
 ### 常用
 
-- `REDIS_HOST`
-- `REDIS_PORT`
+- `RATELIMIT_STORAGE_URI` 仅供限流使用，默认 `memory://`
 - `ADMIN_PHONE`
 - `ADMIN_PASSWORD`
 - `ADMIN_PHONES`
@@ -101,13 +97,10 @@ docker compose up --build
 - `AI_ROUTER_MODE`：`legacy` 保留智谱直连，`pool` 启用数据库多供应商路由
 - `AI_FOOD_RECOGNITION_URL`
 - `AI_NUTRITION_ANALYSIS_URL`
-- `AI_RECIPE_RECOMMEND_URL`
-- `YOLO_FOOD_ENABLED`：默认 `false`，开启后 YOLO 作为 GLM 识图的第二评委
-- `YOLO_FOOD_WEIGHT_PATH`：默认 `ai_end/models/yolo_food/cafeteria_yolo_uec.pt`
-- `YOLO_FOOD_CONF`：默认 `0.55`
-- `YOLO_FOOD_REQUIRE_REFERENCE`：默认 `false`，开启后 YOLO 无结果会直接返回空识别
+- `YOLO_FOOD_CONF` 为首识后触发复核的阈值，初始值 0.55，仍需本地标注集校准。
+- `COOK1COOK_SYNC_ENABLED` 默认关闭。确认授权并在管理后台启用固定来源后，才会执行定时任务和按需采集。
 
-启用 YOLO 前需要额外安装可选依赖：`uv sync --extra yolo`。默认 `uv sync` 和 Docker 构建不会安装 YOLO 依赖，避免增加常规部署体积。
+本机使用 `uv sync --extra yolo`。Docker 默认安装该依赖组。首识需提供 `ai_end/models/full_uec69.pt`，权重未随仓库分发。缺失时自动走一次视觉复核。
 
 ### 更新发布
 
@@ -143,7 +136,8 @@ docker compose up --build
 
 - 数据库结构由 `db.py` 中的 `init_db()` 在启动时幂等创建
 - 当前没有独立 migration 工具
-- Redis 主要用于缓存和状态版本，不是主事实来源
+- 排序版本、食谱 ID 列表、用户行为与采集进度保存在 PostgreSQL。向量使用同一模型空间的本地 SQLite 索引。
+- [Agent 实施与迁移](../docs/Agent实施TODO.md) 说明接口、部署和回滚。
 
 ## 常用脚本
 
