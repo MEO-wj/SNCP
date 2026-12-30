@@ -11,29 +11,12 @@ import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import {
   getCachedRecipePostById,
-  getDemoRecipeById,
   getRecipeCover,
   hasRecipeCover,
   mapLibraryRecipesToPosts,
   type RecipePost,
 } from '@/services/recipe-posts';
-import { fetchRecipes } from '@/services/recipes';
-
-function getSourceLabel(recipePost: RecipePost | null): string {
-  if (!recipePost) {
-    return '';
-  }
-  if (recipePost.source === 'demo') {
-    return '预置食谱';
-  }
-  if (recipePost.source === 'external') {
-    return '外部食谱';
-  }
-  if (recipePost.source === 'ai') {
-    return '智能推荐';
-  }
-  return '我的食谱库';
-}
+import { fetchRecipe, recipeInterest } from '@/services/recipes';
 
 export default function RecipeDetailScreen() {
   const router = useRouter();
@@ -47,6 +30,33 @@ export default function RecipeDetailScreen() {
   const [failedCover, setFailedCover] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState('');
+
+  const recipeId = Number(postId.replace(/^library-/, ''));
+  const [favorite, setFavorite] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFavorite(undefined);
+    if (token && recipeId) void recipeInterest(token, recipeId, 'POST')
+      .then(result => { if (active) setFavorite(result.favorite); })
+      .catch(() => { if (active) setErrorText('收藏状态加载失败'); });
+    return () => { active = false; };
+  }, [token, recipeId]);
+
+  async function toggleFavorite() {
+    if (!token || saving || favorite === undefined) return;
+    setSaving(true);
+    setErrorText('');
+    try {
+      const result = await recipeInterest(token, recipeId, favorite ? 'DELETE' : 'PUT');
+      setFavorite(result.favorite);
+    } catch {
+      setErrorText('收藏操作失败，请稍后重试');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const loadRecipe = useCallback(async () => {
     if (!postId) {
@@ -62,13 +72,6 @@ export default function RecipeDetailScreen() {
       return;
     }
 
-    const demoRecipe = getDemoRecipeById(postId);
-    if (demoRecipe) {
-      setRecipePost(demoRecipe);
-      setErrorText('');
-      return;
-    }
-
     if (!token) {
       setRecipePost(null);
       setErrorText('登录状态失效，请返回重新登录。');
@@ -79,17 +82,8 @@ export default function RecipeDetailScreen() {
     setErrorText('');
 
     try {
-      const library = await fetchRecipes(token);
-      const recipe =
-        mapLibraryRecipesToPosts(library.recipes || []).find((item) => item.id === postId) || null;
-
-      if (!recipe) {
-        setRecipePost(null);
-        setErrorText('该食谱已不存在或暂时不可用。');
-        return;
-      }
-
-      setRecipePost(recipe);
+      const { recipe } = await fetchRecipe(token, recipeId);
+      setRecipePost(mapLibraryRecipesToPosts([recipe])[0]);
     } catch (error) {
       console.error('[RecipeDetail] load failed', error);
       setRecipePost(null);
@@ -97,7 +91,7 @@ export default function RecipeDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [postId, token]);
+  }, [postId, recipeId, token]);
 
   useEffect(() => {
     void loadRecipe();
@@ -115,7 +109,7 @@ export default function RecipeDetailScreen() {
     }
   }, [recipePost]);
 
-  const sourceLabel = getSourceLabel(recipePost);
+  const sourceLabel = recipePost?.sourceProvider || '食谱库';
 
   return (
     <Page>
@@ -126,7 +120,9 @@ export default function RecipeDetailScreen() {
         >
           <CaretLeft size={18} color={c.ink} />
         </RoundKey>
-        <Text style={s.meta}>推荐食谱</Text>
+        {favorite === undefined ? <Text style={s.meta}>食谱详情</Text> : (
+          <LinkAction label={saving ? '保存中…' : favorite ? '取消收藏' : '收藏食谱'} onPress={toggleFavorite} disabled={saving} />
+        )}
         {recipePost?.sourceUrl ? (
           <RoundKey label="打开来源" onPress={handleOpenSource}>
             <ArrowSquareOut size={18} color={c.ink} />

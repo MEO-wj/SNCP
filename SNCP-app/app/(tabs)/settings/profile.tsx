@@ -48,8 +48,13 @@ export default function ProfileDetailScreen() {
   const palette = usePalette();
   const styles = useMemo(() => createStyles(palette), [palette]);
 
+  const [preferences, setPreferences] = useState('');
+  const [blockedFoods, setBlockedFoods] = useState('');
+  const [allergies, setAllergies] = useState('');
+  const [nutrition, setNutrition] = useState<Record<string, string>>({});
   const [profile, setProfile] = useState<HealthProfile>({});
   const [errorText, setErrorText] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [yearPickerVisible, setYearPickerVisible] = useState(false);
   const [pendingYear, setPendingYear] = useState<number | undefined>(undefined);
@@ -192,9 +197,19 @@ export default function ProfileDetailScreen() {
     if (!token) {
       return;
     }
+    let active = true;
+    setLoaded(false);
     fetchProfile(token)
       .then((res) => {
+        if (!active) return;
+        setLoaded(true);
         const nextProfile = res.profile || {};
+        setPreferences((nextProfile.taste_preferences ?? []).join('、'));
+        setBlockedFoods((nextProfile.blocked_foods ?? []).join('、'));
+        setAllergies((nextProfile.allergies ?? []).join('、'));
+        setNutrition(Object.fromEntries(Object.entries({
+          ...nextProfile.nutrition_targets, ...nextProfile.nutrition_limits,
+        }).map(([key, value]) => [key, String(value)])));
         setProfile(nextProfile);
         const sourceNames = (nextProfile.chronic_conditions || []).filter(Boolean);
         const hasNoneSelected = sourceNames.includes(NO_CHRONIC_DISEASE_LABEL);
@@ -216,8 +231,15 @@ export default function ProfileDetailScreen() {
         setLegacyChronicNames(unknownNames);
         setHasNoChronicDisease(hasNoneSelected);
       })
-      .catch(() => setErrorText('健康档案加载失败，请返回后重试。'));
+      .catch(() => { if (active) setErrorText('健康档案加载失败，请返回后重试。'); });
+    return () => { active = false; };
   }, [token, chronicIndex.normalizedNameToId]);
+
+  const nutrients = [
+    ['calories', '能量（千卡）', '目标'], ['protein', '蛋白质（克）', '目标'],
+    ['fiber', '膳食纤维（克）', '目标'], ['carbs', '碳水（克）', '目标'],
+    ['fat', '脂肪（克）', '上限'], ['sodium', '钠（毫克）', '上限'], ['sugar', '糖（克）', '上限'],
+  ] as const;
 
   const handleSave = async () => {
     if (!token) {
@@ -226,7 +248,21 @@ export default function ProfileDetailScreen() {
     setErrorText('');
     setSaving(true);
     try {
-      const res = await updateProfile(profile, token);
+      const split = (value: string) => value.split(/[,，、]/).map(v => v.trim()).filter(Boolean);
+      const targets = { ...profile.nutrition_targets };
+      const limits = { ...profile.nutrition_limits };
+      for (const [key, label, group] of nutrients) {
+        const raw = nutrition[key]?.trim();
+        const values = group === '上限' ? limits : targets;
+        if (!raw) delete values[key];
+        else if (Number.isFinite(Number(raw)) && Number(raw) > 0) values[key] = Number(raw);
+        else throw new Error(label + '需填写有效正数');
+      }
+      const res = await updateProfile({
+        ...profile, birth_year: profile.birth_year ?? null, height_cm: profile.height_cm ?? null,
+        weight_kg: profile.weight_kg ?? null, taste_preferences: split(preferences), allergies: split(allergies),
+        blocked_foods: split(blockedFoods), nutrition_targets: targets, nutrition_limits: limits,
+      }, token);
       setProfile(res.profile || {});
       router.back();
     } catch (error) {
@@ -382,6 +418,28 @@ export default function ProfileDetailScreen() {
           />
         </View>
 
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>过敏食材</Text>
+          <JournalInput style={styles.formInput} value={allergies} onChangeText={setAllergies} placeholder="多个食材用顿号分隔" />
+        </View>
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>忌口食材</Text>
+          <JournalInput style={styles.formInput} value={blockedFoods} onChangeText={setBlockedFoods} placeholder="多个食材用顿号分隔" />
+        </View>
+        <View style={styles.formRow}>
+          <Text style={styles.formLabel}>口味偏好</Text>
+          <JournalInput style={styles.formInput} value={preferences} onChangeText={setPreferences} placeholder="例如 清淡、鲜香" />
+        </View>
+        <Text style={styles.formLabel}>每日营养计划</Text>
+        <Text style={{ color: palette.secondary }}>只填写已确认的目标和上限，留空不参与计算。</Text>
+        {nutrients.map(([key, label, group]) => (
+          <View style={styles.formRow} key={key}>
+            <Text style={styles.formLabel}>{label}{group}</Text>
+            <JournalInput style={styles.formInput} keyboardType="decimal-pad" placeholder="选填"
+              value={nutrition[key] ?? ''} onChangeText={value => setNutrition(prev => ({ ...prev, [key]: value }))} />
+          </View>
+        ))}
+
         <View style={styles.sectionBlock}>
           <Text style={styles.formLabel}>慢性病标签</Text>
           <View style={styles.tagGroup}>
@@ -429,7 +487,7 @@ export default function ProfileDetailScreen() {
           {errorText}
         </Text>
       )}
-      <Primary label={saving ? '保存中…' : '保存档案'} onPress={handleSave} busy={saving} />
+      <Primary label={saving ? '保存中…' : '保存档案'} onPress={handleSave} disabled={!loaded} busy={saving} />
 
       <Modal
         visible={yearPickerVisible}

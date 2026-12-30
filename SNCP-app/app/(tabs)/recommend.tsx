@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { useCallback, useRef, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, Keyboard, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -8,20 +8,18 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { MagnifyingGlass, X } from 'phosphor-react-native';
 
 import { JournalHeader, LinkAction, Note, Page, Reveal, Tap } from '@/components/journal';
 import { JournalInput } from '@/components/journal-input';
-import { RecipePlate } from '@/components/recipe-plate';
+import { RecipeTile } from '@/components/recipe-tile';
+import { fetchRefillStatus } from '@/services/recipes';
 import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 import { useAuthToken } from '@/hooks/use-auth-token';
 import { recommendRecipes } from '@/services/ai';
 import {
-  buildRecommendationPosts,
-  cacheRecipePosts,
-  hasRecipeCover,
   mapLibraryRecipesToPosts,
   type RecipePost,
 } from '@/services/recipe-posts';
@@ -69,7 +67,7 @@ function PullBatch({
 }
 
 export default function RecommendScreen() {
-  const router = useRouter();
+
   const token = useAuthToken();
   const { c, s } = useJournal();
   const { width, height, fontScale } = useWindowDimensions();
@@ -94,74 +92,67 @@ export default function RecommendScreen() {
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState('');
 
-  const load = useCallback(
-    async (search: string, refreshSize = 0) => {
-      if (!token) return;
-      Keyboard.dismiss();
-      pending.current?.abort();
-      const request = new AbortController();
-      pending.current = request;
-      setLoading(true);
-      setErrorText('');
-      setQuery(search);
-      if (!refreshSize) {
-        setRecipes([]);
-        setStart(0);
+  const cursor = useRef({ query: '', offset: 0, version: '', total: 0 });
+  const [total, setTotal] = useState(0);
+  const [done, setDone] = useState(false);
+  const load = useCallback(async (search: string, offset = 0, resume = false) => {
+    if (!token) return;
+    Keyboard.dismiss();
+    pending.current?.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    pending.current = controller;
+    setLoading(true);
+    setErrorText('');
+    setDone(false);
+    setQuery(search);
+    if (!resume) setRecipes([]);
+    try {
+      const page = async (afterRefill: boolean) => {
+        const result = await recommendRecipes(token, {
+          keyword: search, offset: afterRefill ? 0 : offset, recommendation_limit: batchSize,
+          version: resume ? cursor.current.version : undefined, after_refill: afterRefill,
+        }, signal);
+        if (signal.aborted) return;
+        setRecipes(mapLibraryRecipesToPosts(result.items));
+        cursor.current = { query: search, offset: result.offset, version: result.version, total: result.total };
+        setStart(result.offset);
+        setTotal(result.total);
+        setLoading(false);
+        return result.refill?.job_id;
+      };
+      const job = await page(false);
+      // 旧搜索或离开页面后终止等待。补库有变化才复查一次，下一次进入也会校验库版本。
+      for (let i = 0; job && i < 60 && !signal.aborted; i++) {
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        if (signal.aborted) break;
+        const state = await fetchRefillStatus(token, job, signal);
+        if (state.status === 'queued' || state.status === 'running') continue;
+        if (state.changed && !signal.aborted) await page(true);
+        break;
       }
-      try {
-        const result = await recommendRecipes(
-          token,
-          { ai_enhance: true, keyword: search || undefined },
-          request.signal,
-        );
-        if (request.signal.aborted) return;
-        const library = mapLibraryRecipesToPosts(
-          result.server_recipes?.length ? result.server_recipes : result.recipes ?? [],
-        );
-        const recommendations = buildRecommendationPosts(result.items ?? [], library);
-        const unique = [...new Map(recommendations.map((post) => [post.id, post])).values()];
-        // 搜索保留全部命中。默认推荐只看有图的食谱，整批缺图时保留两道备选。
-        const photos = unique.filter(hasRecipeCover);
-        const posts = search ? unique : photos.length ? photos : unique.slice(0, 2);
+    } catch (error) {
+      if (!signal.aborted) setErrorText(error instanceof Error ? error.message : '推荐加载失败');
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }, [token, batchSize]);
 
-        setRecipes((previous) => {
-          // 缓存可能返回相同顺序。如果整批都放得下，轮换第一道以明确反馈刷新。
-          if (posts.length <= refreshSize && posts.length > 1 && posts[0].id === previous[0]?.id) {
-            return [...posts.slice(1), posts[0]];
-          }
-          return posts;
-        });
-        setStart(0);
-      } catch (error) {
-        if (!request.signal.aborted) {
-          setErrorText(error instanceof Error ? error.message : '推荐加载失败，请稍后重试。');
-        }
-      } finally {
-        if (!request.signal.aborted) setLoading(false);
-      }
-    },
-    [token],
-  );
-
-  useEffect(() => {
-    void load('');
-    const cancel = () => pending.current?.abort();
-    return cancel;
-  }, [load]);
+  useFocusEffect(useCallback(() => {
+    const { query, offset, version } = cursor.current;
+    void load(query, offset, !!version);
+    return () => pending.current?.abort();
+  }, [load]));
 
   const nextBatch = () => {
     if (loading) return;
-    Keyboard.dismiss();
-    if (!errorText && start + batchSize < recipes.length) {
-      setStart(start + batchSize);
-    } else {
-      void load(query, batchSize);
+    if (start + recipes.length >= total) {
+      setDone(true);
+      return;
     }
+    void load(query, start + recipes.length, true);
   };
-  const visible = recipes.slice(start, start + batchSize).map((post, index) => ({
-    ...post,
-    coverIndex: start + index,
-  }));
+  const visible = recipes.map((post, index) => ({ ...post, coverIndex: start + index }));
   return (
     <Page tab>
       <JournalHeader title="推荐食谱" />
@@ -199,7 +190,7 @@ export default function RecommendScreen() {
           <ActivityIndicator color={c.ink} />
         ) : recipes.length ? (
           <Tap onPress={nextBatch} hitSlop={10} accessibilityLabel="换一批">
-            <Text style={s.meta}>{ready ? '松开换一批' : `共 ${recipes.length} 道`}</Text>
+            <Text style={s.meta}>{ready ? '松开换一批' : done ? '没有更多了' : `共 ${total} 道`}</Text>
           </Tap>
         ) : null}
       </View>
@@ -215,23 +206,7 @@ export default function RecommendScreen() {
             style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 20 }}
           >
             {visible.map((recipe) => (
-              <Tap
-                key={recipe.id}
-                style={{ width: tileWidth }}
-                accessibilityLabel={recipe.name}
-                onPress={() => {
-                  cacheRecipePosts([recipe]);
-                  router.push({ pathname: '/recipes/[postId]', params: { postId: recipe.id } });
-                }}
-              >
-                <RecipePlate recipe={recipe} width={tileWidth} />
-                <Text style={[s.heading, { marginTop: 9, fontSize: t.size.item }]} numberOfLines={2}>
-                  {recipe.name}
-                </Text>
-                <Text style={[s.meta, { marginTop: 3 }]} numberOfLines={2}>
-                  {recipe.summary}
-                </Text>
-              </Tap>
+              <RecipeTile key={recipe.id} recipe={recipe} width={tileWidth} />
             ))}
           </Reveal>
         </PullBatch>

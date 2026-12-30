@@ -24,14 +24,7 @@ export type AiRecognitionResult = {
   scene_summary?: string;
   image_width?: number | null;
   image_height?: number | null;
-  verification?: AiRecognitionVerification;
-};
-
-export type AiRecognitionVerification = {
-  yolo_status: 'matched' | 'no_result' | 'disabled' | 'unavailable' | 'timeout' | 'error' | string;
-  agreement: 'agree' | 'partial' | 'conflict' | 'unknown' | 'blocked' | string;
-  warnings: string[];
-  yolo_items?: { name?: string | null; confidence?: number | null }[];
+  recognition_path?: 'yolo' | 'vision' | 'review_failed' | 'text' | 'catalog';
 };
 
 export type AiNutritionInsight = {
@@ -54,29 +47,13 @@ export type AiNutritionResult = {
   };
 };
 
-export type AiRecommendationItem = {
-  recipe_id?: number | null;
-  name: string;
-  library_scope?: 'local' | 'server';
-  cuisine?: string | null;
-  summary?: string;
-  reason?: string;
-  tags?: string[];
-  suitable_for?: string[];
-  nutrition?: Partial<NutritionValues>;
-  source?: string;
-  cover_url?: string | null;
-  source_url?: string | null;
-  source_provider?: string | null;
-  ingredients?: { name: string; amount?: string }[];
-  steps?: string[];
-};
-
 export type AiRecommendationResult = {
-  items: AiRecommendationItem[];
-  recipes?: Recipe[];
-  local_recipes?: Recipe[];
-  server_recipes?: Recipe[];
+  version: string;
+  total: number;
+  offset: number;
+  has_more: boolean;
+  refill?: { job_id?: number; status: string } | null;
+  items: (Recipe & { recipe_id: number; reason: string })[];
   provider: string;
   message?: string;
 };

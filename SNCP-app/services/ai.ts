@@ -35,7 +35,7 @@ async function parseJsonResponse<T>(resp: Response, fallbackMessage: string): Pr
 
 export async function recognizeFoods(
   token: string,
-  payload: { image_base64?: string; image_url?: string; hint_text?: string }
+  payload: { image_base64?: string; image_url?: string; hint_text?: string; mode?: 'initial' | 'retry' }
 ) {
   const resp = await fetch(`${getApiBaseUrl()}/ai/recognize`, {
     method: 'POST',

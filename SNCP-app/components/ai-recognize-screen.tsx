@@ -37,7 +37,7 @@ import {
   Tap,
 } from '@/components/journal';
 import { Sketch } from '@/components/journal-art';
-import { FoodPicker, WeightPicker } from '@/components/meal-picker';
+import { FoodPicker, MealSheet, WeightPicker } from '@/components/meal-picker';
 import { MealTypePicker } from '@/components/meal-type';
 import {
   FOOD_CATALOG,
@@ -129,6 +129,8 @@ export default function AIRecognizeScreen() {
   const [hintText, setHintText] = useState('');
   const [recognition, setRecognition] = useState<AiRecognitionResult | null>(null);
   const [editableItems, setEditableItems] = useState<EditableRecognitionItem[]>([]);
+  const [hasEdits, setHasEdits] = useState(false);
+  const [pendingResult, setPendingResult] = useState<AiRecognitionResult | null>(null);
   const [analysis, setAnalysis] = useState<AiNutritionResult | null>(null);
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [busyMode, setBusyMode] = useState<'library' | 'camera' | 'recognize' | 'save' | 'analysis' | null>(
@@ -168,20 +170,27 @@ export default function AIRecognizeScreen() {
     [editableItems],
   );
   const providerLabel = useMemo(() => {
-    switch (recognition?.provider) {
-      case 'zhipu':
-        return '智谱视觉识别';
-      case 'remote':
-        return '外部识别服务';
-      case 'local':
-        return '本地提示词匹配';
+    switch (recognition?.recognition_path) {
+      case 'vision':
+        return '视觉复核';
+      case 'catalog':
+        return '食物目录';
+      case 'text':
+        return '文字解析';
+      case 'yolo':
+        return '本地识别';
+      case 'review_failed':
+        return '请手动核对';
       default:
         return '智能识别';
     }
-  }, [recognition?.provider]);
+  }, [recognition?.recognition_path]);
 
   function resetRecognitionState() {
     setRecognition(null);
+    setHasEdits(false);
+    setMealType(null);
+    setPendingResult(null);
     setEditableItems([]);
     setAnalysis(null);
     setAnalysisDirty(false);
@@ -190,7 +199,8 @@ export default function AIRecognizeScreen() {
   }
 
   function markAsEdited(updater: (prev: EditableRecognitionItem[]) => EditableRecognitionItem[]) {
-    setEditableItems((prev) => updater(prev));
+    setHasEdits(true);
+    setEditableItems(updater);
     setErrorText('');
     setAnalysisDirty(true);
   }
@@ -282,12 +292,26 @@ export default function AIRecognizeScreen() {
     }
   }
 
+  function applyResult(result: AiRecognitionResult) {
+    setPendingResult(null);
+    setHasEdits(false);
+    setRecognition(result);
+    setEditableItems(buildEditableItems(result.items));
+    setAnalysis(null);
+    setAnalysisDirty(false);
+    setReview(true);
+  }
+
   async function handleRecognize() {
     if (recognizeLockRef.current || busyMode !== null) {
       return;
     }
     if (!token) {
       setErrorText('当前未登录，无法调用识别接口。');
+      return;
+    }
+    if (pickedImage && !pickedImage.base64) {
+      setErrorText('原图已失效，请重新选择图片。');
       return;
     }
     if (!pickedImage?.base64 && !hintText.trim()) {
@@ -302,30 +326,22 @@ export default function AIRecognizeScreen() {
     try {
       const result = await recognizeFoods(token, {
         image_base64: pickedImage?.base64 || undefined,
+        mode: recognition && pickedImage ? 'retry' : 'initial',
         hint_text: hintText.trim() || undefined,
       });
-      const nextItems = buildEditableItems(result.items);
-      setAnalysis(null);
-      setMealType(null);
       setReview(true);
-      setRecognition(result);
-      setEditableItems(nextItems);
-      if (nextItems.length > 0) {
-        // 营养服务失败时，保留已经识别的食物，允许手动重试。
-        setBusyMode('analysis');
-        try {
-          await refreshNutritionAnalysis(nextItems);
-        } catch {
-          setAnalysisDirty(true);
-          setErrorText('营养分析暂时不可用，食物已保留，请重试。');
-        }
-      } else {
-        setAnalysis(null);
-        setAnalysisDirty(false);
+      if (recognition && !result.items.length) {
+        setErrorText('未识别到新的食物，已保留上次结果，可手动修改。');
+        return;
       }
+      // 视觉模型可能拆分整道菜，保留两套结果供选择，避免合并后重复计量。
+      if (hasEdits) {
+        setPendingResult(result);
+        return;
+      }
+      applyResult(result);
     } catch (error) {
-      console.error('[AI] recognize failed', error);
-      resetRecognitionState();
+      if (recognition) setReview(true);
       setErrorText(error instanceof Error ? error.message : '识别失败，请稍后重试。');
     } finally {
       recognizeLockRef.current = false;
@@ -345,7 +361,7 @@ export default function AIRecognizeScreen() {
             ? createEditableRecognitionItem(food, {
                 local_id: item.local_id,
                 confidence: item.confidence,
-                source: item.source || 'ai-edited',
+                source: 'manual',
                 weight_g: item.weight_g || food.defaultWeightG,
                 notes: item.notes,
               })
@@ -509,6 +525,9 @@ export default function AIRecognizeScreen() {
               <Text style={s.body}>拍照时，把整个餐盘放进画面。调料和分量可以写在上面。</Text>
             </Note>
           )}
+          {!!pickedImage && (
+            <Text style={s.meta}>补充文字、初识不确定或重新识别时，照片将发送至视觉模型复核。</Text>
+          )}
           {feedback}
           {recognition && (
             <LinkAction
@@ -521,7 +540,7 @@ export default function AIRecognizeScreen() {
             />
           )}
           <Primary
-            label={busyMode === 'recognize' ? '正在识别食物…' : '开始识别'}
+            label={busyMode === 'recognize' ? '正在识别食物…' : recognition ? '重新识别' : '开始识别'}
             onPress={handleRecognize}
             disabled={busy}
             busy={busyMode === 'recognize'}
@@ -607,6 +626,16 @@ export default function AIRecognizeScreen() {
               })}
           </View>
         )}
+        {!!pickedImage && (
+          <View style={s.between}>
+            <LinkAction label="补充说明" onPress={openInput} disabled={busy} />
+            <LinkAction label={busyMode === 'recognize' ? '正在复核…' : '重新识别'} onPress={handleRecognize} disabled={busy} />
+          </View>
+        )}
+        {recognition.recognition_path === 'review_failed' && !errorText && (
+          <Text accessibilityRole="alert" style={s.body}>{recognition.message}</Text>
+        )}
+        {feedback}
         <View style={s.between}>
           <Text style={s.section}>核对食物</Text>
           <Tap disabled={busy} style={[s.row, { gap: 4 }]} hitSlop={10} onPress={startAdding}>
@@ -687,10 +716,10 @@ export default function AIRecognizeScreen() {
                   <Text style={s.body}>分析中…</Text>
                 </View>
               ) : (
-                <LinkAction label="更新分析" onPress={handleRefreshAnalysis} disabled={busy} />
+                <LinkAction label={analysis ? '更新分析' : '查看详细分析'} onPress={handleRefreshAnalysis} disabled={busy} />
               )}
             </View>
-            {analysisDirty && busyMode !== 'analysis' && !errorText && (
+            {analysis && analysisDirty && busyMode !== 'analysis' && !errorText && (
               <Text style={s.body}>食物或重量已修改，请更新分析后再查看建议。</Text>
             )}
             {insight && !analysisDirty && (
@@ -723,9 +752,8 @@ export default function AIRecognizeScreen() {
           </>
         )}
         {!!editableItems.length && (
-          <MealTypePicker value={mealType} onSelect={setMealType} disabled={busyMode === 'save'} />
+          <MealTypePicker value={mealType} onSelect={setMealType} disabled={busy} />
         )}
-        {feedback}
         <Primary
           label={busyMode === 'save' ? '正在保存…' : mealType ? '保存为' + mealLabels[mealType] : '请选择餐次'}
           onPress={handleSaveMeal}
@@ -733,6 +761,16 @@ export default function AIRecognizeScreen() {
           disabled={busy || !mealType || !editableItems.length}
         />
       </Reveal>
+      {pendingResult && (
+        <MealSheet title="使用新的识别结果？" close={() => setPendingResult(null)}>
+          <Text style={s.body}>
+            {pendingResult.items.map((item) => (item.display_name || item.name) + ' ' + item.weight_g + ' 克').join('、')}
+          </Text>
+          <Text style={s.meta}>使用新结果会替换已手动修改的食物和份量。</Text>
+          <Primary label="使用新结果" onPress={() => applyResult(pendingResult)} />
+          <LinkAction label="保留我的修改" onPress={() => setPendingResult(null)} />
+        </MealSheet>
+      )}
       {picker?.type === 'food' && (
         <FoodPicker
           adding={picker.target === 'new'}

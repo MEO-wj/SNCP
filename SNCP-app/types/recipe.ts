@@ -1,6 +1,7 @@
 export type Recipe = {
   id: number | string;
   name: string;
+  summary?: string;
   source?: string;
   library_scope?: 'local' | 'server';
   cuisine?: string | null;
