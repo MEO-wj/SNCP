@@ -41,6 +41,10 @@ function normalizeCoverUrlForDisplay(value: string | undefined | null): string {
   try {
     const parsedCoverUrl = new URL(coverUrl);
     const apiUrl = new URL(getApiBaseUrl());
+    // 反代返回的内置图片可能带有容器内网主机名，沿用 App 配置的 API 地址。
+    if (parsedCoverUrl.pathname.startsWith('/static/recipe-covers/')) {
+      return getApiOrigin() + parsedCoverUrl.pathname + parsedCoverUrl.search;
+    }
     const isLocalStaticCover =
       parsedCoverUrl.pathname.startsWith('/static/') &&
       ['localhost', '127.0.0.1', '10.0.2.2'].includes(parsedCoverUrl.hostname);
@@ -94,8 +98,7 @@ export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
       ingredients,
       steps,
       coverIndex: index,
-      // 服务端还混入了负编号的演示食谱，它们的样图并非数据库中对应菜品的照片。
-      coverUrl: Number(recipe.id) < 0 ? undefined : normalizeCoverUrlForDisplay(recipe.cover_url) || undefined,
+      coverUrl: normalizeCoverUrlForDisplay(recipe.cover_url) || undefined,
       sourceUrl: normalizeText(recipe.source_url) || undefined,
       sourceProvider: normalizeText(recipe.source_provider) || undefined,
     };
