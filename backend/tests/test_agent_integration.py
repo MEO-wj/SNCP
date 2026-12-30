@@ -30,6 +30,59 @@ def database():
             server.cleanup()
 
 
+def test_cold_start_and_round_boundary(database, monkeypatch, tmp_path):
+    from ai_end.services.literec_service import RecipeVectorIndex
+    from backend.services.recommendation_agent import RecommendationAgent
+
+    app = Flask(__name__)
+    app.testing = True
+    for module in (ai, recipes):
+        app.register_blueprint(module.bp, url_prefix=f"/api/{module.bp.name}")
+    client = app.test_client()
+    user = uuid4()
+    monkeypatch.setattr(auth.auth_service, "parse_access_token", lambda *a, **kw: {"sub": str(user)})
+    with db.db_session() as conn:
+        conn.execute("INSERT INTO users(id,phone,display_name,password_hash,password_algo,password_cost) VALUES(%s,'03','新用户','x','x',1)", (user,))
+        conn.commit()
+    gateway = Mock()
+    gateway.pool_enabled.return_value = False
+    index = RecipeVectorIndex(tmp_path / "cold.sqlite")
+    agent = RecommendationAgent(gateway=gateway, index=index)
+    monkeypatch.setattr(ai, "recommendation_agent", agent)
+
+    def page(previous=None, resume=False, limit=3):
+        params = {"recommendation_limit": limit}
+        if previous:
+            params.update(version=previous["version"], offset=previous["offset" if resume else "next_offset"])
+        return client.post("/api/ai/recommend", json=params).json
+
+    first = page()
+    assert first["matching"]["cold_start"] and first["matching"]["vector_total"] == 0
+    assert [r["id"] for r in first["items"]] == [-1, -2, -3]
+    assert client.post("/api/recipes/-3/interest").status_code == 200
+    middle = page(first)
+    assert middle["reused_order"] and middle["offset"] == 3
+    last = page(middle)
+    assert [r["id"] for r in last["items"]] == [-7, -8, -1]
+    assert client.put("/api/recipes/-8/interest").json["favorite"]
+    assert page(last, resume=True)["items"] == last["items"]
+    updated = page(last)
+    assert not updated["matching"]["cold_start"] and updated["matching"]["vector_total"] == 8
+    assert not updated["reused_order"] and updated["offset"] == 0
+    assert updated["version"] != first["version"]
+    assert updated["items"][0]["id"] in (-3, -8)
+    assert page(last)["items"] == updated["items"]
+    full = page(limit=8)
+    assert full["next_offset"] == 9
+    rotated = page(full, limit=8)
+    assert rotated["reused_order"] and rotated["offset"] == 1
+    assert client.delete("/api/recipes/-8/interest").status_code == 200
+    refreshed = page(rotated, limit=8)
+    assert not refreshed["reused_order"] and refreshed["offset"] == 0
+    assert refreshed["items"][0]["id"] == -3
+    index.close()
+
+
 def test_agent_pages_and_favorites(database, monkeypatch):
     app = Flask(__name__)
     app.testing = True
@@ -67,11 +120,28 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     first = client.post("/api/ai/recommend", json={"recommendation_limit":1, "ai_enhance":True}).json
     assert first["items"][0]["recipe_id"] == ids[1]
     assert first["nutrition"]["remaining"]["protein"] == 20
+    assert first["matching"]["library_total"] == 10
+    assert first["matching"]["vector_total"] == first["total"] == 10
+    assert not first["reused_order"]
     page = {"version":first["version"], "offset":1, "recommendation_limit":1}
     with monkeypatch.context() as context:
         context.setattr(ai.recommendation_agent, "recommend", Mock(side_effect=AssertionError("换批不得重算")))
         second = client.post("/api/ai/agent/recommend",json=page).json
         assert second["items"][0]["recipe_id"] == ids[0]
+        assert second["matching"] == first["matching"] and second["reused_order"]
+        def batch(offset, limit):
+            params = {**page, "offset": offset, "recommendation_limit": limit}
+            return client.post("/api/ai/recommend", json=params).json
+
+        order = batch(0, 10)["items"]
+        assert len({row["id"] for row in order}) == 10
+        for offset in (0, 4, 8, 2, 10):
+            result = batch(offset, 4)
+            assert result["items"] == [order[(offset+i) % 10] for i in range(4)]
+            assert result["next_offset"] == offset % 10 + 4
+        small = batch(1, 16)
+        assert small["items"] == order[1:] + order[:1]
+        assert small["next_offset"] == 12
     assert not client.delete(link).json["favorite"]
     assert client.put("/api/profile",json={**body,"allergies":["豆腐"]}).status_code == 200
     partial = client.put("/api/profile", json={"nutrition_targets":{"protein":15}})
@@ -81,6 +151,9 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     assert client.put(f"/api/recipes/{ids[0]}", json={"nutrition":{"protein":-1}}).status_code == 400
     new = client.post("/api/ai/recommend",json=page).json
     assert new["version"] != page["version"] and not new["items"]
+    assert new["offset"] == new["next_offset"] == 0
+    empty = client.post("/api/ai/recommend", json={**page, "version": new["version"]}).json
+    assert not empty["items"] and empty["next_offset"] == 0
     assert client.get("/api/recipes/-1").json["recipe"]["id"] == -1
     assert client.get(f"/api/recipes/{ids[0]}").json["recipe"]["id"] == ids[0]
     assert client.delete("/api/meals", json={"meal_ids":[record.json["meal_id"]]}).status_code == 200
@@ -177,6 +250,8 @@ def test_rank_and_page_10k(database, monkeypatch, tmp_path, capsys):
         elapsed = (perf_counter() - start) * 1000
         assert response.status_code == 200
         assert response.json["total"] == 10000
+        assert response.json["matching"]["vector_total"] == response.json["matching"]["library_total"] >= 10000
+        assert response.json["matching"]["vector_mode"] == "local"
         return response.json, elapsed
     first, pages = [], []
     for _ in range(20):

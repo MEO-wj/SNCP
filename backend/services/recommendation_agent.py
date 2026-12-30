@@ -99,6 +99,13 @@ def _ingredient_names(recipe: dict) -> list[str]:
     ]
 
 
+def _indexable(recipe: dict) -> bool:
+    if not recipe.get("name") or recipe.get("enabled") is False or recipe.get("source") == "external":
+        return False
+    fields = [recipe["name"], *_ingredient_names(recipe), *terms(recipe.get("steps"))]
+    return not _PLACEHOLDER.search(" ".join(fields))
+
+
 def _exclusions(payload: dict, profile: dict) -> set[str]:
     conditions = set(terms(profile.get("chronic_conditions")))
     excluded = [food.removesuffix("过敏") for food in terms(profile.get("allergies"))]
@@ -106,12 +113,13 @@ def _exclusions(payload: dict, profile: dict) -> set[str]:
     for rule in payload.get("rules") or []:
         if rule.get("tag") in conditions:
             excluded.extend(terms(rule.get("forbidden_foods")))
-    for text in [payload.get("keyword"), *terms(profile.get("taste_preferences"))]:
-        excluded.extend(_NEGATIVE.findall(str(text or "")))
+    excluded.extend(_NEGATIVE.findall(str(payload.get("keyword") or "")))
+    for text in terms(profile.get("taste_preferences")):
+        excluded.extend(m[1] for m in _NEGATIVE.finditer(text) if not m[0].startswith("不喜欢"))
     return {term for word in excluded if (term := _clean(word))}
 
 
-def _eligible(payload: dict, recipes: dict[int, dict], state: dict) -> dict[int, dict]:
+def _eligible(payload: dict, recipes: dict[int, dict], state: dict, exclusions: Counter | None = None) -> dict[int, dict]:
     """排序和分页复核共享硬过滤，不依赖向量、模型或搜索结果分值。"""
     profile = payload.get("profile") or {}
     blocked = _exclusions(payload, profile)
@@ -119,18 +127,25 @@ def _eligible(payload: dict, recipes: dict[int, dict], state: dict) -> dict[int,
     allergies = terms(profile.get("allergies"))
     tag = str(payload.get("tag") or "").strip()
     candidates = {}
+    if exclusions is None:
+        exclusions = Counter()
     for rid, recipe in recipes.items():
         if not recipe.get("name") or recipe.get("enabled") is False or recipe.get("source") == "external":
+            exclusions["unavailable"] += 1
             continue
         if tag and tag not in terms(recipe.get("tags")) + terms(recipe.get("suitable_for")):
+            exclusions["tag"] += 1
             continue
         names = _ingredient_names(recipe)
         if blocked and (not names or not all(names)):
+            exclusions["ingredients_unknown"] += 1
             continue
         if allergies and recipe.get("allergens_verified") is not True:
+            exclusions["allergens_unknown"] += 1
             continue
         fields = [recipe["name"], *names, *terms(recipe.get("steps"))]
         if _PLACEHOLDER.search(" ".join(fields)):
+            exclusions["placeholder"] += 1
             continue
         if blocked:
             if blocked_ids and any(
@@ -138,11 +153,13 @@ def _eligible(payload: dict, recipes: dict[int, dict], state: dict) -> dict[int,
                     exact_food_id(str(item.get("name") or "")) in blocked_ids)
                 for item in recipe.get("ingredients") or []
             ):
+                exclusions["blocked"] += 1
                 continue
             for key in ("aliases", "allergens", "tags", "flavors", "food_category", "cooking_methods"):
                 fields.extend(terms(recipe.get(key)))
             text = _clean("|".join(fields))
             if any(term in text for term in blocked):
+                exclusions["blocked"] += 1
                 continue
         values = portion(recipe)
         if any(
@@ -150,6 +167,7 @@ def _eligible(payload: dict, recipes: dict[int, dict], state: dict) -> dict[int,
             or values[key] + state["totals"].get(key, 0.0) > limit + 1e-9
             for key, limit in state["limits"].items()
         ):
+            exclusions["nutrition_limit"] += 1
             continue
         candidates[rid] = values
     return candidates
@@ -238,9 +256,7 @@ class RecommendationAgent:
 
     def reindex(self, recipes: list[dict]) -> int:
         embed, model = self._encoder()
-        valid = [row for row in recipes if row.get("name") and not _PLACEHOLDER.search(
-            " ".join([row["name"], *_ingredient_names(row), *terms(row.get("steps"))])
-        )]
+        valid = [row for row in recipes if _indexable(row)]
         return self.index.sync(valid, embed, model=model)
 
     @staticmethod
@@ -258,35 +274,47 @@ class RecommendationAgent:
         profile = payload.get("profile") or {}
         meals = payload.get("recent_meals") or []
         state = nutrition_state(profile, meals)
-        eligible = _eligible(payload, recipes, state)
+        exclusions = Counter()
         interest, repeats = _interest(payload, recipes, meals)
 
         raw = str(payload.get("keyword") or "").strip()
         keyword = _NEGATIVE.sub(" ", raw).strip(" ，,。；;")
         similar_id = payload.get("similar_recipe_id")
-        if similar_id is not None:
-            eligible.pop(similar_id, None)
-            if similar_id not in recipes:
-                eligible.clear()
         reference = build_recipe_doc(recipes[similar_id]) if similar_id in recipes else ""
         query = keyword or reference or interest
-        docs = {rid: build_recipe_doc(recipes[rid]) for rid in eligible} if query else {}
+        docs = {rid: build_recipe_doc(row) for rid, row in recipes.items() if _indexable(row)} if query else {}
         scores, degraded, cutoff = {}, False, _LOCAL_CUTOFF
+        vector_mode = "none"
         if docs:
             try:
                 embed, model = self._encoder()
                 cutoff = _REMOTE_CUTOFF if embed else _LOCAL_CUTOFF
                 scores = self.index.similarities(query, docs, embed, model=model)
+                vector_mode = "embedding" if embed else "local"
             except Exception:
                 # 故障时仍执行词面匹配、营养排序和硬过滤，不以故障为由启动采集。
                 degraded = True
+                vector_mode = "failed"
                 logger.warning("向量检索不可用，保留本地规则与关键词匹配")
 
+        # 默认推荐不设相似度门槛。全库打分后单独检查用户的硬性限制。
+        eligible = _eligible(payload, recipes, state, exclusions)
+        if similar_id is not None:
+            eligible.pop(similar_id, None)
+            if similar_id not in recipes:
+                eligible.clear()
+        dislikes = [_clean(m[1]) for text in terms(profile.get("taste_preferences"))
+                    for m in _NEGATIVE.finditer(text) if m[0].startswith("不喜欢")]
         ranked = []
         reasons = {}
         keywords = [_clean(t) for t in re.split(r"[，、,。;；\s]+", keyword) if t]
         favorites, clicks = set(payload.get("favorites") or []), set(payload.get("clicks") or [])
+        cold_start = not (raw or payload.get("tag") or similar_id is not None or meals
+                          or interest or dislikes or favorites or clicks)
         for rid, values in eligible.items():
+            if cold_start:
+                reasons[str(rid)] = "默认推荐"
+                continue
             recipe = recipes[rid]
             similarity = scores.get(rid, 0.0)
             if keyword:
@@ -300,17 +328,24 @@ class RecommendationAgent:
                 continue
             elif not reference:
                 similarity += 0.1 if rid in favorites else 0.025 if rid in clicks else 0.0
+                if dislikes:
+                    description = _clean(docs.get(rid) or build_recipe_doc(recipe))
+                    if any(word and word in description for word in dislikes):
+                        similarity -= 1
             nutrition, reason = _nutrition_rank(state, values)
             reasons[str(rid)] = reason or (
                 "符合本次检索" if raw or reference else "参考饮食偏好" if similarity > 0 else "食谱库候选"
             )
             ranked.append((-nutrition, -similarity, repeats[recipe["name"]], rid))
 
-        ranked.sort()
-        ids = [row[-1] for row in ranked]
+        # 仓库已按内置食谱配置顺序和数据库更新时间合并，冷启动保留该顺序。
+        ids = list(eligible) if cold_start else [row[-1] for row in sorted(ranked)]
         shortage = bool(profile) and not degraded and len(ids) < 4 and (similar_id is None or bool(reference))
         return {
             "recipe_ids": ids, "reasons": reasons, "nutrition": state,
+            "matching": {"cold_start": cold_start, "library_total": len(recipes), "eligible_total": len(eligible),
+                         "exclusions": dict(exclusions), "vector_mode": vector_mode,
+                         "vector_total": len(scores)},
             "shortage": shortage, "degraded": degraded,
             "shortage_reason": ("insufficient_matches" if ids else "no_match") if shortage else "",
         }

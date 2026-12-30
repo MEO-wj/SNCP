@@ -28,14 +28,22 @@ def read_versions(user_id):
         return cur.fetchone()
 
 
-def read_order(user_id, version, offset, limit):
+def read_order(user_id, version, offset, limit, client_version):
     # 原因与 ID 对齐存储，避免换一批时传输和反序列化全库说明。
     with db_session() as conn, conn.cursor() as cur:
         cur.execute("""
-            SELECT recipe_ids[%s:%s] AS ids, reasons[%s:%s] AS reasons,
-                   cardinality(recipe_ids) AS total, details
-            FROM recipe_orders WHERE user_id=%s AND version=%s
-        """, (offset+1, offset+limit, offset+1, offset+limit, user_id, version))
+            WITH ordered AS (
+                SELECT recipe_ids, reasons, details, cardinality(recipe_ids) AS total
+                FROM recipe_orders WHERE user_id=%s AND version=%s
+            ), page AS (
+                SELECT *, CASE WHEN details->>'order_version' = %s THEN mod(%s, greatest(total, 1))
+                               ELSE 0 END AS pos, least(total, %s) AS size FROM ordered
+            )
+            SELECT pos, total, details,
+                   recipe_ids[pos+1:pos+size] || recipe_ids[1:greatest(0,pos+size-total)] AS ids,
+                   reasons[pos+1:pos+size] || reasons[1:greatest(0,pos+size-total)] AS reasons
+            FROM page
+        """, (user_id, version, client_version, offset, limit))
         row = cur.fetchone()
         if row:
             row["details"]["reasons"] = {str(rid): reason for rid, reason in zip(row["ids"], row["reasons"])}

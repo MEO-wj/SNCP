@@ -49,32 +49,48 @@ def _query(data):
     return offset, limit, dict(keyword=keyword.strip(), tag=tag.strip(), similar_recipe_id=similar)
 
 
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, default=str, sort_keys=True).encode()).hexdigest()
+
+
 def recommend_page(user_id, data, agent, profiles, rules, meals):
     offset, limit, query = _query(data)
     search = any(query.values())
     today = get_request_local_date(request)
     versions = orders.read_versions(user_id)
     active_rules = rules.list_rules()
-    identity = [TEMPLATE_VERSION, versions, today, get_request_timezone_cache_key(request), query, active_rules]
-    version = hashlib.sha256(json.dumps(identity, default=str, sort_keys=True).encode()).hexdigest()
-    if data.get("version") != version:
-        offset = 0
-    snapshot = orders.read_order(user_id, version, offset, limit)
+    identity = ["full-ranking-v3", TEMPLATE_VERSION, versions, today, get_request_timezone_cache_key(request), query, active_rules]
+    base_version = _digest(identity)
+    client_version = data.get("version")
+    if not isinstance(client_version, str):
+        client_version = None
+    snapshot = orders.read_order(user_id, base_version, offset, limit, client_version)
+    # 换批游标保留越过末尾的信息。详情返回只携带当前页位置，不会提前更新画像。
+    next_round = (snapshot is not None and not search and snapshot["total"] > 0
+                  and offset >= snapshot["total"] and client_version == snapshot["details"]["order_version"])
+    if snapshot is None or next_round:
+        behavior = interests(user_id)
+        version = _digest([base_version, behavior])
+        if snapshot and version != snapshot["details"]["order_version"]:
+            snapshot = None
+    else:
+        version = snapshot["details"]["order_version"]
     payload = dict(**query, user_id=user_id, library_version=versions["version"],
                    profile=profiles.get_profile(user_id) or {}, rules=active_rules,
                    recent_meals=_meals(meals, user_id, today, 0 if snapshot else 29))
     if snapshot is None:
         offset = 0
-        payload.update(interests(user_id))
+        payload.update(behavior)
         payload["recipes"] = agent.recipe_repo.list_recipes(scope="server")
         details = agent.recommend(payload)
         ids = details.pop("recipe_ids")
         total = len(ids)
-        orders.save_order(user_id, version, ids, details, search)
+        details["order_version"] = version
+        orders.save_order(user_id, base_version, ids, details, search)
         ids = ids[:limit]
     else:
         details = snapshot["details"]
-        ids, total = snapshot["ids"], snapshot["total"]
+        ids, total, offset = snapshot["ids"], snapshot["total"], snapshot["pos"]
 
     page = agent.recipe_repo.by_ids(ids)
     payload["recipes"] = page
@@ -94,6 +110,16 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
                 request.environ.get("sncp.trace"), snapshot is not None, total,
                 details.get("shortage_reason"), details.get("degraded"), (refill or {}).get("status"),
                 (refill or {}).get("job_id"))
-    return dict(rows=rows, total=total, offset=offset, version=version, refill=refill,
+    # 到末尾按原序从头补满，单批最多一轮。小库只有一批时轮换首位。
+    if not total:
+        next_offset = 0
+    elif total <= limit:
+        next_offset = total + (offset + 1) % total
+    else:
+        next_offset = offset + limit
+    if search and total:
+        next_offset %= total
+    return dict(rows=rows, total=total, offset=offset, next_offset=next_offset, version=version, refill=refill,
                 has_more=offset+limit < total, shortage_reason=details.get("shortage_reason"),
-                nutrition=details.get("nutrition"), degraded=details.get("degraded"))
+                nutrition=details.get("nutrition"), degraded=details.get("degraded"),
+                matching=details["matching"], reused_order=snapshot is not None)

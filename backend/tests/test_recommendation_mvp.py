@@ -75,6 +75,7 @@ def test_profile_reuse_and_model_isolation(agent):
     }
     result = agent.recommend(payload)
     assert result["recipe_ids"] == [1, 2]
+    assert result["matching"]["vector_mode"] == "embedding"
     assert "失效记录" not in str(gw.embed_texts.call_args)
     payload["recipes"][0]["nutrition"]["protein"] = 20
     agent.recommend(payload)
@@ -212,3 +213,19 @@ def test_top_four_metrics_on_fixed_examples(agent, capsys):
     with capsys.disabled():
         print(f"合成样本 营养前四均值 {gains[1]:.4f} 兴趣基线 {gains[0]:.4f} "
               f"搜索 {hits}/12 字面基线 {baseline}/12 空结果 {empty}/3")
+
+
+def test_nine_is_not_a_recommendation_limit(agent):
+    rows = [recipe(i, f"豆腐菜{i}", allergens_verified=i < 9) for i in range(15)]
+    payload = {"recipes": rows}
+    result = agent.recommend(payload)
+    assert len(result["recipe_ids"]) == 15
+    assert result["matching"]["vector_mode"] == "none"
+    result = agent.recommend({**payload, "profile": {"allergies": ["花生"], "taste_preferences": ["豆腐"]}})
+    assert len(result["recipe_ids"]) == 9
+    counts = result["matching"]
+    assert counts["library_total"] == counts["vector_total"] == 15
+    assert counts["eligible_total"] == 9
+    assert counts["exclusions"] == {"allergens_unknown": 6}
+    result = agent.recommend({**payload, "profile": {"taste_preferences": ["清淡", "不喜欢豆腐"]}})
+    assert result["matching"]["vector_total"] == len(result["recipe_ids"]) == 15
