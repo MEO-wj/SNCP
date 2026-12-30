@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CaretLeft } from 'phosphor-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CaretLeft, Heart } from 'phosphor-react-native';
+import { useRecipeGrid } from '@/hooks/use-recipe-grid';
 
-import { Page, RoundKey } from '@/components/journal';
+import { LinkAction, Page, RoundKey } from '@/components/journal';
 import { RecipeTile } from '@/components/recipe-tile';
 import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
@@ -16,30 +16,56 @@ export default function Favorites() {
   const token = useAuthToken();
   const router = useRouter();
   const { c, s } = useJournal();
-  const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const gap = t.spacing.column;
-  const tileWidth = Math.floor((Math.min(width - insets.left - insets.right, 560) - 2 * t.spacing.page - gap) / 2);
+  const { gap, tileWidth } = useRecipeGrid();
   const [items, setItems] = useState<RecipePost[]>([]);
-  const [message, setMessage] = useState('正在加载…');
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    if (token) void fetchFavorites(token).then(({ recipes }) => {
-      if (!active) return;
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const pending = useRef<AbortController | null>(null);
+
+  const load = useCallback(() => {
+    if (!token) return;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    void fetchFavorites(token, controller.signal).then(({ recipes }) => {
+      if (controller.signal.aborted) return;
       setItems(mapLibraryRecipesToPosts(recipes));
-      setMessage(recipes.length ? '' : '还没有收藏食谱');
+      setState('ready');
     }).catch(() => {
-      if (active) setMessage('收藏加载失败，请稍后重试');
+      if (!controller.signal.aborted) setState('error');
     });
-    return () => { active = false; };
-  }, [token]));
+  }, [token]);
+
+  useFocusEffect(useCallback(() => {
+    load();
+    return () => pending.current?.abort();
+  }, [load]));
+
   return (
     <Page>
-      <View style={[s.row, { marginBottom: 24 }]}>
-        <RoundKey label="返回" onPress={() => router.back()}><CaretLeft size={18} color={c.ink} /></RoundKey>
-        <Text style={s.meta}>收藏食谱</Text>
+      <View style={[s.row, s.rule, { paddingBottom: 14, marginBottom: t.spacing.section }]}>
+        <RoundKey label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/settings')}>
+          <CaretLeft size={18} color={c.ink} />
+        </RoundKey>
+        <Text accessibilityRole="header" style={s.title}>收藏食谱</Text>
       </View>
-      {!!message && <Text style={s.body}>{message}</Text>}
+      {state === 'loading' && <ActivityIndicator color={c.ink} accessibilityLabel="正在加载收藏" />}
+      {state === 'error' && (
+        <View style={[s.between, { marginBottom: 20 }]}>
+          <Text style={s.error} accessibilityRole="alert">收藏加载失败</Text>
+          <LinkAction label="重新加载" onPress={() => {
+            setState('loading');
+            load();
+          }} />
+        </View>
+      )}
+      {state === 'ready' && !items.length && (
+        <View style={{ alignItems: 'center', gap: 10, marginTop: 64 }}>
+          <Heart size={32} color={c.secondary} />
+          <Text style={s.heading}>还没有收藏食谱</Text>
+          <Text style={s.body}>点一下食谱详情右上角的爱心，就能收藏到这里。</Text>
+          <LinkAction label="去看推荐" onPress={() => router.replace('/recommend')} />
+        </View>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: 20 }}>
         {items.map(recipe => <RecipeTile key={recipe.id} recipe={recipe} width={tileWidth} />)}
       </View>

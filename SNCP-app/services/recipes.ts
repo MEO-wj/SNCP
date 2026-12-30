@@ -9,11 +9,24 @@ async function recipeRequest<T>(token: string, path: string, method = 'GET', sig
   return resp.json();
 }
 
-export const fetchFavorites = (token: string) =>
-  recipeRequest<{ recipes: Recipe[] }>(token, 'favorites');
+export async function fetchFavorites(token: string, signal?: AbortSignal) {
+  // 快速返回列表时，等待刚才的收藏写入完成，避免展示旧数据。
+  await Promise.allSettled(pendingFavorites);
+  return recipeRequest<{ recipes: Recipe[] }>(token, 'favorites', 'GET', signal);
+}
 
-export const recipeInterest = (token: string, id: number, method: 'POST' | 'PUT' | 'DELETE') =>
-  recipeRequest<{ favorite: boolean }>(token, `${id}/interest`, method);
+const pendingFavorites = new Set<Promise<{ favorite: boolean }>>();
+
+export async function recipeInterest(token: string, id: number, method: 'POST' | 'PUT' | 'DELETE') {
+  const request = recipeRequest<{ favorite: boolean }>(token, `${id}/interest`, method);
+  if (method === 'POST') return request;
+  pendingFavorites.add(request);
+  try {
+    return await request;
+  } finally {
+    pendingFavorites.delete(request);
+  }
+}
 
 export const fetchRefillStatus = (token: string, job: number, signal: AbortSignal) =>
   recipeRequest<{ status: string; changed: boolean }>(token, `refill/${job}`, 'GET', signal);

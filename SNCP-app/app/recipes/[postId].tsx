@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CaretLeft, ArrowSquareOut } from 'phosphor-react-native';
+import { CaretLeft, Heart } from 'phosphor-react-native';
 
-import { Page, LinkAction, RoundKey, Reveal } from '@/components/journal';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+
+import { Page, LinkAction, RoundKey, Reveal, Tap } from '@/components/journal';
 import { RecipePlate } from '@/components/recipe-plate';
 import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
@@ -34,25 +36,39 @@ export default function RecipeDetailScreen() {
   const recipeId = Number(postId.replace(/^library-/, ''));
   const [favorite, setFavorite] = useState<boolean>();
   const [saving, setSaving] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
+  const heartMotion = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   useEffect(() => {
     let active = true;
     setFavorite(undefined);
+    setFavoriteError('');
     if (token && recipeId) void recipeInterest(token, recipeId, 'POST')
       .then(result => { if (active) setFavorite(result.favorite); })
-      .catch(() => { if (active) setErrorText('收藏状态加载失败'); });
+      .catch(() => { if (active) setFavoriteError('收藏状态加载失败'); });
     return () => { active = false; };
-  }, [token, recipeId]);
+  }, [token, recipeId, retry]);
 
   async function toggleFavorite() {
     if (!token || saving || favorite === undefined) return;
     setSaving(true);
-    setErrorText('');
+    setFavoriteError('');
+    setFavorite(!favorite);
+    if (!reduce) {
+      scale.value = withSequence(
+        withTiming(favorite ? 0.8 : 1.28, { duration: t.motion.press }),
+        withTiming(1, { duration: t.motion.release }),
+      );
+    }
     try {
       const result = await recipeInterest(token, recipeId, favorite ? 'DELETE' : 'PUT');
       setFavorite(result.favorite);
     } catch {
-      setErrorText('收藏操作失败，请稍后重试');
+      setFavorite(favorite);
+      setFavoriteError('收藏操作失败，请稍后重试');
     } finally {
       setSaving(false);
     }
@@ -87,7 +103,7 @@ export default function RecipeDetailScreen() {
     } catch (error) {
       console.error('[RecipeDetail] load failed', error);
       setRecipePost(null);
-      setErrorText(error instanceof Error ? error.message : '加载食谱详情失败');
+      setErrorText('加载食谱详情失败，请稍后重试。');
     } finally {
       setLoading(false);
     }
@@ -120,17 +136,25 @@ export default function RecipeDetailScreen() {
         >
           <CaretLeft size={18} color={c.ink} />
         </RoundKey>
-        {favorite === undefined ? <Text style={s.meta}>食谱详情</Text> : (
-          <LinkAction label={saving ? '保存中…' : favorite ? '取消收藏' : '收藏食谱'} onPress={toggleFavorite} disabled={saving} />
-        )}
-        {recipePost?.sourceUrl ? (
-          <RoundKey label="打开来源" onPress={handleOpenSource}>
-            <ArrowSquareOut size={18} color={c.ink} />
-          </RoundKey>
-        ) : (
-          <View style={{ width: t.control.roundKey }} />
-        )}
+        <Tap
+          accessibilityLabel={favorite ? '取消收藏' : '收藏食谱'}
+          accessibilityState={{ selected: !!favorite, busy: saving, disabled: saving || favorite === undefined }}
+          hitSlop={6}
+          disabled={saving || favorite === undefined}
+          onPress={toggleFavorite}
+          style={[s.key, favorite && { backgroundColor: c.butter }]}
+        >
+          <Animated.View style={heartMotion}>
+            <Heart size={20} weight={favorite ? 'fill' : 'regular'} color={favorite ? t.colors.ink : c.ink} />
+          </Animated.View>
+        </Tap>
       </View>
+      {!!favoriteError && (
+        <View style={[s.between, { marginBottom: 16 }]}>
+          <Text accessibilityRole="alert" style={s.error}>{favoriteError}</Text>
+          {favorite === undefined && <LinkAction label="重试" onPress={() => setRetry(value => value + 1)} />}
+        </View>
+      )}
       {loading && <Text style={s.body}>正在加载食谱…</Text>}
       {!!errorText && <Text style={s.error}>{errorText}</Text>}
       {recipePost && (
@@ -140,7 +164,9 @@ export default function RecipeDetailScreen() {
             <View style={[s.fill, { gap: 8 }]}>
               <Text style={s.meta}>{[...new Set([recipePost.cuisine, sourceLabel])].join(' · ')}</Text>
               <Text style={[s.title, { fontSize: t.size.detail }]}>{recipePost.name}</Text>
-              <Text style={s.body}>{recipePost.summary}</Text>
+              {!!recipePost.summary && recipePost.summary !== recipePost.tags.slice(0, 3).join(' · ') && (
+                <Text style={s.body}>{recipePost.summary}</Text>
+              )}
               {!!recipePost.tags.length && <Text style={s.meta}>{recipePost.tags.join(' · ')}</Text>}
             </View>
           </View>

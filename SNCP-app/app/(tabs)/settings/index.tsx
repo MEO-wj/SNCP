@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Avatar } from '@/components/avatar';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { BookmarkSimple, Bell, CaretRight, Desktop, Moon, PencilSimpleLine, SunDim, TagSimple } from 'phosphor-react-native';
+import { Heart, Bell, CaretRight, Desktop, Moon, PencilSimpleLine, SunDim, TagSimple } from 'phosphor-react-native';
 
 import { Figures, JournalHeader, LinkAction, Page, Reveal, Tap } from '@/components/journal';
 import { RoleBadge } from '@/components/role-badge';
@@ -185,7 +185,7 @@ export default function SettingsScreen() {
         </View>
       </View>
       <Tap style={[s.row, s.rule, styles.line]} onPress={() => router.push('/recipes/favorites')}>
-        <BookmarkSimple size={20} color={c.ink} />
+        <Heart size={20} color={c.ink} />
         <Text style={[s.fill, s.heading]}>收藏食谱</Text>
         <CaretRight size={16} color={c.ink} />
       </Tap>

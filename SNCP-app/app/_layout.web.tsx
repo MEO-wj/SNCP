@@ -154,6 +154,7 @@ export default function RootLayout() {
           name="trend"
           options={{ headerShown: false, animation: reduce ? 'none' : 'fade_from_bottom' }}
         />
+        <Stack.Screen name="recipes/favorites" options={{ headerShown: false }} />
         <Stack.Screen name="recipes/[postId]" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
