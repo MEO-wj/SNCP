@@ -164,9 +164,29 @@ export type HealthRulePayload = {
 export type RecipeIngredient = {
   name: string;
   amount?: string;
+  role?: 'main' | 'other';
+  food_id?: string | null;
+  weight_g?: number | null;
 };
 
-export type Recipe = {
+export type RecipeFeatures = {
+  summary?: string;
+  aliases?: string[];
+  food_category?: string;
+  cooking_methods?: string[];
+  flavors?: string[];
+  textures?: string[];
+  meal_types?: string[];
+  allergens?: string[];
+  allergens_verified?: boolean;
+  serving_g?: number | null;
+  servings?: number | null;
+  nutrition_basis?: 'per_100g' | 'per_recipe' | 'per_serving' | 'unknown';
+  nutrition_source?: string;
+  nutrition?: Record<string, number>;
+};
+
+export type Recipe = RecipeFeatures & {
   id: number | string;
   name: string;
   cuisine?: string | null;
@@ -176,7 +196,6 @@ export type Recipe = {
   tags?: string[];
   ingredients?: RecipeIngredient[];
   steps?: string[];
-  nutrition?: Record<string, number>;
   suitable_for?: string[];
   created_at?: string | null;
   updated_at?: string | null;
@@ -190,7 +209,7 @@ export type RecipeSource = {
   id: number;
   name: string;
   base_url: string;
-  source_type: 'themealdb_api' | 'html';
+  source_type: 'cook1cook' | 'themealdb_api' | 'html';
   enabled: boolean;
   description: string;
   created_at?: string | null;
@@ -198,12 +217,20 @@ export type RecipeSource = {
 };
 
 export type RecipeCrawlResult = {
-  imported: { recipe_id: number | string; name: string; created: boolean }[];
-  errors: string[];
-  sources: string[];
+  status: 'queued' | 'running' | 'disabled' | 'clarify' | 'completed' | 'partial' | 'failed';
+  job_id?: number;
+  date?: string;
+  message?: string;
+  checked_at?: string;
+  discovered?: number;
+  created?: number;
+  updated?: number;
+  skipped?: number;
+  pending?: number;
+  errors?: string[];
 };
 
-export type RecipePayload = {
+export type RecipePayload = RecipeFeatures & {
   name: string;
   cuisine?: string | null;
   cover_url?: string | null;

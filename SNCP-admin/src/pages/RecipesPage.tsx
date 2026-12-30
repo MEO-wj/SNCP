@@ -21,9 +21,11 @@ import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, LoadingStat
 import { apiUrl } from '../api/client';
 import { LayoutGrid, List, Soup } from 'lucide-react';
 import ExternalRecipeSources from '../components/ExternalRecipeSources';
-import type { AiRecipeDraft, Recipe, RecipeIngredient } from '../types';
+import RecipeFeaturesEditor from '../components/RecipeFeaturesEditor';
+import type { AiRecipeDraft, Recipe, RecipeIngredient, RecipeFeatures, RecipePayload } from '../types';
 
 type FormState = {
+  features: RecipeFeatures;
   name: string;
   cuisine: string;
   coverUrl: string;
@@ -40,6 +42,7 @@ const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const EMPTY_FORM: FormState = {
+  features: {},
   name: '',
   cuisine: '家常',
   coverUrl: '',
@@ -67,9 +70,13 @@ function splitLines(value: string): string[] {
 
 function formFromRecipe(recipe: Recipe): FormState {
   const ingredients =
-    (recipe.ingredients || []).filter((item) => item.name?.trim()).map((item) => ({ name: item.name || '', amount: item.amount || '' })) ||
+    (recipe.ingredients || []).filter((item) => item.name?.trim()).map((item) => ({ ...item, name: item.name || '', amount: item.amount || '' })) ||
     [];
+  const { summary, aliases, cooking_methods, flavors, textures, meal_types, allergens, allergens_verified,
+    nutrition_basis, nutrition_source, servings, serving_g, nutrition, food_category } = recipe;
   return {
+    features: { summary, aliases, cooking_methods, flavors, textures, meal_types, allergens, allergens_verified,
+    nutrition_basis, nutrition_source, servings, serving_g, nutrition, food_category },
     name: recipe.name || '',
     cuisine: recipe.cuisine || '家常',
     coverUrl: recipe.cover_url || '',
@@ -83,17 +90,8 @@ function formFromRecipe(recipe: Recipe): FormState {
 }
 
 function formToPayload(form: FormState) {
-  const payload: {
-    name: string;
-    cuisine: string;
-    cover_url: string | null;
-    source_url: string | null;
-    source_provider: string | null;
-    tags: string[];
-    suitable_for: string[];
-    steps: string[];
-    ingredients: RecipeIngredient[];
-  } = {
+  const payload: RecipePayload = {
+    ...form.features,
     name: form.name.trim(),
     cuisine: form.cuisine.trim() || '家常',
     cover_url: form.coverUrl.trim() || null,
@@ -103,7 +101,7 @@ function formToPayload(form: FormState) {
     suitable_for: splitComma(form.suitableForText),
     steps: splitLines(form.stepsText),
     ingredients: form.ingredients
-      .map((item) => ({ name: item.name.trim(), amount: (item.amount || '').trim() }))
+      .map((item) => ({ ...item, name: item.name.trim(), amount: (item.amount || '').trim() }))
       .filter((item) => item.name),
   };
   return payload;
@@ -126,7 +124,7 @@ function readImageAsDataUrl(file: File): Promise<string> {
 
 function applyAiDraft(form: FormState, draft: AiRecipeDraft, coverUrl: string): FormState {
   const ingredients = (draft.ingredients || [])
-    .map((item) => ({ name: item.name?.trim() || '', amount: item.amount?.trim() || '' }))
+    .map((item) => ({ ...item, name: item.name?.trim() || '', amount: item.amount?.trim() || '' }))
     .filter((item) => item.name);
   const steps = (draft.steps || []).map((item) => item?.trim()).filter(Boolean) as string[];
   const tags = (draft.tags || []).map((item) => item?.trim()).filter(Boolean) as string[];
@@ -134,6 +132,7 @@ function applyAiDraft(form: FormState, draft: AiRecipeDraft, coverUrl: string): 
 
   return {
     ...form,
+    features: { ...form.features, allergens_verified: false },
     name: draft.name?.trim() || form.name,
     cuisine: draft.cuisine?.trim() || form.cuisine,
     coverUrl,
@@ -326,12 +325,12 @@ export default function RecipesPage() {
     saveMutation.mutate(formToPayload(form));
   };
 
-  const updateIngredient = (index: number, key: keyof RecipeIngredient, value: string) => {
+  const updateIngredient = (index: number, key: keyof RecipeIngredient, value: string | number | null) => {
     setForm((current) => {
       const ingredients = current.ingredients.map((item, itemIndex) =>
         itemIndex === index ? { ...item, [key]: value } : item,
       );
-      return { ...current, ingredients };
+      return { ...current, ingredients, features: { ...current.features, allergens_verified: false } };
     });
   };
 
@@ -342,6 +341,7 @@ export default function RecipesPage() {
   const removeIngredient = (index: number) => {
     setForm((current) => ({
       ...current,
+      features: { ...current.features, allergens_verified: false },
       ingredients: current.ingredients.filter((_, itemIndex) => itemIndex !== index),
     }));
   };
@@ -601,7 +601,8 @@ export default function RecipesPage() {
             </div>
             <Field label="食材" hint="每行填写名称与用量。">
               {form.ingredients.map((item, index) => (
-                <div key={index} className="ingredient-row">
+                <div key={index}>
+                  <div className="ingredient-row">
                   <input
                     type="text"
                     placeholder="食材名称"
@@ -622,12 +623,26 @@ export default function RecipesPage() {
                   >
                     ✕
                   </Button>
+                  </div>
+                  <div className="ingredient-row ingredient-meta">
+                    <select aria-label="主辅料" value={item.role || 'main'}
+                      onChange={(e) => updateIngredient(index, 'role', e.target.value)}>
+                      <option value="main">主料</option>
+                      <option value="other">辅料</option>
+                    </select>
+                    <input placeholder="标准食材 ID" value={item.food_id ?? ''}
+                      onChange={(e) => updateIngredient(index, 'food_id', e.target.value || null)} />
+                    <input type="number" min="0" step="any" placeholder="克重" value={item.weight_g ?? ''}
+                      onChange={(e) => updateIngredient(index, 'weight_g', e.target.value ? Number(e.target.value) : null)} />
+                  </div>
                 </div>
               ))}
               <Button variant="secondary" size="sm" onClick={addIngredient}>
                 + 添加食材
               </Button>
             </Field>
+            <RecipeFeaturesEditor value={form.features} onChange={(changes) =>
+              setForm((current) => ({ ...current, features: { ...current.features, ...changes } }))} />
             <Field label="步骤" hint="每行一个步骤。">
               <textarea
                 value={form.stepsText}

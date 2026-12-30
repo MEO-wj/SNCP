@@ -3463,3 +3463,8 @@ textarea {
   font-size: 12px;
   text-align: center;
 }
+
+.ingredient-row.ingredient-meta {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 14px;
+}

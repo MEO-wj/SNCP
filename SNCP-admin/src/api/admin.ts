@@ -125,24 +125,18 @@ export async function fetchRecipeSources(): Promise<{ sources: RecipeSource[] }>
   return apiRequest<{ sources: RecipeSource[] }>('/api/admin/recipe_sources');
 }
 
-export async function createRecipeSource(payload: { name: string; base_url: string; source_type: 'themealdb_api' | 'html'; enabled?: boolean; description?: string }): Promise<{ source: RecipeSource }> {
-  return apiRequest<{ source: RecipeSource }>('/api/admin/recipe_sources', { method: 'POST', body: payload });
-}
-
-export async function updateRecipeSource(sourceId: number, payload: Partial<Pick<RecipeSource, 'name' | 'base_url' | 'source_type' | 'enabled' | 'description'>>): Promise<{ source: RecipeSource }> {
+export function updateRecipeSource(sourceId: number, payload: { enabled: boolean }) {
   return apiRequest<{ source: RecipeSource }>(`/api/admin/recipe_sources/${sourceId}`, { method: 'PATCH', body: payload });
 }
 
-export async function deleteRecipeSource(sourceId: number): Promise<{ deleted: boolean }> {
-  return apiRequest<{ deleted: boolean }>(`/api/admin/recipe_sources/${sourceId}`, { method: 'DELETE' });
+const cook1cookPath = '/api/admin/recipe_sources/cook1cook';
+
+export function submitCook1Cook(operation: 'today' | 'backfill' | 'agent', body: Record<string, string>) {
+  return apiRequest<RecipeCrawlResult>(`${cook1cookPath}/${operation}`, { method: 'POST', body });
 }
 
-export async function crawlRecipeSource(sourceId: number, keyword?: string): Promise<RecipeCrawlResult> {
-  return apiRequest<RecipeCrawlResult>(`/api/admin/recipe_sources/${sourceId}/crawl`, { method: 'POST', body: { keyword: keyword || null, limit: 5 } });
-}
-
-export async function crawlAllRecipeSources(keyword?: string): Promise<RecipeCrawlResult> {
-  return apiRequest<RecipeCrawlResult>('/api/admin/recipe_sources/crawl_all', { method: 'POST', body: { keyword: keyword || null, limit: 5 } });
+export function getCook1CookJob(id: number) {
+  return apiRequest<RecipeCrawlResult>(`${cook1cookPath}/jobs/${id}`);
 }
 
 // ---------- 应用更新 ----------
