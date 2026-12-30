@@ -19,6 +19,7 @@ def test_sitemap_dedup_and_partial_failure(monkeypatch):
             <sitemap><loc>https://cook1cook.com/sitemaps/recipes-1.xml</loc></sitemap>
             <sitemap><loc>https://cook1cook.com/sitemaps/recipes-2.xml</loc></sitemap></sitemapindex>""",
         root + "/sitemaps/recipes-1.xml": b"""<urlset>
+            <url><loc>https://cook1cook.com/fil/recipe/12</loc></url>
             <url><loc>https://cook1cook.com/en/recipe/12</loc></url>
             <url><loc>https://cook1cook.com/zh-hk/recipe/12</loc></url>
             <url><loc>https://cook1cook.com/recipe/13</loc></url></urlset>""",
@@ -77,11 +78,7 @@ def test_tools_strict_dispatch_and_response(monkeypatch):
     with pytest.raises(ValueError):
         tools.dispatch("other", {})
     submit.assert_not_called()
-    monkeypatch.setattr(sync, "enabled", lambda: False)
     gateway = Mock()
-    assert tools.assistant("更新今天",gateway)["status"] == "disabled"
-    gateway.complete_json.assert_not_called()
-    monkeypatch.setattr(sync, "enabled", lambda: True)
     gateway.complete_json.return_value = {"tool_calls":[]}
     assert tools.assistant("回拉",gateway)["status"] == "clarify"
     submit.assert_not_called()

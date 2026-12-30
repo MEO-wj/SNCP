@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 
 SITE = "https://cook1cook.com"
 HONG_KONG = timezone(timedelta(hours=8))
-RECIPE_URL = re.compile(r"https://cook1cook\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?recipe/([0-9]+)/?", re.I)
+RECIPE_URL = re.compile(r"https://cook1cook\.com/(?:[a-z]{2,3}(?:-[a-z]{2})?/)?recipe/([0-9]+)/?", re.I)
 MAP_URL = re.compile(r"https://cook1cook\.com/sitemaps/recipes-[0-9]+\.xml")
 
 
@@ -25,7 +25,8 @@ def published_at(item: dict) -> datetime:
 
 
 class RecipeCrawlerService:
-    def __init__(self):
+    def __init__(self, progress=None):
+        self.progress = progress
         self.last_request = 0.0
 
     def _read(self, url: str) -> bytes:
@@ -63,7 +64,9 @@ class RecipeCrawlerService:
             raise ValueError("站点地图未提供可识别的食谱目录")
         links = {}
         errors = []
-        for url in sorted(maps):
+        for index, url in enumerate(sorted(maps), 1):
+            if self.progress:
+                self.progress(f"正在读取食谱目录 {index}/{len(maps)}")
             try:
                 invalid = 0
                 for link, stamp in self._entries(url, "url"):

@@ -149,7 +149,7 @@ def init_db() -> None:
         """ALTER TABLE recipe_sources ADD CONSTRAINT recipe_sources_source_type_check
            CHECK (source_type IN ('themealdb_api','html','cook1cook'))""",
         """INSERT INTO recipe_sources (name, base_url, source_type, enabled, description)
-           VALUES ('Cook1Cook','https://cook1cook.com','cook1cook',false,'煮一煮，确认授权后启用')
+           VALUES ('Cook1Cook','https://cook1cook.com','cook1cook',false,'煮一煮，手动采集可直接使用，开关只控制自动补库')
            ON CONFLICT (name) DO UPDATE SET source_type='cook1cook',base_url=EXCLUDED.base_url,enabled=false
            WHERE recipe_sources.source_type <> 'cook1cook'""",
         """

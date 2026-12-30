@@ -98,7 +98,7 @@ docker compose up --build
 - `AI_FOOD_RECOGNITION_URL`
 - `AI_NUTRITION_ANALYSIS_URL`
 - `YOLO_FOOD_CONF` 为首识后触发复核的阈值，初始值 0.55，仍需本地标注集校准。
-- `COOK1COOK_SYNC_ENABLED` 默认关闭。确认授权并在管理后台启用固定来源后，才会执行定时任务和按需采集。
+- 管理员在公共食谱页可以直接拉取今天或指定历史日期的食谱。原服务器开关 `COOK1COOK_SYNC_ENABLED` 已移除。后台“自动补库”只控制定时更新和推荐不足时的同步，新库默认关闭。
 
 本机使用 `uv sync --extra yolo`。Docker 默认安装该依赖组。首识需提供 `ai_end/models/full_uec69.pt`，权重未随仓库分发。缺失时自动走一次视觉复核。
 

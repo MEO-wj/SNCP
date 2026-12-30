@@ -45,8 +45,6 @@ def dispatch(name, arguments):
 def assistant(message, gateway: AiGatewayService):
     if not isinstance(message, str) or not message.strip() or len(message) > 500:
         raise ValueError("请提供不超过 500 字的采集指令")
-    if not sync.enabled():
-        return {"status": "disabled", "message": "Cook1Cook 采集未启用"}
     # 日期必须可以从管理员原话独立核对，拒绝模型自行补全或换日。
     today = sync.now_hk().date()
     dates = {date(int(y), int(m), int(d)) for y, m, d in

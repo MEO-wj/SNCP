@@ -92,7 +92,6 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     user = uuid4()
     claims = {"sub": str(user), "roles": ["admin"]}
     monkeypatch.setattr(auth.auth_service, "parse_access_token", lambda *a, **kw: claims)
-    monkeypatch.setattr(sync.config, "cook1cook_sync_enabled", False)
     with db.db_session() as conn:
         conn.execute("INSERT INTO users(id,phone,display_name,password_hash,password_algo,password_cost) VALUES(%s,'01','测试','x','x',1)", (user,))
         conn.commit()
@@ -167,14 +166,31 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     claims["aud"] = "app"
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={}).status_code == 403
     claims["aud"] = "admin"
-    assert client.post("/api/admin/recipe_sources/cook1cook/today",json={}).json["status"] == "disabled"
+    assert sync.submit(sync.now_hk().date(), "refill")["status"] == "disabled"
+    api = "/api/admin/recipe_sources/cook1cook"
+    job = client.post(api + "/today", json={})
+    assert job.status_code == 202 and job.json["status"] == "queued"
+    assert client.post(api + "/today", json={}).json["job_id"] == job.json["job_id"]
+    history = client.post(api + "/backfill", json={"date": "2020-02-03"})
+    assert history.status_code == 202
+    # 手动采集不依赖自动开关。用模拟站点验证真实队列、工作线程入口、入库和任务查询。
+    crawler = Mock()
+    crawler.discover.return_value = ({"1": ("https://cook1cook.com/zh-hk/recipe/1", "2020-02-03")}, [])
+    crawler.detail.return_value = {"name":"测试蒸菜", "recipeIngredient":["豆腐 300克"],
+                                  "recipeInstructions":["清蒸"], "datePublished":"2020-02-03T08:00:00+08:00"}
+    monkeypatch.setattr(sync, "RecipeCrawlerService", lambda progress: crawler)
+    sync._tick()
+    completed = client.get(f"{api}/jobs/{history.json['job_id']}").json
+    assert completed["status"] == "completed" and completed["created"] == 1
+    assert client.get(f"{api}/jobs/{job.json['job_id']}").json["created"] == 0
+    crawler.detail.assert_called_once()
+    assert client.get("/api/recipes?keyword=测试蒸菜").json["recipes"][0]["name"] == "测试蒸菜"
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={"url":"bad"}).status_code == 400
     claims["roles"] = []
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={}).status_code == 403
 
 
 def test_crawl_once_and_preserve_manual_changes(database, monkeypatch):
-    monkeypatch.setattr(sync.config, "cook1cook_sync_enabled", True)
     target = sync.now_hk().date()
     crawler = Mock()
     crawler.discover.return_value = ({"7": ("https://cook1cook.com/zh-hk/recipe/7", "v1")}, [])
@@ -211,6 +227,16 @@ def test_crawl_once_and_preserve_manual_changes(database, monkeypatch):
         assert run()["pending"] >= 1
         run()
         assert len({call.args[0] for call in crawler.detail.call_args_list}) == 2
+        crawler.discover.return_value = ({
+            "21": ("https://cook1cook.com/recipe/21", "2020-02-03T05:30:00+08:00"),
+            "22": ("https://cook1cook.com/recipe/22", "2025-02-03T06:00:00+08:00")
+        }, [])
+        # 历史回拉应优先核实请求日附近的记录，但不能按修改时间强行入库。
+        day = datetime(2020, 2, 3).date()
+        crawler.detail.reset_mock()
+        result = sync._scan(conn, source, day, sync.now_hk(), crawler, repo, Mock(), agent, manual=True)
+        crawler.detail.assert_called_once_with("https://cook1cook.com/recipe/21")
+        assert result["discovered"] == 0 and result["pending"] == 1
 
 
 def test_rank_and_page_10k(database, monkeypatch, tmp_path, capsys):

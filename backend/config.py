@@ -16,7 +16,6 @@ class Config:
 
         # 默认值
         self.database_url: Optional[str] = None
-        self.cook1cook_sync_enabled: bool = False
         self.db_init_max_attempts: int = 30
         self.db_init_retry_delay_seconds: int = 2
         self.auth_access_token_ttl: timedelta = timedelta(days=7)
@@ -106,7 +105,6 @@ class Config:
     def _override_with_environment(self) -> None:
         keys = [
             "DATABASE_URL",
-            "COOK1COOK_SYNC_ENABLED",
             "DB_INIT_MAX_ATTEMPTS",
             "DB_INIT_RETRY_DELAY_SECONDS",
             "AUTH_ACCESS_TOKEN_TTL",
@@ -171,8 +169,6 @@ class Config:
         value = raw_value.strip()
         if key == "DATABASE_URL":
             self.database_url = value or None
-        elif key == "COOK1COOK_SYNC_ENABLED":
-            self.cook1cook_sync_enabled = self._parse_bool(value, fallback=False)
         elif key == "DB_INIT_MAX_ATTEMPTS":
             try:
                 attempts = int(value)
