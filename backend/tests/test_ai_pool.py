@@ -151,8 +151,14 @@ def test_embedding_request_uses_embedding_capability_and_openai_endpoint() -> No
         "usage": {"total_tokens": 2},
     }
 
-    with patch("backend.services.ai_gateway_service.requests.post", return_value=response) as post:
+    from flask import Flask
+    with Flask(__name__).test_request_context("/api/ai/recommend"), \
+            patch("backend.services.ai_gateway_service.AdminDashboardRepository.log_ai_usage") as log, \
+            patch("backend.services.ai_gateway_service.requests.post", return_value=response) as post:
         result = gateway.embed_texts(["测试文本"])
+    log.assert_called_once()
+    assert log.call_args.kwargs["model_kind"] == "embedding"
+    assert log.call_args.kwargs["endpoint"] == "/api/ai/recommend"
 
     repository.get_candidates.assert_called_once_with("embedding")
     assert post.call_args.args[0] == "https://api.openai.com/v1/embeddings"
@@ -626,7 +632,7 @@ def test_repository_get_candidates_filters_by_capabilities() -> None:
         repository.get_candidates("embedding")
 
     _, params = cursor.execute.call_args.args
-    assert params == ("text", "embedding")
+    assert params == ("embedding", "embedding")
 
 
 def test_repository_replace_channel_deployments_updates_and_audits_capabilities() -> None:

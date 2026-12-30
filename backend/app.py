@@ -1,11 +1,12 @@
 """Flask应用主入口文件。
 
-该文件初始化Flask应用，配置CORS、日志、Redis连接等基础设置，并注册路由。
+该文件初始化Flask应用，配置CORS、日志、请求追踪等基础设置，并注册路由。
 """
 
 from __future__ import annotations
 
 import logging
+import uuid
 from pathlib import Path
 import sys
 import time
@@ -15,7 +16,6 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-import redis
 
 # 确保脚本运行时能找到 backend 包
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -87,28 +87,6 @@ _CORS(
 # 初始化数据库结构与索引（幂等）
 _initialize_database()
 
-# 初始化Redis连接
-# 用于缓存API响应，提升性能并减少数据库压力
-redis_client = None
-try:
-    redis_client = redis.Redis(
-        host=config.redis_host,  # Redis服务器地址
-        port=config.redis_port,  # Redis端口
-        db=config.redis_db,      # Redis数据库
-        password=config.redis_password  # Redis密码
-    )
-    # 测试连接
-    redis_client.ping()
-    logger.info("成功连接到Redis服务器")
-except Exception as e:
-    logger.error(f"无法连接到Redis服务器: {e}")
-    redis_client = None
-    # 注意：Redis连接失败不影响API基本功能，只是缓存功能不可用
-
-app.extensions["redis_client"] = redis_client
-
-# 配置API限流
-# 使用真实客户端IP作为唯一标识，避免反向代理导致同IP限流
 def _get_client_ip() -> str:
     forwarded_for = request.headers.get("X-Forwarded-For", "")
     if forwarded_for:
@@ -126,12 +104,8 @@ if config.rate_limit_per_day:
 if config.rate_limit_per_hour:
     rate_limits.append(f"{config.rate_limit_per_hour} per hour")
 
-def _build_redis_storage_uri() -> str:
-    if config.redis_password:
-        return f"redis://:{config.redis_password}@{config.redis_host}:{config.redis_port}/{config.redis_db}"
-    return f"redis://{config.redis_host}:{config.redis_port}/{config.redis_db}"
-
-storage_uri = _build_redis_storage_uri() if redis_client else "memory://"
+# 多进程部署可以显式指定共享限流存储。
+storage_uri = config.ratelimit_storage_uri
 
 limiter = Limiter(
     _get_client_ip,
@@ -162,6 +136,11 @@ def not_found(error: Any) -> tuple[Any, int]:
     """处理404错误"""
     return jsonify({"error": "资源不存在"}), 404
 
+@app.errorhandler(409)
+def conflict(error):
+    return jsonify(error=error.description), 409
+
+
 @app.errorhandler(500)
 def internal_server_error(error: Any) -> tuple[Any, int]:
     """处理500错误"""
@@ -171,7 +150,8 @@ def internal_server_error(error: Any) -> tuple[Any, int]:
 # 健康检查端点
 @app.route('/api/health', methods=['GET'])
 def health_check() -> tuple[Any, int]:
-    """健康检查端点"""
+    """报告实际参与首识的整菜模型。"""
+    from ai_end.services.local_dish_recognition import MODEL_PATH
     return jsonify({
         "status": "ok",
         "service": "nutrition-api",
@@ -179,12 +159,10 @@ def health_check() -> tuple[Any, int]:
         "build": "yolo-glm-food-recognition",
         "features": {
             "yolo_food": {
-                "enabled": config.yolo_food_enabled,
-                "weight_exists": config.yolo_food_weight_path.exists(),
-                "labels_exists": config.yolo_food_labels_path.exists(),
-                "aliases_exists": config.yolo_food_aliases_path.exists(),
+                "enabled": True,
+                "weight_exists": MODEL_PATH.is_file(),
                 "confidence": config.yolo_food_conf,
-                "require_reference": config.yolo_food_require_reference,
+                "fallback": "vision",
             }
         },
     }), 200
@@ -201,6 +179,27 @@ app.register_blueprint(reminders.bp, url_prefix="/api/reminders")
 app.register_blueprint(admin.bp, url_prefix="/api/admin")
 app.register_blueprint(admin_auth_bp, url_prefix="/api/admin/auth")
 app.register_blueprint(update.bp, url_prefix="/api/update")
+
+from backend.services.cook1cook_service import init_app
+
+init_app(app)
+
+
+@app.before_request
+def start_trace():
+    request.environ["sncp.trace"] = uuid.uuid4().hex
+    request.environ["sncp.start"] = time.monotonic()
+
+
+@app.after_request
+def log_trace(response):
+    trace = request.environ.get("sncp.trace")
+    if trace:
+        response.headers["X-Request-ID"] = trace
+        logger.info("trace=%s endpoint=%s status=%d elapsed_ms=%.1f", trace, request.endpoint,
+                    response.status_code, (time.monotonic()-request.environ["sncp.start"])*1000)
+    return response
+
 
 if __name__ == '__main__':
     # 开发环境运行

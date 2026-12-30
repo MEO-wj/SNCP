@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from backend.data.default_recipes import DEFAULT_RECIPES
@@ -21,156 +22,92 @@ class RecipeRepository:
         merged = self._merge_server_default_recipes(server_recipes)
         return [recipe for recipe in merged if self._matches_recipe(recipe, keyword=keyword, tag=tag)]
 
-    def create_recipe(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-        existing_recipe = self._find_existing_recipe(str(payload.get("name") or ""))
-        if existing_recipe:
-            return existing_recipe, False
-
+    def by_ids(self, ids: list[int]) -> list[dict]:
+        if not ids:
+            return []
         with db_session() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO recipes (
-                    name, cuisine, cover_url, source_url, source_provider, source_site_id, external_id, imported_at,
-                    tags, ingredients, steps, nutrition, suitable_for, created_at, updated_at
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
-                RETURNING id, name, cuisine, cover_url, source_url, source_provider, source_site_id, external_id, imported_at,
-                          tags, ingredients, steps, nutrition, suitable_for,
-                          created_at, updated_at
-                """,
-                (
-                    payload.get("name"),
-                    payload.get("cuisine"),
-                    payload.get("cover_url"),
-                    payload.get("source_url"),
-                    payload.get("source_provider"),
-                    payload.get("source_site_id"),
-                    payload.get("external_id"),
-                    payload.get("imported_at"),
-                    payload.get("tags") or [],
-                    Jsonb(payload.get("ingredients") or []),
-                    Jsonb(payload.get("steps") or []),
-                    Jsonb(payload.get("nutrition") or {}),
-                    payload.get("suitable_for") or [],
-                ),
-            )
-            row = cur.fetchone()
+            cur.execute("SELECT * FROM recipes WHERE id=ANY(%s)", (ids,))
+            found = {row["id"]: self._normalize_recipe_row(row) for row in cur.fetchall()}
+        for row in DEFAULT_RECIPES:
+            if row["id"] in ids:
+                found[row["id"]] = self._normalize_recipe_row(row)
+        return [found[i] for i in ids if i in found]
+
+    def create_recipe(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        existing = self._find_existing_recipe(str(payload.get("name") or ""))
+        if existing:
+            return existing, False
+        with db_session() as conn, conn.cursor() as cur:
+            row = self._write(cur, payload)
             conn.commit()
-        return self._normalize_recipe_row(row), True
+            return row, True
 
     def update_recipe(self, recipe_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
         with db_session() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                UPDATE recipes
-                SET name = %s,
-                    cuisine = %s,
-                    cover_url = %s,
-                    source_url = %s,
-                    source_provider = %s,
-                    source_site_id = %s,
-                    external_id = %s,
-                    imported_at = %s,
-                    tags = %s,
-                    ingredients = %s,
-                    steps = %s,
-                    nutrition = %s,
-                    suitable_for = %s,
-                    updated_at = now()
-                WHERE id = %s
-                RETURNING id, name, cuisine, cover_url, source_url, source_provider, source_site_id, external_id, imported_at,
-                          tags, ingredients, steps, nutrition, suitable_for,
-                          created_at, updated_at
-                """,
-                (
-                    payload.get("name"),
-                    payload.get("cuisine"),
-                    payload.get("cover_url"),
-                    payload.get("source_url"),
-                    payload.get("source_provider"),
-                    payload.get("source_site_id"),
-                    payload.get("external_id"),
-                    payload.get("imported_at"),
-                    payload.get("tags") or [],
-                    Jsonb(payload.get("ingredients") or []),
-                    Jsonb(payload.get("steps") or []),
-                    Jsonb(payload.get("nutrition") or {}),
-                    payload.get("suitable_for") or [],
-                    recipe_id,
-                ),
-            )
-            row = cur.fetchone()
+            row = self._write(cur, payload, recipe_id)
             conn.commit()
-        return self._normalize_recipe_row(row) if row else None
+            return row
+
+    def _write(self, cur, payload, recipe_id=None, source_id=None):
+        # 白名单限制可写列，编辑时只更新请求中的字段，避免清空已核实数据。
+        columns = ("name", "cuisine", "cover_url", "source_url", "source_provider", "tags",
+                   "ingredients", "steps", "nutrition", "suitable_for")
+        values = {k: payload[k] for k in columns if k in payload}
+        for key in ("ingredients", "steps", "nutrition"):
+            if key in values:
+                values[key] = Jsonb(values[key])
+        fields = ("summary", "aliases", "food_category", "cooking_methods", "flavors", "textures",
+                  "meal_types", "allergens", "serving_g", "servings", "nutrition_basis",
+                  "nutrition_source", "allergens_verified", "nutrition_tags", "source_published_at",
+                  "source_modified_at", "source_yield", "source_description")
+        features = Jsonb({k: payload[k] for k in fields if k in payload})
+        if source_id is not None:
+            values.update(source_site_id=source_id, external_id=payload["external_id"])
+        if recipe_id is None:
+            values["features"] = features
+            query = sql.SQL("INSERT INTO recipes ({}) VALUES ({}) RETURNING *").format(
+                sql.SQL(",").join(map(sql.Identifier, values)),
+                sql.SQL(",").join(sql.Placeholder() for _ in values))
+            cur.execute(query, list(values.values()))
+        else:
+            assignments = [sql.SQL("{}=%s").format(sql.Identifier(key)) for key in values]
+            assignments.extend([sql.SQL("features=features || %s"), sql.SQL("updated_at=now()"),
+                                sql.SQL("manually_edited=%s")])
+            query = sql.SQL("UPDATE recipes SET {} WHERE id=%s RETURNING *").format(sql.SQL(",").join(assignments))
+            cur.execute(query, [*values.values(), features, source_id is None, recipe_id])
+        return self._normalize_recipe_row(cur.fetchone())
+
+    def upsert_crawled_recipe(self, source_id: int, payload: dict[str, Any]) -> tuple[dict | None, bool]:
+        """按外部编号同步，人工修改、跨源同名和缺失编号须进入待确认队列。"""
+        external_id = str(payload.get("external_id") or "").strip()
+        if not external_id or not payload.get("name"):
+            return None, False
+        with db_session() as conn, conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{source_id}/{external_id}",))
+            cur.execute("SELECT * FROM recipes WHERE source_site_id=%s AND external_id=%s FOR UPDATE",
+                        (source_id, external_id))
+            existing = cur.fetchone()
+            if existing and existing["manually_edited"]:
+                return None, False
+            recipe_id = existing["id"] if existing else None
+            cur.execute("SELECT 1 FROM recipes WHERE lower(name)=lower(%s) AND id<>%s LIMIT 1",
+                        (payload["name"], recipe_id or 0))
+            if cur.fetchone() or any(r["name"] == payload["name"] for r in DEFAULT_RECIPES):
+                return None, False
+            row = self._write(cur, payload, recipe_id, source_id)
+            cur.execute("UPDATE recipes SET imported_at=now() WHERE id=%s", (row["id"],))
+            cur.execute("UPDATE recipe_library_state SET version=version+1")
+            conn.commit()
+            return row, not existing
 
     def delete_recipe(self, recipe_id: int) -> bool:
         with db_session() as conn, conn.cursor() as cur:
-            cur.execute("DELETE FROM recipes WHERE id = %s", (recipe_id,))
+            cur.execute("DELETE FROM recipes WHERE id=%s", (recipe_id,))
             deleted = cur.rowcount > 0
+            if deleted:
+                cur.execute("DELETE FROM recipe_interactions WHERE recipe_id=%s", (recipe_id,))
             conn.commit()
-        return deleted
-
-    def upsert_crawled_recipe(self, source_id: int, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-        """写入爬虫结果：同一来源的 external_id 或同名服务器食谱不重复插入。"""
-        external_id = payload.get("external_id")
-        with db_session() as conn, conn.cursor() as cur:
-            existing = None
-            if external_id:
-                cur.execute(
-                    "SELECT id FROM recipes WHERE source_site_id = %s AND external_id = %s",
-                    (source_id, external_id),
-                )
-                existing = cur.fetchone()
-            if not existing:
-                cur.execute(
-                    "SELECT id FROM recipes WHERE lower(name) = lower(%s) LIMIT 1",
-                    (str(payload.get("name") or ""),),
-                )
-                existing = cur.fetchone()
-            if existing:
-                cur.execute(
-                    """
-                    UPDATE recipes
-                    SET name=%s, cuisine=%s, cover_url=%s, source_url=%s, source_provider=%s,
-                        source_site_id=%s, external_id=%s, imported_at=now(), tags=%s,
-                        ingredients=%s, steps=%s, nutrition=%s, suitable_for=%s, updated_at=now()
-                    WHERE id=%s
-                    RETURNING id, name, cuisine, cover_url, source_url, source_provider,
-                              source_site_id, external_id, imported_at, tags, ingredients, steps,
-                              nutrition, suitable_for, created_at, updated_at
-                    """,
-                    (
-                        payload.get("name"), payload.get("cuisine"), payload.get("cover_url"),
-                        payload.get("source_url"), payload.get("source_provider"), source_id,
-                        external_id, payload.get("tags") or [], Jsonb(payload.get("ingredients") or []),
-                        Jsonb(payload.get("steps") or []), Jsonb(payload.get("nutrition") or {}),
-                        payload.get("suitable_for") or [], int(existing["id"]),
-                    ),
-                )
-                row = cur.fetchone()
-                conn.commit()
-                return self._normalize_recipe_row(row), False
-            cur.execute(
-                """
-                INSERT INTO recipes (
-                    name, cuisine, cover_url, source_url, source_provider,
-                    source_site_id, external_id, imported_at, tags, ingredients, steps,
-                    nutrition, suitable_for, created_at, updated_at
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, now(), %s, %s, %s, %s, %s, now(), now())
-                RETURNING id, name, cuisine, cover_url, source_url, source_provider,
-                          source_site_id, external_id, imported_at, tags, ingredients, steps,
-                          nutrition, suitable_for, created_at, updated_at
-                """,
-                (
-                    payload.get("name"), payload.get("cuisine"), payload.get("cover_url"),
-                    payload.get("source_url"), payload.get("source_provider"), source_id,
-                    external_id, payload.get("tags") or [], Jsonb(payload.get("ingredients") or []),
-                    Jsonb(payload.get("steps") or []), Jsonb(payload.get("nutrition") or {}),
-                    payload.get("suitable_for") or [],
-                ),
-            )
-            row = cur.fetchone()
-            conn.commit()
-            return self._normalize_recipe_row(row), True
+            return deleted
 
     def update_cover_url(self, recipe_id: int, cover_url: str | None) -> None:
         with db_session() as conn, conn.cursor() as cur:
@@ -189,7 +126,7 @@ class RecipeRepository:
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT id, name, cuisine, cover_url, source_url, source_provider, source_site_id, external_id, imported_at,
+                SELECT features, id, name, cuisine, cover_url, source_url, source_provider, source_site_id, external_id, imported_at,
                        tags, ingredients, steps, nutrition, suitable_for,
                        created_at, updated_at
                 FROM recipes
@@ -229,6 +166,8 @@ class RecipeRepository:
         if not row:
             return None
         recipe = dict(row)
+        recipe = {**(recipe.pop("features", {}) or {}), **recipe}
+        recipe.pop("manually_edited", None)
         recipe["source"] = "library"
         recipe["library_scope"] = "server"
         return recipe

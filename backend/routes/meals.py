@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 
+from ai_end.services.food_catalog_service import exact_food_id
+from ai_end.services.dish_nutrition import list_dishes
 from backend.repository.meal_repository import MealRepository
 from backend.routes.auth import login_required
 from backend.services.cache_service import bump_user_state_version
@@ -18,6 +20,7 @@ from backend.utils.timezone_context import (
 )
 
 bp = Blueprint("meals", __name__)
+_DISH_IDS = {d["name_zh"]: d["dish_id"] for d in list_dishes()}
 
 meal_repo = MealRepository()
 
@@ -74,6 +77,7 @@ def meal_trend():
             weight_g = item.get("weight_g")
             meal["items"].append(
                 {
+                    "food_id": item.get("food_id"),
                     "food_name": item.get("food_name"),
                     "food_category": item.get("food_category"),
                     "weight_g": float(weight_g) if weight_g is not None else None,
@@ -164,9 +168,16 @@ def create_meal():
 
     normalized_items: list[dict[str, object]] = []
     for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("food_name"), str):
+            return jsonify(error="请填写食物名称"), 400
+        name = item["food_name"].strip()
+        if not name:
+            return jsonify(error="请填写食物名称"), 400
+        food_id = _DISH_IDS.get(name) if item.get("source") == "local-yolo" else exact_food_id(name)
         normalized_items.append(
             {
-                "food_name": item.get("food_name"),
+                "food_id": food_id or _DISH_IDS.get(name),
+                "food_name": name,
                 "food_category": item.get("food_category"),
                 "weight_g": item.get("weight_g"),
                 "source": item.get("source"),

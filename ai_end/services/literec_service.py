@@ -1,76 +1,70 @@
-"""LiteRec 风格的本地轻量推荐内核。
-
-按 LiteRec 的向量检索约定（文档转向量、upsert、基于余弦距离的 top_k），
-使用标准库 sqlite3 存储食谱向量，避免额外引入 sqlite-vec 原生依赖。
-embed_fn 未提供或调用失败时退化为确定性的字符 n-gram 哈希向量，保证离线可用。
-"""
+"""LiteRec 的内容索引。SQLite 持久化归一化向量，按内容和模型版本复用。"""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import sqlite3
 import threading
+from array import array
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
 
 EmbedFn = Callable[[list[str]], list[list[float]]]
-
-DEFAULT_DIM = 128
+DEFAULT_DIM = 256
+TEMPLATE_VERSION = "recipe-interest-v2"
 _DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "recipe_index.sqlite"
 
 
+def terms(value: Any) -> list[str]:
+    if not isinstance(value, (list, tuple)):
+        value = [value]
+    return [item.strip() for item in value if isinstance(item, str) and item.strip()]
+
+
 def build_recipe_doc(recipe: dict[str, Any]) -> str:
-    """把食谱拼成用于向量化的自然语言文档。"""
-    parts: list[str] = []
-    for key in ("name", "cuisine"):
-        value = str(recipe.get(key) or "").strip()
-        if value:
-            parts.append(value)
-    for key in ("tags", "suitable_for"):
-        values = [str(item).strip() for item in (recipe.get(key) or []) if str(item).strip()]
-        if values:
-            parts.append(" ".join(values))
-    ingredients: list[str] = []
-    for item in recipe.get("ingredients") or []:
-        if isinstance(item, dict):
-            name = str(item.get("name") or "").strip()
-            amount = str(item.get("amount") or "").strip()
-            if name:
-                ingredients.append(f"{name} {amount}".strip())
-        elif item:
-            ingredients.append(str(item).strip())
-    if ingredients:
-        parts.append("食材：" + "、".join(ingredients))
-    return " ".join(parts) or str(recipe.get("name") or "食谱")
+    """仅将语义字段交给向量服务，数量、过敏限制和营养值留给本地计算。"""
+    main, sides = [], []
+    for ingredient in recipe.get("ingredients") or []:
+        if isinstance(ingredient, dict):
+            group = sides if ingredient.get("role") in ("other", "side", "auxiliary") else main
+            group.extend(terms(ingredient.get("name")))
+        else:
+            main.extend(terms(ingredient))
+    fields = [
+        ("", recipe.get("name")), ("又名", recipe.get("aliases")),
+        ("", recipe.get("cuisine")), ("", recipe.get("food_category")),
+        ("主料为", main), ("辅料为", sides),
+        ("做法为", recipe.get("cooking_methods")), ("口味", recipe.get("flavors")),
+        ("口感", recipe.get("textures")), ("适合", recipe.get("meal_types")),
+    ]
+    return "".join(prefix + "、".join(values) + "。" for prefix, field in fields if (values := terms(field)))
+
+
+@lru_cache(maxsize=16384)
+def _bucket(token: str, dim: int) -> tuple[int, int]:
+    digest = hashlib.sha256(token.encode()).digest()
+    return int.from_bytes(digest[:4], "big") % dim, 1 if digest[4] % 2 == 0 else -1
+
+
+def _unit(vector) -> array:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if not norm or not math.isfinite(norm):
+        raise ValueError("向量非有限值或为零")
+    return array("f", (v / norm for v in vector))
 
 
 def fallback_embed(text: str, dim: int = DEFAULT_DIM) -> list[float]:
-    """无 embedding API 时的本地确定性向量，便于离线演示和测试。"""
+    """无在线配置时，复用项目的本地字符二元组检索。"""
     vector = [0.0] * dim
-    normalized = "".join(str(text or "").lower().split())
-    tokens = [normalized[i : i + 2] for i in range(max(len(normalized) - 1, 0))]
-    if not tokens and normalized:
-        tokens = [normalized]
-    for token in tokens:
-        digest = hashlib.sha256(token.encode("utf-8")).digest()
-        index = int.from_bytes(digest[:4], "big") % dim
-        sign = 1.0 if digest[4] % 2 == 0 else -1.0
+    normalized = "".join(text.lower().split())
+    for i in range(max(len(normalized) - 1, 1)):
+        index, sign = _bucket(normalized[i:i + 2], dim)
         vector[index] += sign
-    norm = math.sqrt(sum(value * value for value in vector))
-    return [value / norm for value in vector] if norm else [0.0] * dim
-
-
-def cosine(left: list[float], right: list[float]) -> float:
-    if not left or not right or len(left) != len(right):
-        return 0.0
-    dot = sum(a * b for a, b in zip(left, right))
-    left_norm = math.sqrt(sum(a * a for a in left))
-    right_norm = math.sqrt(sum(b * b for b in right))
-    if not left_norm or not right_norm:
-        return 0.0
-    return dot / (left_norm * right_norm)
+    if not any(vector):
+        vector[0] = 1
+    return list(vector)
 
 
 class RecipeVectorIndex:
@@ -80,88 +74,96 @@ class RecipeVectorIndex:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._lock = threading.RLock()
-        with self._lock:
+        # 历史表没有模型标识，不能将其数据作为新索引的输入。
+        with self._conn:
             self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS recipe_vectors ("
-                "recipe_id TEXT PRIMARY KEY, doc TEXT NOT NULL, vector TEXT NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS semantic_vectors ("
+                "space TEXT, digest BLOB, dim INTEGER NOT NULL, vector BLOB NOT NULL,"
+                "PRIMARY KEY(space, digest))"
             )
-            self._conn.commit()
+        self._space = ""
+        self._vectors: dict[bytes, array] = {}
 
     def close(self) -> None:
-        self._conn.close()
-
-    def _cached(self) -> dict[str, tuple[str, list[float]]]:
         with self._lock:
-            rows = self._conn.execute("SELECT recipe_id, doc, vector FROM recipe_vectors").fetchall()
-        return {str(row[0]): (str(row[1]), json.loads(row[2])) for row in rows}
+            self._conn.close()
 
-    def _ensure_vectors(self, items: list[tuple[str, str]], embed_fn: EmbedFn | None) -> dict[str, list[float]]:
-        cached = self._cached()
-        need = []
-        vectors: dict[str, list[float]] = {}
-        for item_id, doc in items:
-            if item_id in cached and cached[item_id][0] == doc:
-                vectors[item_id] = cached[item_id][1]
-            else:
-                need.append((item_id, doc))
-        if need:
-            texts = [doc for _, doc in need]
-            computed: list[list[float]] | None = None
-            if embed_fn is not None:
-                try:
-                    computed = embed_fn(texts)
-                except Exception:
-                    computed = None
-            if not computed or len(computed) != len(texts):
-                computed = [fallback_embed(text, self.dim) for text in texts]
-            with self._lock:
-                for (item_id, doc), vector in zip(need, computed):
-                    vectors[item_id] = vector
-                    self._conn.execute(
-                        "INSERT INTO recipe_vectors(recipe_id, doc, vector) VALUES (?, ?, ?) "
-                        "ON CONFLICT(recipe_id) DO UPDATE SET doc=excluded.doc, vector=excluded.vector",
-                        (item_id, doc, json.dumps(vector)),
-                    )
-                self._conn.commit()
-        return vectors
+    def _load(self, space: str, digests: list[bytes]) -> dict[bytes, array]:
+        with self._lock:
+            if space != self._space:
+                self._vectors.clear()
+                self._space = space
+            missing = [digest for digest in digests if digest not in self._vectors]
+            for i in range(0, len(missing), 500):
+                batch = missing[i:i + 500]
+                placeholders = ",".join("?" for _ in batch)
+                rows = self._conn.execute(
+                    "SELECT digest, dim, vector FROM semantic_vectors "
+                    f"WHERE space=? AND digest IN ({placeholders})", [space, *batch],
+                )
+                for digest, dim, raw in rows:
+                    if dim > 0 and len(raw) == dim * array("f").itemsize:
+                        self._vectors[digest] = array("f", raw)
+            return {key: self._vectors[key] for key in digests if key in self._vectors}
 
-    def sync(self, recipes: list[dict[str, Any]], embed_fn: EmbedFn | None = None) -> int:
-        items = [(str(recipe.get("id")), build_recipe_doc(recipe)) for recipe in recipes if recipe.get("id") is not None]
-        self._ensure_vectors(items, embed_fn)
-        return len(items)
+    def _encode(self, docs: list[str], embed_fn: EmbedFn | None, model: str) -> list[array]:
+        if not docs:
+            return []
+        if embed_fn and not model:
+            raise ValueError("在线索引需要指定模型版本")
+        space = TEMPLATE_VERSION + "/" + (model if embed_fn else f"local-bigrams-{self.dim}")
+        keys = [hashlib.sha256(text.encode()).digest() for text in docs]
+        unique = dict(zip(keys, docs))
+        vectors = self._load(space, list(unique))
+        pending = [key for key in unique if key not in vectors]
+        dimensions = {len(v) for v in vectors.values()}
+        # 分批构建，网关调用期间不持有 SQLite 锁。完整校验通过才能参与本次匹配。
+        for i in range(0, len(pending), 16):
+            batch = pending[i:i + 16]
+            texts = [unique[key] for key in batch]
+            rows = embed_fn(texts) if embed_fn else [fallback_embed(t, self.dim) for t in texts]
+            if len(rows) != len(batch):
+                raise ValueError("向量数量不匹配")
+            normalized = {key: _unit(row) for key, row in zip(batch, rows)}
+            dimensions.update(len(v) for v in normalized.values())
+            if len(dimensions) != 1:
+                raise ValueError("向量维度不一致，请检查模型版本")
+            vectors.update(normalized)
+        if len(dimensions) != 1:
+            raise ValueError("索引存在不兼容的向量维度")
+        if pending:
+            with self._lock, self._conn:
+                self._conn.executemany(
+                    "INSERT OR REPLACE INTO semantic_vectors VALUES(?,?,?,?)",
+                    ((space, key, len(vectors[key]), vectors[key].tobytes()) for key in pending),
+                )
+                if self._space == space:
+                    if len(self._vectors) > 20000:
+                        self._vectors.clear()
+                    self._vectors.update(vectors)
+        return [vectors[key] for key in keys]
+
+    def sync(self, recipes: list[dict], embed_fn: EmbedFn | None = None, *, model: str = "") -> int:
+        docs = [build_recipe_doc(item) for item in recipes if item.get("id") is not None]
+        return len(self._encode(docs, embed_fn, model))
+
+    def similarities(
+        self, query: str, documents: dict[int, str], embed_fn: EmbedFn | None = None, *, model: str = "",
+    ) -> dict[int, float]:
+        """不读取候选以外的旧向量；已归一化，点积即余弦相似度。"""
+        if not query or not documents:
+            return {}
+        query_vector, *vectors = self._encode([query, *documents.values()], embed_fn, model)
+        return {
+            recipe_id: round(sum(a * b for a, b in zip(query_vector, vector)), 6)
+            for recipe_id, vector in zip(documents, vectors)
+        }
 
     def search(
-        self,
-        query: str,
-        recipes: list[dict[str, Any]] | None = None,
-        embed_fn: EmbedFn | None = None,
-        limit: int = 16,
-    ) -> list[dict[str, Any]]:
-        if limit <= 0:
-            return []
-        recipe_map = {str(recipe.get("id")): recipe for recipe in (recipes or []) if recipe.get("id") is not None}
-        if recipes is not None:
-            self.sync(recipes, embed_fn)
-        candidate_ids = list(recipe_map) if recipe_map else list(self._cached())
-        if not candidate_ids:
-            return []
-        if embed_fn is not None:
-            try:
-                vectors = embed_fn([query])
-                query_vector = vectors[0] if vectors else fallback_embed(query, self.dim)
-            except Exception:
-                query_vector = fallback_embed(query, self.dim)
-        else:
-            query_vector = fallback_embed(query, self.dim)
-        cached = self._cached()
-        scored = []
-        for recipe_id in candidate_ids:
-            if recipe_id not in cached:
-                continue
-            score = cosine(query_vector, cached[recipe_id][1])
-            scored.append({"recipe_id": recipe_id, "score": round(score, 6), "recipe": recipe_map.get(recipe_id)})
-        scored.sort(key=lambda item: (-item["score"], str(item["recipe_id"])))
-        return scored[:limit]
-
-
-__all__ = ["RecipeVectorIndex", "build_recipe_doc", "fallback_embed", "cosine", "DEFAULT_DIM"]
+        self, query: str, recipes: list[dict], embed_fn: EmbedFn | None = None, limit: int = 16,
+        *, model: str = "",
+    ) -> list[dict]:
+        documents = {r["id"]: build_recipe_doc(r) for r in recipes}
+        scores = self.similarities(query, documents, embed_fn, model=model)
+        ranked = sorted(scores, key=lambda k: (-scores[k], k))
+        return [{"recipe_id": str(k), "score": scores[k]} for k in ranked[:max(0, limit)]]

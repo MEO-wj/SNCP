@@ -8,6 +8,10 @@ from typing import Any
 from uuid import uuid4
 
 import requests
+from flask import has_app_context, has_request_context, request
+
+from backend.repository.admin_dashboard_repository import AdminDashboardRepository
+from backend.utils.request_context import get_request_user_id
 
 from backend.config import Config
 from backend.repository.ai_pool_repository import AiPoolRepository
@@ -68,6 +72,8 @@ class AiGatewayService:
         pool_kind: str,
         max_tokens: int,
         response_format_type: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        single_attempt: bool = False,
     ) -> dict[str, Any]:
         candidates = self._ordered_candidates(self.repository.get_candidates(pool_kind))
         if not candidates:
@@ -80,9 +86,14 @@ class AiGatewayService:
             for attempt in range(attempts):
                 started = time.monotonic()
                 try:
-                    data, status_code = self._request(candidate, messages, max_tokens, response_format_type)
+                    data, status_code = self._request(candidate, messages, max_tokens, response_format_type, tools)
                     latency_ms = int((time.monotonic() - started) * 1000)
-                    parsed = self._parse_response(data)
+                    if tools:
+                        # 仅将供应商给出的函数请求交给受限调度器，arguments 不能当成已执行的结果。
+                        message = data["choices"][0]["message"]
+                        parsed = {"tool_calls": message.get("tool_calls", []), "content": message.get("content")}
+                    else:
+                        parsed = self._parse_response(data)
                     self.repository.mark_attempt(
                         request_id,
                         int(candidate["id"]),
@@ -94,12 +105,14 @@ class AiGatewayService:
                     parsed["_meta_ai"] = self._build_meta(
                         candidate, data.get("usage"), request_id, latency_ms, pool_kind
                     )
+                    if has_app_context() and (not has_request_context() or request.endpoint == "admin.cook1cook_submit"):
+                        self._log_tool_usage(parsed["_meta_ai"])
                     return parsed
                 except Exception as exc:
                     latency_ms = int((time.monotonic() - started) * 1000)
                     status_code = self.status_code_from_error(exc)
                     error_code = self.safe_error(exc)
-                    retryable = self._is_retryable(exc)
+                    retryable = not single_attempt and self._is_retryable(exc)
                     errors.append(f"{candidate['channel_name']}/{candidate['upstream_model']}: {error_code}")
                     logger.warning("AI 部署调用失败 request=%s deployment=%s attempt=%s: %s", request_id, candidate["id"], attempt + 1, error_code)
                     if retryable and attempt < attempts - 1:
@@ -121,11 +134,15 @@ class AiGatewayService:
         raise AiPoolUnavailableError("所有 AI 部署均不可用：" + "；".join(errors[-4:]))
 
 
-    def embed_texts(self, texts: list[str], *, timeout_seconds: int | None = None) -> dict[str, Any]:
+    def embed_texts(
+        self, texts: list[str], *, timeout_seconds: int | None = None, deployment_id: int | None = None
+    ) -> dict[str, Any]:
         """通过 embedding 号池调用 OpenAI 兼容 /embeddings，返回文本向量。"""
         if not texts:
             return {"embeddings": [], "model": "", "provider": "embedding"}
         candidates = self._ordered_candidates(self.repository.get_candidates("embedding"))
+        if deployment_id is not None:
+            candidates = [item for item in candidates if int(item["id"]) == deployment_id]
         if not candidates:
             raise AiPoolUnavailableError("embedding 号池没有可用部署")
         request_id = str(uuid4())
@@ -146,6 +163,10 @@ class AiGatewayService:
                         request_id, int(candidate["id"]), int(candidate["channel_id"]),
                         success=True, latency_ms=latency_ms, status_code=status_code,
                     )
+                    if has_app_context():
+                        self._log_tool_usage(self._build_meta(
+                            candidate, data.get("usage"), request_id, latency_ms, "embedding"
+                        ))
                     return {
                         "embeddings": vectors,
                         "model": data.get("model") or candidate["upstream_model"],
@@ -269,6 +290,7 @@ class AiGatewayService:
         messages: list[dict[str, Any]],
         max_tokens: int,
         response_format_type: str | None,
+        tools: list[dict[str, Any]] | None = None,
     ) -> tuple[dict[str, Any], int]:
         api_key = self.credentials.decrypt(
             int(candidate["channel_id"]),
@@ -288,6 +310,9 @@ class AiGatewayService:
         model_name = str(candidate.get("upstream_model") or "").strip().lower()
         if provider_type == "deepseek" or model_name.startswith("deepseek"):
             payload["thinking"] = {"type": "disabled"}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
         if response_format_type:
             payload["response_format"] = {"type": response_format_type}
         response = requests.post(
@@ -340,6 +365,24 @@ class AiGatewayService:
         return parsed
 
     @staticmethod
+    def _log_tool_usage(meta):
+        """采集和向量请求没有经过识图路由，单独按实际调用能力记账。"""
+        http = has_request_context()
+        endpoint = request.path if http else "worker/cook1cook"
+        trace = request.environ.get("sncp.trace") if http else None
+        logger.info("trace=%s endpoint=%s tool=%s request=%s elapsed_ms=%s",
+                    trace, endpoint, meta["model_kind"], meta["request_id"], meta["latency_ms"])
+        try:
+            AdminDashboardRepository().log_ai_usage(
+                get_request_user_id(request) if http else None, endpoint=endpoint,
+                model_name=meta["model"], model_kind=meta["model_kind"], provider=meta["provider"],
+                channel_id=meta["channel_id"], deployment_id=meta["deployment_id"],
+                request_id=meta["request_id"], latency_ms=meta["latency_ms"], **meta["usage"],
+            )
+        except Exception:
+            logger.exception("工具用量记录失败 request=%s", meta["request_id"])
+
+    @staticmethod
     def _build_meta(
         candidate: dict[str, Any],
         usage: Any,
@@ -355,7 +398,7 @@ class AiGatewayService:
             "channel_id": int(candidate["channel_id"]),
             "deployment_id": int(candidate["id"]),
             "model": candidate["upstream_model"],
-            "model_kind": "image" if capability == "vision" else "text",
+            "model_kind": "image" if capability == "vision" else capability,
             "request_id": request_id,
             "latency_ms": latency_ms,
             "usage": {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": int(usage.get("total_tokens") or prompt + completion)},

@@ -274,7 +274,7 @@ class AiPoolRepository:
             conn.commit()
 
     def get_candidates(self, capability: str) -> list[dict[str, Any]]:
-        usage_kind = "image" if capability == "vision" else "text"
+        usage_kind = "image" if capability == "vision" else capability
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
@@ -383,11 +383,6 @@ class AiPoolRepository:
                 (safe_days,),
             )
             model_rows = [dict(row) for row in cur.fetchall()]
-            cur.execute("SELECT channel_id, upstream_model, capabilities FROM ai_deployments")
-            deployment_capabilities = {
-                (int(row["channel_id"]), str(row["upstream_model"])): list(row.get("capabilities") or [])
-                for row in cur.fetchall()
-            }
             cur.execute("SELECT COUNT(*)::int AS attempts, COUNT(*) FILTER (WHERE success)::int AS successes FROM ai_gateway_attempts WHERE created_at >= now() - make_interval(days => %s)", (safe_days,))
             attempts = dict(cur.fetchone())
         models_by_channel: dict[int, dict[str, dict[str, Any]]] = {}
@@ -408,15 +403,9 @@ class AiPoolRepository:
             entry["total_tokens"] += int(row.get("total_tokens") or 0)
             entry["latency_weighted_ms"] += int(row.get("average_latency_ms") or 0) * int(row.get("calls") or 0)
             model_kind = str(row.get("model_kind") or "").strip().lower()
-            configured = deployment_capabilities.get((channel_id, model_name)) or []
-            if configured:
-                entry["capabilities"].update(configured)
-            elif model_kind == "image":
-                entry["capabilities"].add("vision")
-            elif model_kind in {"text", "image"}:
-                entry["capabilities"].add("text")
-            elif model_kind:
-                entry["capabilities"].add(model_kind)
+            # 同一部署可能兼有多种能力，使用记录只标注本次真正调用的能力。
+            if model_kind:
+                entry["capabilities"].add("vision" if model_kind == "image" else model_kind)
         for channel in channels:
             channel_id = int(channel["channel_id"])
             models = []

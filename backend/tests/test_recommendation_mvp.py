@@ -1,135 +1,214 @@
-from __future__ import annotations
+"""本地模拟向量号池，所有用例都不连接数据库和真实模型。"""
 
-import json
-from pathlib import Path
+from statistics import median
+from time import perf_counter
+from unittest.mock import Mock
+
+import pytest
 
 from ai_end.services.literec_service import RecipeVectorIndex, build_recipe_doc
-from ai_end.services.recipe_crawler_service import RecipeCrawlerService
-from backend.services.recommendation_agent import RecommendationAgent
+from backend.services.recommendation_agent import RecommendationAgent, nutrition_state, portion
 
 
-def test_recipe_vector_index_search(tmp_path):
-    index = RecipeVectorIndex(tmp_path / "recipes.sqlite", dim=64)
-    recipes = [
-        {"id": 1, "name": "清炒西兰花", "tags": ["低脂", "蔬菜"], "ingredients": [{"name": "西兰花"}]},
-        {"id": 2, "name": "番茄牛腩", "tags": ["高蛋白"], "ingredients": [{"name": "牛肉"}, {"name": "番茄"}]},
-        {"id": 3, "name": "香蕉奶昔", "tags": ["甜品"], "ingredients": [{"name": "香蕉"}]},
-    ]
-    assert "西兰花" in build_recipe_doc(recipes[0])
-    results = index.search("牛肉 番茄", recipes=recipes, limit=3)
-    assert results[0]["recipe_id"] == "2"
-    assert all("score" in item for item in results)
+def recipe(i, name, protein=5, sodium=15, **fields):
+    return {
+        "id": i, "name": name, "ingredients": [{"name": name}], "allergens_verified": True,
+        "nutrition": {"protein": protein, "sodium": sodium}, "nutrition_basis": "per_serving",
+        "nutrition_source": "测试配方", **fields,
+    }
+
+
+def meal(name="鸡蛋", days=0, weight=100, **values):
+    return {
+        "days_ago": days, "note": "备注不可外发",
+        "items": [{"food_name": name, "weight_g": weight, "nutrition": values}],
+    }
+
+
+@pytest.fixture
+def agent(tmp_path):
+    gateway = Mock()
+    gateway.pool_enabled.return_value = False
+    index = RecipeVectorIndex(tmp_path / "recipes.sqlite")
+    yield RecommendationAgent(gateway=gateway, index=index)
     index.close()
 
 
-def test_themealdb_mapping(monkeypatch):
-    class Response:
-        def raise_for_status(self):
-            return None
-
-        def json(self):
-            return {"meals": [{
-                "idMeal": "1", "strMeal": "Test Soup", "strArea": "Chinese", "strCategory": "Soup",
-                "strInstructions": "Cook it.", "strMealThumb": "https://example.com/a.jpg",
-                "strIngredient1": "rice", "strMeasure1": "100g",
-            }]}
-
-    monkeypatch.setattr("ai_end.services.recipe_crawler_service.requests.get", lambda *a, **k: Response())
-    service = RecipeCrawlerService()
-    result = service.crawl_source({"name": "Test", "base_url": "https://example.com/api", "source_type": "themealdb_api"}, keyword="soup")
-    assert result["errors"] == []
-    recipe = result["recipes"][0]
-    assert recipe["name"] == "中式汤"
-    assert recipe["external_id"] == "themealdb-1"
-    assert recipe["ingredients"][0]["name"] == "米饭"
-    assert not any(any(c.isascii() and c.isalpha() for c in str(recipe[key])) for key in ("name", "cuisine"))
-
-
-def test_jsonld_mapping():
-    html = '<script type="application/ld+json">{"@type":"Recipe","name":"番茄炒蛋","recipeIngredient":["番茄 2个","鸡蛋 2个"],"recipeInstructions":["炒熟"]}</script>'
-    items = RecipeCrawlerService._extract_jsonld_recipes(html)
-    recipe = RecipeCrawlerService._map_jsonld_recipe(items[0], {"name": "测试站"}, "https://example.com/recipe")
-    assert recipe["name"] == "番茄炒蛋"
-    assert len(recipe["ingredients"]) == 2
-
-
-def test_localize_english_recipe_to_chinese():
-    from ai_end.services.recipe_crawler_service import assert_chinese_recipe, localize_recipe_to_chinese
-    recipe = localize_recipe_to_chinese({
-        "name": "Leblebi Soup", "cuisine": "Tunisian", "tags": ["Soup"],
-        "ingredients": [{"name": "Olive Oil", "amount": "2 tbs"}, {"name": "Onion", "amount": "1 medium"}],
-        "steps": ["Heat the oil in a large pot."], "source_provider": "TheMealDB",
-    })
-    assert_chinese_recipe(recipe)
-    assert "汤" in recipe["name"]
-    assert all(not any(c.isascii() and c.isalpha() for c in item["name"]) for item in recipe["ingredients"])
-    assert all(not any(c.isascii() and c.isalpha() for c in step) for step in recipe["steps"])
-
-
-class FakeRecipeRepo:
-    def __init__(self, recipes):
-        self.recipes = recipes
-        self.imported = []
-
-    def list_recipes(self, keyword=None, tag=None, scope="all"):
-        return list(self.recipes)
-
-    def upsert_crawled_recipe(self, source_id, recipe):
-        stored = {**recipe, "id": len(self.recipes) + 1}
-        self.recipes.append(stored)
-        self.imported.append(stored)
-        return stored, True
-
-
-class FakeSourceRepo:
-    def list_sources(self):
-        return [{"id": 1, "name": "TheMealDB", "base_url": "https://example.com", "source_type": "themealdb_api", "enabled": True}]
-
-
-class FakeGateway:
-    def is_available(self, kind):
-        return False
-
-
-class FakeCrawler:
-    def crawl_source(self, source, keyword=None, limit=5):
-        return {"recipes": [{"name": "番茄炒蛋", "source_provider": source["name"], "external_id": "x1", "ingredients": [{"name": "番茄"}]}], "errors": []}
-
-
-def test_literec_score_reorders_rules_candidates():
-    from ai_end.services.ai_service import AIService
-
-    service = AIService.__new__(AIService)
+def test_recipe_vector_index_search(agent):
     recipes = [
-        {"id": 1, "name": "清蒸鲈鱼", "tags": ["清淡"], "ingredients": [{"name": "鲈鱼"}], "_literec_score": 0.1},
-        {"id": 2, "name": "番茄豆腐汤", "tags": ["清淡"], "ingredients": [{"name": "番茄"}, {"name": "豆腐"}], "_literec_score": 0.9},
-        {"id": 3, "name": "花生拌面", "tags": ["家常"], "ingredients": [{"name": "花生"}], "_literec_score": 1.0},
+        recipe(1, "清炒西兰花"), recipe(2, "番茄牛腩", ingredients=[{"name": "牛肉"}, {"name": "番茄"}]),
+        recipe(3, "香蕉奶昔"),
     ]
-    items = service._recommend_with_rules(
-        {
-            "recipes": recipes,
-            "profile": {"allergies": ["花生"]},
-            "rules": [],
-            "context": {"recommendation_limit": 4},
-        }
-    )
-    names = [item["name"] for item in items]
-    assert names[0] == "番茄豆腐汤"
-    assert "花生拌面" not in names
-    assert all(not key.startswith("_") for item in items for key in item)
+    results = agent.index.search("牛肉 番茄", recipes=recipes, limit=3)
+    assert results[0]["recipe_id"] == "2"
+    assert -1 <= results[0]["score"] <= 1
+    assert agent.index.search("牛肉", []) == []
 
 
-def test_agent_local_and_crawl(tmp_path):
-    recipes = [{"id": 1, "name": "番茄炒蛋", "tags": ["家常"], "ingredients": [{"name": "番茄"}]}]
-    repo = FakeRecipeRepo(recipes)
-    agent = RecommendationAgent(
-        recipe_repo=repo, source_repo=FakeSourceRepo(), crawler=FakeCrawler(), gateway=FakeGateway(),
-        index=RecipeVectorIndex(tmp_path / "index.sqlite", dim=64),
-    )
-    local = agent.recommend({"keyword": "番茄", "recipes": recipes})
-    assert local["tool"] == "local_search"
-    assert local["items"][0]["id"] == 1
-    crawled = agent.recommend({"keyword": "牛肉", "force_crawl": True, "recipes": recipes})
-    assert crawled["tool"] == "crawl_and_local_search"
-    assert len(repo.imported) == 1
-    assert any(item["name"] == "番茄炒蛋" for item in crawled["items"])
+def test_document_only_contains_semantic_fields():
+    doc = build_recipe_doc(recipe(
+        1, "青菜", aliases=["青江菜"], cuisine="家常", food_category="蔬菜",
+        ingredients=[{"name": "青菜", "amount": "123克"}, {"name": "蒜", "role": "other"}],
+        flavors=["清淡"], cooking_methods=["清炒"], textures=["爽脆"], meal_types=["晚餐"],
+        allergens=["花生"], steps=["不可加入向量"],
+    ))
+    assert doc == "青菜。又名青江菜。家常。蔬菜。主料为青菜。辅料为蒜。做法为清炒。口味清淡。口感爽脆。适合晚餐。"
+
+
+def test_profile_reuse_and_model_isolation(agent):
+    gw = agent.gateway
+    gw.pool_enabled.return_value = True
+    deployment = {"id": 3, "upstream_model": "v1"}
+    gw.repository.get_candidates.return_value = [deployment]
+
+    def encode(texts, deployment_id):
+        assert deployment_id == 3
+        assert all(all(secret not in t for secret in ("用户姓名", "糖尿病", "备注不可外发", "花生过敏")) for t in texts)
+        return {"model": deployment["upstream_model"], "embeddings": [[3.0, 4.0]] * len(texts)}
+
+    gw.embed_texts.side_effect = encode
+    payload = {
+        "recipes": [recipe(1, "青菜"), recipe(2, "鸡肉")],
+        "profile": {"name": "用户姓名", "chronic_conditions": ["糖尿病"], "allergies": ["花生过敏"]},
+        "recent_meals": [meal("肉"), meal("失效记录", days=31)],
+        "favorites": [1], "clicks": [2],
+    }
+    result = agent.recommend(payload)
+    assert result["recipe_ids"] == [1, 2]
+    assert "失效记录" not in str(gw.embed_texts.call_args)
+    payload["recipes"][0]["nutrition"]["protein"] = 20
+    agent.recommend(payload)
+    assert gw.embed_texts.call_count == 1
+    payload["recipes"][0]["flavors"] = ["清淡"]
+    agent.recommend(payload)
+    assert len(gw.embed_texts.call_args.args[0]) == 1
+    deployment["upstream_model"] = "v2"
+    agent.recommend(payload)
+    assert len(gw.embed_texts.call_args.args[0]) == 3
+    assert gw.embed_texts.call_count == 3
+    gw.complete_json.assert_not_called()
+
+
+@pytest.mark.parametrize("vectors", [
+    [[1.0], [0, 1]], [[0], [0]], [[float("nan")], [1]], [], None,
+])
+def test_broken_embedding_does_not_mix_spaces_or_trigger_crawl(agent, vectors):
+    gw = agent.gateway
+    gw.pool_enabled.return_value = True
+    gw.repository.get_candidates.return_value = [{"id": 8, "upstream_model": "broken"}]
+    gw.embed_texts.return_value = {"model": "broken", "embeddings": vectors}
+    data = {"recipes": [recipe(3, "鲈鱼")], "keyword": "鲈鱼", "profile": {"taste_preferences": ["鱼"]}}
+    result = agent.recommend(data)
+    assert result["recipe_ids"] == [3]
+    assert result["degraded"] and not result["shortage"]
+    gw.embed_texts.return_value = {"model": "broken", "embeddings": [[1], [1]]}
+    assert not agent.recommend(data)["degraded"]
+
+
+def test_hard_exclusions_and_page_recheck(agent):
+    payload = {
+        "profile": {"allergies": ["花生"], "chronic_conditions": ["测试禁忌"], "nutrition_limits": {"sodium": 50}},
+        "rules": [{"tag": "测试禁忌", "forbidden_foods": ["牛肉"]}],
+        "recent_meals": [meal(sodium=20)],
+        "recipes": [
+            recipe(1, "花生酱"), recipe(2, "炸牛肉"), recipe(3, "清蒸鱼", sodium=31),
+            recipe(4, "菜", allergens_verified=False), recipe(5, "白肉", allergens=["花生"]),
+            recipe(6, "豆腐", nutrition_basis="unknown"), recipe(7, "南瓜", sodium=30),
+            recipe(8, "红薯", ingredients=[]), recipe(9, "外部食材1"), recipe(10, "海带", sodium=None),
+        ],
+    }
+    assert agent.recommend(payload)["recipe_ids"] == [7]
+    assert agent.filter_safe_ids(payload, [7, 2, 999]) == [7]
+    payload["profile"]["allergies"].append("南瓜")
+    assert agent.filter_safe_ids(payload, [7]) == []
+    assert agent.recommend(payload)["recipe_ids"] == []
+    agent.gateway.embed_texts.assert_not_called()
+
+
+def test_portion_and_meal_day_coverage():
+    profile = {"nutrition_targets": {"protein": 15, "fat": 20}}
+    meals = [meal(days=1, protein=30), meal(weight=50, protein=4), meal(protein=5, fat=10)]
+    state = nutrition_state(profile, meals)
+    assert state["totals"] == {"protein": 7}
+    assert state["remaining"] == {"protein": 8}
+    assert "fat" in state["incomplete"]
+    assert not nutrition_state(profile, [])["remaining"]
+    assert not nutrition_state(profile, [meal(weight=0, protein=30)])["remaining"]
+    assert portion(recipe(1, "蛋", 6, nutrition_basis="per_100g", serving_g=150))["protein"] == 9
+    assert portion(recipe(1, "蛋", 6, nutrition_basis="per_recipe", servings=2))["protein"] == 3
+    assert not portion(recipe(1, "蛋", nutrition_basis="per_recipe", servings=0))
+    assert not portion(recipe(1, "蛋", nutrition_source=None))
+
+
+def test_nutrition_wins_against_favorite_and_no_bonus_above_target(agent):
+    recipes = [
+        recipe(1, "饭", 3), recipe(2, "豆", 15), recipe(3, "肉", 28),
+        recipe(4, "牛奶", 12), recipe(5, "鸡蛋", 8), recipe(6, "虾", 30, nutrition_basis="unknown"),
+    ]
+    data = {"recipes": recipes, "favorites": [1, 2], "clicks": [6]}
+    baseline = agent.recommend(data)
+    assert not baseline["nutrition"]["remaining"]
+    data.update(profile={"nutrition_targets": {"protein": 20}}, recent_meals=[meal(protein=5)])
+    result = agent.recommend(data)
+    assert result["recipe_ids"][:2] == [2, 3]
+    assert result["recipe_ids"][2:] == [4, 5, 1, 6]
+    assert "未核实" in result["reasons"]["6"]
+    assert not result["shortage"]
+
+
+def test_search_negation_and_synonyms(agent):
+    payload = {
+        "recipes": [
+            recipe(1, "西红柿炒蛋", aliases=["番茄炒蛋"]), recipe(2, "番茄牛腩"),
+            recipe(3, "番茄拌面", flavors=["辣"]), recipe(4, "清蒸鱼"),
+        ],
+        "keyword": "番茄，不要辣", "profile": {"taste_preferences": ["辣"]},
+    }
+    result = agent.recommend(payload)
+    assert set(result["recipe_ids"]) == {1, 2}
+    assert result["shortage_reason"] == "insufficient_matches"
+    assert agent.recommend({**payload, "keyword": "海葡萄"})["recipe_ids"] == []
+    assert not agent.recommend({**payload, "profile": {}})["shortage"]
+    assert 1 not in agent.recommend({**payload, "keyword": "", "similar_recipe_id": 1})["recipe_ids"]
+
+
+def test_rank_10k_benchmark(agent, capsys):
+    rows = [recipe(i, f"测试菜{i}", i % 30) for i in range(10000)]
+    payload = {"recipes": rows, "profile": {"nutrition_targets": {"protein": 80}}, "recent_meals": [meal(protein=10)]}
+    times = []
+    for _ in range(3):
+        start = perf_counter()
+        ranked = agent.recommend(payload)
+        times.append((perf_counter() - start) * 1000)
+        assert len(set(ranked["recipe_ids"])) == len(rows)
+    assert ranked["recipe_ids"][0] % 30 == 29
+    agent.gateway.embed_texts.assert_not_called()
+    with capsys.disabled():
+        print(f"10k 本地单进程全量排序 冷启动 {times[0]:.1f}ms，预热后中位数 {median(times[1:]):.1f}ms")
+
+
+def test_top_four_metrics_on_fixed_examples(agent, capsys):
+    # 固定标注集用于回归，不把合成样本上的效果当作真实用户指标。
+    rows = [recipe(i, name, value) for i, (name, value) in enumerate([
+        ("番茄豆腐", 1), ("番茄鸡蛋", 2), ("番茄牛腩", 3), ("番茄汤", 4),
+        ("西红柿炒蛋", 10), ("蒸蛋", 13), ("鸡肉", 15), ("鱼", 18),
+    ], 1)]
+    rows[0]["flavors"] = ["辣"]
+    rows[4]["aliases"] = ["番茄炒蛋"]
+    base = dict(recipes=rows, favorites=[1, 2, 3, 4], recent_meals=[meal(protein=5)])
+    data = dict(base, profile={"nutrition_targets":{"protein":20}})
+    results = [agent.recommend(payload)["recipe_ids"][:4] for payload in (base, data)]
+    gains = [sum(min(rows[i-1]["nutrition"]["protein"], 15) / 20 for i in ids) / 4 for ids in results]
+    assert gains[1] >= gains[0] and results[1] == [7, 8, 6, 5]
+    queries = [("番茄", {1,2,3,4,5}), ("番茄，不要辣", {2,3,4,5}), ("海葡萄", set())]
+    hits = baseline = empty = 0
+    for query, expected in queries:
+        ids = agent.recommend(dict(data, keyword=query))["recipe_ids"][:4]
+        hits += len(set(ids) & expected)
+        empty += int(not ids)
+        baseline += len({r["id"] for r in rows if query in r["name"]} & expected)
+        assert set(ids) <= expected
+    assert hits >= baseline and empty == 1
+    with capsys.disabled():
+        print(f"合成样本 营养前四均值 {gains[1]:.4f} 兴趣基线 {gains[0]:.4f} "
+              f"搜索 {hits}/12 字面基线 {baseline}/12 空结果 {empty}/3")

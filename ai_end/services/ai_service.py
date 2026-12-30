@@ -17,229 +17,124 @@ from ai_end.services.food_catalog_service import (
     build_catalog_meal_item,
     build_local_hint_matches,
     get_catalog_prompt_lines,
-    match_food_entry,
-    normalize_food_text,
 )
-from ai_end.skills.recipe_recommendation_skill import build_recipe_recommendation_messages
+from ai_end.data.food_catalog import FOOD_CATALOG
 from ai_end.skills.recognition_skill import build_visual_recognition_messages
 
 logger = logging.getLogger(__name__)
 
 ZHIPU_RETRYABLE_ERROR_CODES = {"1302", "1305"}
 ZHIPU_RETRY_DELAYS_SECONDS = (1.0, 2.0)
-RECOMMEND_AI_TIMEOUT_SECONDS = 20
-RECOMMENDATION_POOL_LIMIT = 16
-RECOMMENDATION_AI_CANDIDATE_LIMIT = 32
 
 
 class AIService:
-    """Unified AI entrypoint for recognition, analysis, and recommendation."""
+    """负责识图、食谱草稿和按需营养分析。"""
 
     def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
         self.ai_gateway = AiGatewayService(self.config)
-        self._yolo_food_service: Any | None = None
-        self._yolo_aliases: dict[str, list[str]] | None = None
 
     def recognize_foods(
         self,
         image_base64: str | None = None,
         image_url: str | None = None,
         hint_text: str | None = None,
-    ) -> dict[str, Any]:
-        """识图优先且仅使用本地自训练 69 类菜品模型；无图时按提示词做本地匹配。"""
-        if image_base64 or image_url:
-            from ai_end.services.local_dish_recognition import recognize
-
-            result = recognize(image_base64=image_base64, image_url=image_url)
-            if result.get("items"):
-                return result
-            if not hint_text:
-                return result
-        local_items = build_local_hint_matches(hint_text)
-        if local_items:
-            return {
-                "items": local_items,
-                "provider": "local-hint",
-                "message": "已根据提示词在本地食物目录中匹配。",
-                "scene_summary": hint_text or "",
-            }
-        return {
-            "items": [],
-            "provider": "local-yolo",
-            "message": "本地模型未识别到菜品，请上传包含完整餐盘的清晰照片，或输入菜品提示词。",
-        }
-
-    def _detect_with_yolo(self, *, image_base64: str | None, image_url: str | None) -> dict[str, Any] | None:
-        if not self.config.yolo_food_enabled:
-            return None
-        if self._yolo_food_service is None:
-            from ai_end.services.yolo_food_service import YOLOFoodService
-
-            self._yolo_food_service = YOLOFoodService(self.config)
-        return self._yolo_food_service.detect(image_base64=image_base64, image_url=image_url)
-
-    def _should_block_on_yolo_reference(self, yolo_reference: dict[str, Any] | None, *, has_image: bool) -> bool:
-        if not has_image or not self.config.yolo_food_require_reference:
-            return False
-        return isinstance(yolo_reference, dict) and yolo_reference.get("status") == "no_result"
-
-    def _build_yolo_blocked_result(self, yolo_reference: dict[str, Any] | None) -> dict[str, Any]:
-        result = {
-            "items": [],
-            "provider": "zhipu+yolo",
-            "message": "YOLO 未检测到可确认菜品，已按严格双验证策略返回空结果。",
-            "scene_summary": "",
-        }
-        return self._with_yolo_verification(result, yolo_reference, blocked=True)
-
-    def _with_yolo_verification(
-        self,
-        result: dict[str, Any],
-        yolo_reference: dict[str, Any] | None,
         *,
-        blocked: bool = False,
+        mode: str = "initial",
     ) -> dict[str, Any]:
-        if not isinstance(yolo_reference, dict):
-            return result
-        result["verification"] = self._compare_glm_with_yolo(result.get("items") or [], yolo_reference, blocked=blocked)
-        result["_meta_yolo"] = yolo_reference
-        return result
+        """每次请求只进入一次复核分支，重试时由客户端保留上次结果。"""
+        hint = (hint_text or "").strip()
+        if not image_base64 and not image_url:
+            return self._recognize_text(hint)
 
-    def _compare_glm_with_yolo(
-        self,
-        items: list[dict[str, Any]],
-        yolo_reference: dict[str, Any],
-        *,
-        blocked: bool = False,
-    ) -> dict[str, Any]:
-        status = str(yolo_reference.get("status") or "unknown")
-        detections = yolo_reference.get("detections") if isinstance(yolo_reference.get("detections"), list) else []
-        yolo_items = [
-            {
-                "name": detection.get("name_zh") or detection.get("label"),
-                "confidence": detection.get("confidence"),
-            }
-            for detection in detections[: self.config.yolo_food_max_det]
-        ]
+        local = {"items": [], "provider": "local-yolo"}
+        reference = None
+        reason = "retry"
+        if mode != "retry":
+            try:
+                from ai_end.services.local_dish_recognition import recognize
 
-        if blocked:
-            return {
-                "yolo_status": status,
-                "agreement": "blocked",
-                "warnings": ["严格双验证模式要求 YOLO 提供有效参考，本次已返回空结果。"],
-                "yolo_items": yolo_items,
-            }
+                local = recognize(image_base64=image_base64, image_url=image_url)
+                items = [item for item in local["items"] if item.get("matched") and item.get("nutrition")]
+                local["items"] = items
+                reference = {
+                    "status": "matched" if items else "no_result",
+                    "detections": [
+                        {"name_zh": item["name"], "confidence": item["confidence"], "bbox": item.get("bbox")}
+                        for item in items
+                    ],
+                }
+                if hint:
+                    reason = "hint"
+                elif not items:
+                    reason = "empty"
+                elif any(item["confidence"] < self.config.yolo_food_conf for item in items):
+                    reason = "low_confidence"
+                else:
+                    return {**local, "recognition_path": "yolo"}
+            except Exception as exc:
+                logger.warning("本地识图失败，转视觉复核 (%s)", type(exc).__name__)
+                reason = "yolo_error"
 
-        if status == "no_result":
-            return {
-                "yolo_status": "no_result",
-                "agreement": "unknown",
-                "warnings": ["YOLO 未返回可用参考，最终结果仅由主视觉模型判断。"],
-                "yolo_items": [],
-            }
-        if status in {"unavailable", "timeout", "error"}:
-            return {
-                "yolo_status": status,
-                "agreement": "unknown",
-                "warnings": ["YOLO 第二评委本次不可用，未参与最终校验。"],
-                "yolo_items": yolo_items,
-            }
-        if status != "matched" or not detections:
-            return {
-                "yolo_status": status,
-                "agreement": "unknown",
-                "warnings": [],
-                "yolo_items": yolo_items,
-            }
+        reviewed = {}
+        if self._ai_available("vision"):
+            try:
+                reviewed = self._recognize_with_zhipu(
+                    image_base64=image_base64,
+                    image_url=image_url,
+                    hint_text=hint,
+                    yolo_reference=reference,
+                )
+            except Exception as exc:
+                logger.warning("视觉复核失败 (%s)", type(exc).__name__)
+        # 整菜配方和复核拆出的食材是两套替代结果，不能合并计入这一餐。
+        if reviewed.get("items"):
+            return {**reviewed, "recognition_path": "vision", "review_reason": reason}
 
-        glm_ids = {str(item.get("canonical_name") or "").strip() for item in items if item.get("canonical_name")}
-        glm_texts = {
-            normalize_food_text(str(item.get(key) or ""))
-            for item in items
-            for key in ("display_name", "food_name", "name", "canonical_name")
-            if item.get(key)
-        }
+        local["recognition_path"] = "review_failed"
+        local["review_reason"] = reason
+        local["message"] = (
+            "视觉复核未取得有效结果，暂时显示初识结果，请核对食物与份量。"
+            if local["items"] else "视觉复核未取得有效结果，请手动添加食物或重新拍照。"
+        )
+        return self._copy_ai_meta(local, reviewed)
 
-        matched: list[str] = []
-        yolo_only: list[str] = []
-        for detection in detections:
-            detection_name = str(detection.get("name_zh") or detection.get("label") or "")
-            candidate_ids, candidate_texts = self._yolo_candidate_keys(detection)
-            if glm_ids.intersection(candidate_ids) or self._has_text_overlap(glm_texts, candidate_texts):
-                matched.append(detection_name)
-            else:
-                yolo_only.append(detection_name)
-
-        warnings: list[str] = []
-        if yolo_only:
-            warnings.append("YOLO 检测到但主模型未采纳: " + "、".join(yolo_only[:4]))
-        if items and not matched:
-            warnings.append("YOLO 高置信结果与主模型输出未形成明确一致。")
-        if not items:
-            warnings.append("YOLO 有参考结果，但主模型未输出可落库食物项。")
-
-        if matched and not yolo_only:
-            agreement = "agree"
-        elif matched:
-            agreement = "partial"
-        elif items:
-            agreement = "conflict"
-        else:
-            agreement = "partial"
-
+    def _recognize_text(self, hint: str) -> dict[str, Any]:
+        local_items = build_local_hint_matches(hint)
+        complex_input = bool(re.search(r"没|不吃|只吃|不要|去掉|除了|剩下|换成|改成|一半|之一", hint))
+        if complex_input:
+            # 否定和分量修饰不能按简单的食物名命中保存。
+            local_items = []
+        if hint and not local_items and self._ai_available("text"):
+            try:
+                data = self._zhipu_chat_completion(
+                    [
+                        {"role": "system", "content": (
+                            "从饮食记录中提取实际吃下的食物和克重，排除否定项、合并重复项。"
+                            "只用目录中的标准 ID，不确定时返回空数组，最多 8 项。"
+                            '只返回 JSON {"items":[{"canonical_name":"rice","weight_g":100}]}。\n'
+                            + "\n".join(get_catalog_prompt_lines())
+                        )},
+                        {"role": "user", "content": hint},
+                    ],
+                    model=self.config.zhipu_text_model,
+                    model_kind="text",
+                    max_tokens=600,
+                    response_format_type="json_object",
+                )
+                return self._copy_ai_meta({
+                    "items": self._normalize_recognition_items(data.get("items") or []),
+                    "provider": self._ai_provider(data),
+                    "recognition_path": "text",
+                }, data)
+            except Exception as exc:
+                logger.warning("文字食物解析失败 (%s)", type(exc).__name__)
         return {
-            "yolo_status": "matched",
-            "agreement": agreement,
-            "warnings": warnings,
-            "yolo_items": yolo_items,
+            "items": local_items,
+            "provider": "local-hint",
+            "recognition_path": "catalog",
+            "message": "请核对估算份量。" if local_items else "未能确认食物，请手动添加。",
         }
-
-    def _yolo_candidate_keys(self, detection: dict[str, Any]) -> tuple[set[str], set[str]]:
-        label = str(detection.get("label") or "")
-        names = [label, str(detection.get("name_zh") or "")]
-        names.extend(self._load_yolo_aliases().get(label, []))
-
-        candidate_ids: set[str] = set()
-        candidate_texts: set[str] = set()
-        for name in names:
-            normalized = normalize_food_text(name)
-            if normalized:
-                candidate_texts.add(normalized)
-            entry = match_food_entry(name)
-            if entry:
-                candidate_ids.add(str(entry["id"]))
-                candidate_texts.add(normalize_food_text(str(entry.get("name") or "")))
-                for alias in entry.get("aliases") or []:
-                    candidate_texts.add(normalize_food_text(str(alias)))
-        return candidate_ids, {text for text in candidate_texts if text}
-
-    def _load_yolo_aliases(self) -> dict[str, list[str]]:
-        if self._yolo_aliases is not None:
-            return self._yolo_aliases
-        aliases_path = self.config.yolo_food_aliases_path
-        if not aliases_path.exists():
-            self._yolo_aliases = {}
-            return self._yolo_aliases
-        try:
-            raw = json.loads(aliases_path.read_text(encoding="utf-8"))
-        except Exception:
-            logger.warning("failed to load YOLO aliases from %s", aliases_path)
-            raw = {}
-        self._yolo_aliases = {
-            str(key): [str(value) for value in values if str(value).strip()]
-            for key, values in raw.items()
-            if isinstance(values, list)
-        }
-        return self._yolo_aliases
-
-    @staticmethod
-    def _has_text_overlap(left: set[str], right: set[str]) -> bool:
-        for left_text in left:
-            for right_text in right:
-                if left_text and right_text and (left_text in right_text or right_text in left_text):
-                    return True
-        return False
 
     def extract_recipe_draft(
         self,
@@ -299,215 +194,6 @@ class AIService:
             "message": "未配置营养分析服务，已使用本地规则生成建议。",
         }
 
-    @staticmethod
-    def _should_enhance_recommendation_with_ai(payload: dict[str, Any]) -> bool:
-        context = payload.get("context") or {}
-        if "ai_enhance" not in context:
-            return True
-        value = context.get("ai_enhance")
-        if value is None:
-            return True
-        if isinstance(value, bool):
-            return value
-        normalized = str(value).strip().lower()
-        if not normalized:
-            return True
-        return normalized in {"1", "true", "yes", "on"}
-
-    def _build_ai_recommendation_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
-        context = payload.get("context") or {}
-        recommendation_limit = self._recommendation_limit(payload)
-        return {
-            "profile": self._compact_recommendation_profile(payload.get("profile") or {}),
-            "rules": self._compact_recommendation_rules(payload.get("rules") or [], payload),
-            "recent_meals": self._compact_recommendation_meals(payload.get("recent_meals") or []),
-            "recipes": self._recommendation_candidates_for_ai(payload),
-            "context": {
-                "keyword": context.get("keyword"),
-                "tag": context.get("tag"),
-                "recommendation_limit": recommendation_limit,
-                "library_only": True,
-                "prefer_external": False,
-            },
-        }
-
-    def _recommendation_limit(self, payload: dict[str, Any]) -> int:
-        context = payload.get("context") or {}
-        try:
-            raw_limit = int(context.get("recommendation_limit") or RECOMMENDATION_POOL_LIMIT)
-        except (TypeError, ValueError):
-            raw_limit = RECOMMENDATION_POOL_LIMIT
-        return max(4, min(raw_limit, RECOMMENDATION_POOL_LIMIT))
-
-    @staticmethod
-    def _compact_recommendation_profile(profile: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "chronic_conditions": profile.get("chronic_conditions") or [],
-            "allergies": profile.get("allergies") or [],
-            "taste_preferences": profile.get("taste_preferences") or [],
-        }
-
-    @staticmethod
-    def _compact_recommendation_meals(meals: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        compacted: list[dict[str, Any]] = []
-        for meal in meals[:12]:
-            items = meal.get("items") or []
-            if not isinstance(items, list):
-                items = []
-            compacted.append(
-                {
-                    "meal_type": meal.get("meal_type"),
-                    "eaten_at": str(meal.get("eaten_at") or ""),
-                    "foods": [
-                        {
-                            "name": item.get("food_name"),
-                            "category": item.get("food_category"),
-                            "weight_g": item.get("weight_g"),
-                            "nutrition": item.get("nutrition") or {},
-                        }
-                        for item in items[:8]
-                        if isinstance(item, dict)
-                    ],
-                }
-            )
-        return compacted
-
-    @staticmethod
-    def _compact_recommendation_rules(rules: list[dict[str, Any]], payload: dict[str, Any]) -> list[dict[str, Any]]:
-        profile = payload.get("profile") or {}
-        health_tags = set(profile.get("chronic_conditions") or [])
-        return [
-            {
-                "tag": rule.get("tag"),
-                "forbidden_foods": rule.get("forbidden_foods") or [],
-                "tips": rule.get("tips") or [],
-            }
-            for rule in rules
-            if not health_tags or rule.get("tag") in health_tags
-        ]
-
-    def _finalize_recipe_items(self, items: list[dict[str, Any]], payload: dict[str, Any]) -> list[dict[str, Any]]:
-        context = payload.get("context") or {}
-        if context.get("library_only"):
-            return self._finalize_library_only_recipe_items(items, payload)
-
-        external_candidates = [
-            recipe
-            for recipe in payload.get("recipes") or []
-            if isinstance(recipe, dict) and recipe.get("source") == "external"
-        ]
-        external_by_url = {
-            str(recipe.get("source_url") or "").strip(): recipe
-            for recipe in external_candidates
-            if str(recipe.get("source_url") or "").strip()
-        }
-        fallback_external_index = 0
-        finalized: list[dict[str, Any]] = []
-
-        for index, raw_item in enumerate(items):
-            item = dict(raw_item)
-            candidate = external_by_url.get(str(item.get("source_url") or "").strip())
-            if item.get("source") == "external" and candidate is None and fallback_external_index < len(external_candidates):
-                candidate = external_candidates[fallback_external_index]
-                fallback_external_index += 1
-
-            for key, fallback in [
-                ("name", f"健康推荐食谱{index + 1}"),
-                ("cuisine", "健康餐"),
-                ("summary", "这道食谱来自候选库，可按少油少盐方式调整。"),
-                ("reason", "该食谱可作为饮食多样化选择，建议结合个人禁忌确认食材。"),
-            ]:
-                item[key] = self._safe_chinese_text(item.get(key), candidate.get(key) if candidate else None, fallback)
-
-            item["tags"] = self._safe_chinese_list(item.get("tags"), candidate.get("tags") if candidate else None)
-            item["suitable_for"] = self._safe_chinese_list(
-                item.get("suitable_for"),
-                candidate.get("suitable_for") if candidate else None,
-            )
-            item["ingredients"] = self._safe_chinese_ingredients(
-                item.get("ingredients"),
-                candidate.get("ingredients") if candidate else None,
-            )
-            item["steps"] = self._safe_chinese_steps(item.get("steps"), candidate.get("steps") if candidate else None)
-            finalized.append(item)
-
-        return finalized
-
-    def _finalize_library_only_recipe_items(self, items: list[dict[str, Any]], payload: dict[str, Any]) -> list[dict[str, Any]]:
-        recommendation_limit = self._recommendation_limit(payload)
-        library_candidates = [
-            recipe
-            for recipe in payload.get("recipes") or []
-            if isinstance(recipe, dict)
-            and recipe.get("source") != "external"
-            and not self._is_recipe_blocked_by_constraints(recipe, payload)
-        ]
-        by_name: dict[str, dict[str, Any]] = {}
-        for recipe in library_candidates:
-            normalized_name = self._normalize_recipe_name(recipe.get("name"))
-            if not normalized_name:
-                continue
-            if normalized_name not in by_name:
-                by_name[normalized_name] = recipe
-        by_id = {str(recipe.get("id")): recipe for recipe in library_candidates if recipe.get("id") is not None}
-        selected: list[dict[str, Any]] = []
-        seen_names: set[str] = set()
-
-        for item in items:
-            recipe = by_id.get(str(item.get("recipe_id"))) if item.get("recipe_id") is not None else None
-            recipe = recipe or by_name.get(self._normalize_recipe_name(item.get("name")))
-            if not recipe:
-                continue
-            normalized_name = self._normalize_recipe_name(recipe.get("name"))
-            if not normalized_name or normalized_name in seen_names:
-                continue
-            seen_names.add(normalized_name)
-            selected.append(
-                {
-                    "recipe_id": recipe.get("id"),
-                    "name": recipe.get("name") or item.get("name"),
-                    "cuisine": recipe.get("cuisine") or item.get("cuisine"),
-                    "tags": recipe.get("tags") or item.get("tags") or [],
-                    "suitable_for": recipe.get("suitable_for") or item.get("suitable_for") or [],
-                    "ingredients": recipe.get("ingredients") or [],
-                    "steps": recipe.get("steps") or [],
-                    "nutrition": recipe.get("nutrition") or {},
-                    "cover_url": recipe.get("cover_url") or "",
-                    "source_url": recipe.get("source_url") or "",
-                    "source_provider": recipe.get("source_provider") or "",
-                    "library_scope": recipe.get("library_scope") or "server",
-                    "summary": recipe.get("summary") or self._build_recipe_summary(recipe),
-                    "reason": item.get("reason") or "该食谱来自服务器食谱库，可结合当前健康档案作为候选。",
-                    "source": "library",
-                }
-            )
-            if len(selected) >= recommendation_limit:
-                break
-
-        if selected:
-            return selected
-
-        return [
-            {
-                "recipe_id": recipe.get("id"),
-                "name": recipe.get("name"),
-                "cuisine": recipe.get("cuisine"),
-                "tags": recipe.get("tags") or [],
-                "suitable_for": recipe.get("suitable_for") or [],
-                "ingredients": recipe.get("ingredients") or [],
-                "steps": recipe.get("steps") or [],
-                "nutrition": recipe.get("nutrition") or {},
-                "cover_url": recipe.get("cover_url") or "",
-                "source_url": recipe.get("source_url") or "",
-                "source_provider": recipe.get("source_provider") or "",
-                "library_scope": recipe.get("library_scope") or "server",
-                "summary": recipe.get("summary") or self._build_recipe_summary(recipe),
-                "reason": "该食谱来自服务器食谱库，可结合当前健康档案作为候选。",
-                "source": "library",
-            }
-            for recipe in library_candidates[:recommendation_limit]
-        ]
-
     @classmethod
     def _safe_chinese_text(cls, value: Any, candidate_value: Any, fallback: str) -> str:
         text = str(value or "").strip()
@@ -531,64 +217,17 @@ class AIService:
         )
         return [item for item in candidate_items if not cls._contains_latin(item)]
 
-    @classmethod
-    def _safe_chinese_ingredients(cls, value: Any, candidate_value: Any) -> list[dict[str, str]]:
-        source_items = value if isinstance(value, list) else []
-        candidate_items = candidate_value if isinstance(candidate_value, list) else []
-        result: list[dict[str, str]] = []
-        for index, raw_item in enumerate(source_items):
-            item = raw_item if isinstance(raw_item, dict) else {"name": str(raw_item), "amount": ""}
-            candidate = candidate_items[index] if index < len(candidate_items) and isinstance(candidate_items[index], dict) else {}
-            name = cls._safe_chinese_text(item.get("name"), candidate.get("name"), f"食材{index + 1}")
-            amount = cls._safe_amount_text(item.get("amount"), candidate.get("amount"))
-            result.append({"name": name, "amount": amount})
-        if result:
-            return result
-        for index, raw_candidate in enumerate(candidate_items):
-            if not isinstance(raw_candidate, dict):
+    @staticmethod
+    def _draft_ingredients(value: Any) -> list[dict[str, str]]:
+        # 草稿缺项留空供管理员核实，避免自动填充带编号的虚构食材。
+        result = []
+        for item in value if isinstance(value, list) else []:
+            if not isinstance(item, dict):
                 continue
-            name = cls._safe_chinese_text(raw_candidate.get("name"), None, f"食材{index + 1}")
-            amount = cls._safe_amount_text(raw_candidate.get("amount"), None)
-            result.append({"name": name, "amount": amount})
+            name = str(item.get("name") or "").strip()
+            if name and not re.search(r"外部食材|其他食材|食材\s*\d+", name):
+                result.append({"name": name, "amount": str(item.get("amount") or "").strip()})
         return result
-
-    @staticmethod
-    def _safe_amount_text(value: Any, candidate_value: Any) -> str:
-        text = str(value or "").strip()
-        if text:
-            return text
-        return str(candidate_value or "").strip()
-
-    @classmethod
-    def _safe_chinese_steps(cls, value: Any, candidate_value: Any) -> list[str]:
-        steps = [str(item).strip() for item in (value or []) if str(item).strip()] if isinstance(value, list) else []
-        cleaned = [step for step in steps if not cls._contains_latin(step)]
-        if cleaned:
-            return cleaned
-        candidate_steps = (
-            [str(item).strip() for item in (candidate_value or []) if str(item).strip()]
-            if isinstance(candidate_value, list)
-            else []
-        )
-        cleaned_candidates = [step for step in candidate_steps if not cls._contains_latin(step)]
-        if cleaned_candidates:
-            return cleaned_candidates
-        return ["准备主要食材并清洗切配。", "少油加热后加入食材烹调。", "出锅前少量调味，优先控制盐和油。"]
-
-    @staticmethod
-    def _build_recipe_summary(recipe: dict[str, Any]) -> str:
-        steps = recipe.get("steps") or []
-        if isinstance(steps, list):
-            for step in steps:
-                text = str(step or "").strip()
-                if text:
-                    return text
-
-        tags = [str(item).strip() for item in (recipe.get("tags") or []) if str(item).strip()]
-        name = str(recipe.get("name") or "这道食谱").strip()
-        if tags:
-            return f"{name}主打{tags[:2][0] if len(tags) == 1 else '、'.join(tags[:2])}，适合作为日常餐食。"
-        return f"{name}适合作为日常餐食，可按个人口味继续调整。"
 
     @staticmethod
     def _build_recipe_draft_prompt(hint_text: str | None) -> str:
@@ -661,8 +300,8 @@ class AIService:
         )
         tags = self._safe_chinese_list(data.get("tags"), fallback.get("tags"))
         suitable_for = self._safe_chinese_list(data.get("suitable_for"), fallback.get("suitable_for"))
-        ingredients = self._safe_chinese_ingredients(data.get("ingredients"), fallback.get("ingredients"))
-        steps = self._safe_chinese_steps(data.get("steps"), fallback.get("steps"))
+        ingredients = self._draft_ingredients(data.get("ingredients"))
+        steps = self._coerce_string_list(data.get("steps"))
         source_provider = self._safe_chinese_text(
             data.get("source_provider"),
             fallback.get("source_provider"),
@@ -696,12 +335,15 @@ class AIService:
 
     def _normalize_recognition_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         normalized: list[dict[str, Any]] = []
+        catalog = {key: entry for entry in FOOD_CATALOG for key in (entry["id"], entry["name"])}
+        seen = set()
         for item in items:
-            entry = match_food_entry(
-                item.get("canonical_name") or item.get("food_name") or item.get("name") or item.get("display_name")
-            )
-            if not entry:
+            if not isinstance(item, dict):
                 continue
+            entry = catalog.get(str(item.get("canonical_name") or item.get("food_name") or item.get("name")))
+            if not entry or entry["id"] in seen:
+                continue
+            seen.add(entry["id"])
             normalized.append(
                 build_catalog_meal_item(
                     entry,
@@ -809,318 +451,6 @@ class AIService:
             score = default
         return max(0, min(score, 100))
 
-    def _build_recipe_recommendation_messages(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        prepared_payload = self._prepare_for_json(self._build_ai_recommendation_payload(payload))
-        return build_recipe_recommendation_messages(prepared_payload)
-
-    def _recommend_with_rules(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        recommendation_limit = self._recommendation_limit(payload)
-        profile = payload.get("profile") or {}
-        context = payload.get("context") or {}
-        rules = payload.get("rules") or []
-        recipes = payload.get("recipes") or []
-        keyword = str(context.get("keyword") or "").strip().lower()
-        health_tags = set(profile.get("chronic_conditions") or [])
-        allergies = set(profile.get("allergies") or [])
-        taste_preferences = [str(item).lower() for item in (profile.get("taste_preferences") or [])]
-
-        forbidden_keywords: set[str] = set()
-        for rule in rules:
-            if rule.get("tag") in health_tags:
-                forbidden_keywords.update(str(item).lower() for item in (rule.get("forbidden_foods") or []))
-
-        ranked: list[dict[str, Any]] = []
-        for recipe in recipes:
-            name = str(recipe.get("name") or "")
-            name_lower = name.lower()
-            tags = [str(tag) for tag in (recipe.get("tags") or [])]
-            tags_lower = [tag.lower() for tag in tags]
-            suitable_for = [str(tag) for tag in (recipe.get("suitable_for") or [])]
-            ingredients = recipe.get("ingredients") or []
-            ingredient_names: list[str] = []
-            for item in ingredients:
-                if isinstance(item, dict):
-                    ingredient_names.append(str(item.get("name") or ""))
-                elif item:
-                    ingredient_names.append(str(item))
-            ingredient_blob = " ".join(ingredient_names).lower()
-
-            score = 0
-            reasons: list[str] = []
-            library_scope = "server"
-
-            if keyword and (keyword in name_lower or any(keyword in tag for tag in tags_lower)):
-                score += 3
-                reasons.append("和当前搜索意图相关")
-            score += 1
-            reasons.append("可从服务器食谱库补充选择")
-            if health_tags.intersection(suitable_for):
-                score += 4
-                reasons.append("适合当前健康档案")
-            if taste_preferences and any(pref and pref in name_lower for pref in taste_preferences):
-                score += 2
-                reasons.append("贴合口味偏好")
-            blocked = False
-            if any(keyword and keyword in ingredient_blob for keyword in allergies):
-                score -= 6
-                blocked = True
-                reasons.append("命中过敏信息，需要规避")
-            if any(keyword and keyword in ingredient_blob for keyword in forbidden_keywords):
-                score -= 4
-                blocked = True
-                reasons.append("与健康禁忌存在冲突")
-            if recipe.get("nutrition"):
-                score += 1
-            # 语义分限制在 0~4 分；命中过敏或禁忌时不加分，避免负分被语义分抵消。
-            if not blocked:
-                try:
-                    literec_score = float(recipe.get("_literec_score") or 0.0)
-                except (TypeError, ValueError):
-                    literec_score = 0.0
-                score += max(0.0, min(1.0, literec_score)) * 4.0
-            if not reasons:
-                reasons.append("作为均衡家常选择可纳入备选")
-
-            ranked.append(
-                {
-                    "recipe_id": recipe.get("id"),
-                    "name": name,
-                    "cuisine": recipe.get("cuisine"),
-                    "tags": tags,
-                    "suitable_for": suitable_for,
-                    "ingredients": ingredients,
-                    "steps": recipe.get("steps") or [],
-                    "nutrition": recipe.get("nutrition") or {},
-                    "cover_url": recipe.get("cover_url") or "",
-                    "source_url": recipe.get("source_url") or "",
-                    "source_provider": recipe.get("source_provider") or "",
-                    "library_scope": library_scope,
-                    "summary": recipe.get("summary") or self._build_recipe_summary(recipe),
-                    "reason": "；".join(reasons[:3]),
-                    "source": recipe.get("source") or "library",
-                    "_score": score,
-                }
-            )
-
-        ranked.sort(key=lambda item: (item["_score"], item["name"]), reverse=True)
-        deduped_ranked: list[dict[str, Any]] = []
-        seen_names: set[str] = set()
-        for item in ranked:
-            normalized_name = self._normalize_recipe_name(item.get("name"))
-            if not normalized_name or normalized_name in seen_names:
-                continue
-            seen_names.add(normalized_name)
-            deduped_ranked.append(item)
-
-        top = [self._strip_private_fields(item) for item in deduped_ranked if item["_score"] >= -1][:recommendation_limit]
-        if top:
-            return self._ensure_recommendation_source_mix(top, payload)
-        return self._ensure_recommendation_source_mix(self._fallback_recipe_templates(health_tags), payload)
-
-    def _recommendation_candidates_for_ai(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        primary = self._recommend_with_rules(payload)
-        seen_names = {self._normalize_recipe_name(item.get("name")) for item in primary}
-        candidates = list(primary)
-
-        for recipe in payload.get("recipes") or []:
-            if not isinstance(recipe, dict) or self._is_recipe_blocked_by_constraints(recipe, payload):
-                continue
-            normalized_name = self._normalize_recipe_name(recipe.get("name"))
-            if not normalized_name or normalized_name in seen_names:
-                continue
-            candidates.append(recipe)
-            seen_names.add(normalized_name)
-            if len(candidates) >= RECOMMENDATION_AI_CANDIDATE_LIMIT:
-                break
-
-        return [self._compact_recommendation_recipe(item) for item in candidates[:RECOMMENDATION_AI_CANDIDATE_LIMIT]]
-
-    @staticmethod
-    def _compact_recommendation_recipe(recipe: dict[str, Any]) -> dict[str, Any]:
-        nutrition = recipe.get("nutrition") or {}
-        return {
-            "recipe_id": recipe.get("recipe_id") or recipe.get("id"),
-            "name": recipe.get("name"),
-            "cuisine": recipe.get("cuisine"),
-            "tags": recipe.get("tags") or [],
-            "suitable_for": recipe.get("suitable_for") or [],
-            "nutrition": {
-                "calories": nutrition.get("calories"),
-                "protein": nutrition.get("protein"),
-                "fat": nutrition.get("fat"),
-                "carbs": nutrition.get("carbs"),
-                "sodium": nutrition.get("sodium"),
-                "sugar": nutrition.get("sugar"),
-            },
-            "summary": recipe.get("summary") or "",
-        }
-
-    def _build_recipe_candidate_lookup(
-        self,
-        payload: dict[str, Any],
-        rule_candidates: list[dict[str, Any]],
-    ) -> dict[str, dict[str, Any]]:
-        lookup: dict[str, dict[str, Any]] = {}
-        for recipe in payload.get("recipes") or []:
-            normalized_name = self._normalize_recipe_name(recipe.get("name"))
-            if not normalized_name:
-                continue
-            if normalized_name not in lookup:
-                lookup[normalized_name] = recipe
-        for recipe in rule_candidates:
-            normalized_name = self._normalize_recipe_name(recipe.get("name"))
-            if not normalized_name:
-                continue
-            lookup[normalized_name] = {**lookup.get(normalized_name, {}), **recipe}
-        return lookup
-
-    def _ensure_recommendation_source_mix(
-        self,
-        items: list[dict[str, Any]],
-        payload: dict[str, Any],
-    ) -> list[dict[str, Any]]:
-        recommendation_limit = self._recommendation_limit(payload)
-        filtered = list(items)
-        if not filtered:
-            return []
-
-        context = payload.get("context") or {}
-        required_external_count = 2 if context.get("prefer_external") else 1
-        current_external_count = sum(1 for item in filtered if item.get("source") == "external")
-        external_candidates = self._external_recipe_candidates(payload)
-        if current_external_count >= required_external_count or not external_candidates:
-            return filtered[:recommendation_limit]
-
-        mixed = list(filtered[:recommendation_limit])
-        existing_names = {self._normalize_recipe_name(item.get("name")) for item in filtered}
-        for external_item in external_candidates:
-            if current_external_count >= required_external_count:
-                break
-            external_name = self._normalize_recipe_name(external_item.get("name"))
-            if not external_name or external_name in existing_names:
-                continue
-            if len(mixed) < recommendation_limit:
-                mixed.append(external_item)
-            else:
-                replace_index = next(
-                    (
-                        index
-                        for index in range(len(mixed) - 1, -1, -1)
-                        if mixed[index].get("source") in {None, "", "library", "generated"}
-                    ),
-                    len(mixed) - 1,
-                )
-                mixed[replace_index] = external_item
-            existing_names.add(external_name)
-            current_external_count += 1
-        return mixed[:recommendation_limit]
-
-    def _external_recipe_candidates(self, payload: dict[str, Any]) -> list[dict[str, Any]]:
-        external_items = [
-            self._enrich_external_recommendation_item(recipe)
-            for recipe in payload.get("recipes") or []
-            if recipe.get("source") == "external" and not self._is_recipe_blocked_by_constraints(recipe, payload)
-        ]
-        return sorted(external_items, key=lambda item: bool(item.get("cover_url")), reverse=True)
-
-    @staticmethod
-    def _is_hint_summary_text(summary: str) -> bool:
-        normalized = str(summary or "").strip()
-        if not normalized:
-            return True
-        hint_keywords = (
-            "服务器食谱库",
-            "本地食谱库",
-            "外部食谱候选",
-            "候选",
-            "命中",
-            "搜索意图",
-            "口味偏好",
-            "健康档案",
-        )
-        return any(keyword in normalized for keyword in hint_keywords)
-
-    def _enrich_external_recommendation_item(self, recipe: dict[str, Any]) -> dict[str, Any]:
-        item = dict(recipe)
-        item["source"] = "external"
-        if not item.get("reason"):
-            item["reason"] = "来自外部候选食谱，可结合本地饮食习惯判断是否采纳。"
-        if self._is_hint_summary_text(str(item.get("summary") or "")):
-            item["summary"] = self._build_recipe_summary(item)
-        return item
-
-    def _is_recipe_blocked_by_constraints(self, recipe: dict[str, Any], payload: dict[str, Any]) -> bool:
-        profile = payload.get("profile") or {}
-        rules = payload.get("rules") or []
-        health_tags = set(profile.get("chronic_conditions") or [])
-        blocked_keywords = {str(item).lower() for item in (profile.get("allergies") or [])}
-        for rule in rules:
-            if rule.get("tag") in health_tags:
-                blocked_keywords.update(str(item).lower() for item in (rule.get("forbidden_foods") or []))
-        if not blocked_keywords:
-            return False
-
-        ingredients = recipe.get("ingredients") or []
-        ingredient_names: list[str] = []
-        for item in ingredients:
-            if isinstance(item, dict):
-                ingredient_names.append(str(item.get("name") or ""))
-            elif item:
-                ingredient_names.append(str(item))
-        searchable_text = " ".join(
-            [
-                str(recipe.get("name") or ""),
-                str(recipe.get("summary") or ""),
-                " ".join(ingredient_names),
-            ]
-        ).lower()
-        return any(keyword and keyword in searchable_text for keyword in blocked_keywords)
-
-    def _fallback_recipe_templates(self, health_tags: set[str]) -> list[dict[str, Any]]:
-        templates = [
-            {
-                "name": "清蒸鳕鱼配西兰花",
-                "summary": "高蛋白、低油盐，适合作为午餐或晚餐主菜。",
-                "reason": "鱼类和蔬菜搭配稳定，适合需要控制油脂和盐分的人群。",
-                "tags": ["高蛋白", "低油盐", "家常"],
-                "suitable_for": sorted(health_tags) or ["通用"],
-                "nutrition": {"calories": 260, "protein": 28, "fat": 9, "carbs": 12},
-                "source": "generated",
-            },
-            {
-                "name": "燕麦酸奶水果杯",
-                "summary": "适合早餐或加餐，饱腹感和纤维都更稳。",
-                "reason": "燕麦、水果和酸奶组合简单，适合需要更平稳能量释放的人群。",
-                "tags": ["早餐", "高纤维", "轻食"],
-                "suitable_for": sorted(health_tags) or ["通用"],
-                "nutrition": {"calories": 280, "protein": 12, "fat": 7, "carbs": 40},
-                "source": "generated",
-            },
-            {
-                "name": "鸡胸肉糙米饭便当",
-                "summary": "蛋白和主食结构清晰，适合日常稳态饮食。",
-                "reason": "鸡胸肉和糙米的组合便于控制总量，也方便做长期记录。",
-                "tags": ["均衡", "便当", "控量"],
-                "suitable_for": sorted(health_tags) or ["通用"],
-                "nutrition": {"calories": 430, "protein": 32, "fat": 11, "carbs": 48},
-                "source": "generated",
-            },
-            {
-                "name": "番茄豆腐蔬菜汤",
-                "summary": "清淡、补水、容易消化，适合作为晚餐配汤。",
-                "reason": "番茄和豆腐组合温和，适合需要控制重口味的人群。",
-                "tags": ["清淡", "汤品", "低负担"],
-                "suitable_for": sorted(health_tags) or ["通用"],
-                "nutrition": {"calories": 150, "protein": 11, "fat": 6, "carbs": 13},
-                "source": "generated",
-            },
-        ]
-        return templates[:4]
-
-    @staticmethod
-    def _strip_private_fields(item: dict[str, Any]) -> dict[str, Any]:
-        return {key: value for key, value in item.items() if not key.startswith("_")}
-
     @staticmethod
     def _build_image_data_url(image_base64: str | None) -> str | None:
         if not image_base64:
@@ -1129,10 +459,6 @@ class AIService:
         if image_payload.startswith("data:"):
             return image_payload
         return f"data:image/jpeg;base64,{image_payload}"
-
-    @staticmethod
-    def _normalize_recipe_name(value: Any) -> str:
-        return "".join(str(value or "").strip().lower().split())
 
     @staticmethod
     def _contains_latin(value: Any) -> bool:
@@ -1317,6 +643,7 @@ class AIService:
                 pool_kind="vision" if model_kind == "image" else "text",
                 max_tokens=max_tokens,
                 response_format_type=response_format_type,
+                single_attempt=not retry_on_rate_limit,
             )
 
         url = self._normalize_chat_completion_url(self.config.zhipu_base_url)
@@ -1436,6 +763,7 @@ class AIService:
             model=self.config.zhipu_vision_model,
             model_kind="image",
             max_tokens=1200,
+            retry_on_rate_limit=False,
         )
         result = {
             "items": self._normalize_recognition_items(data.get("items") or []),
@@ -1443,7 +771,6 @@ class AIService:
             "scene_summary": data.get("scene_summary"),
             "message": "已通过 AI 视觉模型完成识别，请在保存前确认份量。",
         }
-        result = self._with_yolo_verification(result, yolo_reference)
         return self._copy_ai_meta(result, data)
 
     def _analyze_with_zhipu(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1475,88 +802,6 @@ class AIService:
             response_format_type="json_object",
         )
         return self._copy_ai_meta(self._normalize_analysis_result(result, payload), result)
-
-    def _recommend_with_zhipu(self, payload: dict[str, Any]) -> dict[str, Any]:
-        ai_payload = self._build_ai_recommendation_payload(payload)
-        messages = build_recipe_recommendation_messages(self._prepare_for_json(ai_payload))
-        data = self._zhipu_chat_completion(
-            messages,
-            model=self.config.zhipu_text_model,
-            model_kind="text",
-            max_tokens=3200,
-            response_format_type="json_object",
-            retry_on_rate_limit=False,
-            timeout_seconds=RECOMMEND_AI_TIMEOUT_SECONDS,
-        )
-        candidates = ai_payload.get("recipes") or self._recommend_with_rules(payload)
-        by_name = self._build_recipe_candidate_lookup(ai_payload, candidates)
-        by_id = {
-            str(item.get("recipe_id") or item.get("id")): item
-            for item in candidates
-            if item.get("recipe_id") is not None or item.get("id") is not None
-        }
-        merged: list[dict[str, Any]] = []
-        for item in data.get("items") or []:
-            candidate = by_id.get(str(item.get("recipe_id"))) if item.get("recipe_id") is not None else None
-            candidate = candidate or by_name.get(self._normalize_recipe_name(item.get("name")), {})
-            merged.append({**candidate, **item})
-        return self._copy_ai_meta({"items": self._ensure_recommendation_source_mix(merged or candidates, payload)}, data)
-
-    def recommend_recipes(self, payload: dict[str, Any]) -> dict[str, Any]:
-        rule_items = self._recommend_with_rules(payload)
-        if not self._should_enhance_recommendation_with_ai(payload):
-            return {
-                "items": self._finalize_recipe_items(rule_items, payload),
-                "provider": "rules",
-                "message": "已使用本地规则快速推荐，可按需启用 AI 增强推荐理由。",
-            }
-
-        if self.config.ai_recipe_recommend_url:
-            headers = {"Content-Type": "application/json"}
-            if self.config.ai_recipe_recommend_key:
-                headers["Authorization"] = f"Bearer {self.config.ai_recipe_recommend_key}"
-            response = requests.post(
-                self.config.ai_recipe_recommend_url,
-                json=payload,
-                headers=headers,
-                timeout=RECOMMEND_AI_TIMEOUT_SECONDS,
-            )
-            response.raise_for_status()
-            data = response.json()
-            result = {
-                "items": self._finalize_recipe_items(data.get("items") or [], payload),
-                "provider": "remote",
-                "message": data.get("message"),
-            }
-            if isinstance(data, dict):
-                result["_meta_ai"] = self._build_ai_meta(
-                    provider="remote",
-                    model="remote-recommend",
-                    model_kind="text",
-                    usage=data.get("usage"),
-                )
-            return result
-
-        if self._ai_available("text"):
-            try:
-                ai_result = self._recommend_with_zhipu(payload)
-                return {
-                    "items": ai_result.get("items") or [],
-                    "provider": self._ai_provider(ai_result),
-                    "_meta_ai": ai_result.get("_meta_ai"),
-                }
-            except Exception as exc:  # pragma: no cover
-                return {
-                    "items": self._finalize_recipe_items(self._recommend_with_rules(payload), payload),
-                    "provider": "rules",
-                    "message": f"AI 推荐不可用，已切换为规则推荐: {exc}",
-                }
-
-        return {
-            "items": self._finalize_recipe_items(self._recommend_with_rules(payload), payload),
-            "provider": "rules",
-            "message": "未配置推荐服务，已使用本地规则推荐。",
-        }
 
     def _ai_available(self, pool_kind: str) -> bool:
         return self.ai_gateway.is_available(pool_kind)

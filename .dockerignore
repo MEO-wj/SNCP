@@ -25,3 +25,6 @@ deploy_packages
 releases
 logs
 tmp
+
+# 部署时按当前食谱和向量模型建立索引。
+ai_end/data/recipe_index.sqlite*

@@ -17,7 +17,7 @@ from PIL import Image
 
 from ai_end.services.dish_nutrition import estimate_by_model_class
 
-_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "full_uec69.pt"
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "full_uec69.pt"
 _CONF_THRESHOLD = 0.25
 _MAX_DETECTIONS = 5
 _lock = threading.Lock()
@@ -27,11 +27,11 @@ _model: Any | None = None
 def _load_model() -> Any:
     global _model
     if _model is None:
-        if not _MODEL_PATH.is_file():
-            raise FileNotFoundError(f"本地菜品模型不存在: {_MODEL_PATH}")
+        if not MODEL_PATH.is_file():
+            raise FileNotFoundError(f"本地菜品模型不存在: {MODEL_PATH}")
         from ultralytics import YOLO
 
-        _model = YOLO(str(_MODEL_PATH))
+        _model = YOLO(str(MODEL_PATH))
     return _model
 
 
@@ -74,7 +74,7 @@ def _build_item(class_id: int, confidence: float, bbox: list[float]) -> dict[str
         "confidence": round(float(confidence), 3),
         "weight_g": grams,
         "source": "local-yolo",
-        "nutrition": nutrition["per_100g"],
+        "nutrition": {k: v for k, v in nutrition["per_100g"].items() if k not in nutrition["incomplete"]},
         "matched": True,
         "bbox": _round_bbox(bbox),
         "notes": f"本地 69 类菜品模型识别；份量按标准配方默认 {grams:.0f}g，可点击重量调整" + ("；该菜品识别置信度较低" if low_confidence else ""),

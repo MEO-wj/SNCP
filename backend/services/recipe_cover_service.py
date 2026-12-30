@@ -47,8 +47,8 @@ def prepare_recipe_cover_payload(payload: dict[str, Any], public_base_url: str) 
         next_payload["cover_url"] = store_recipe_cover_data_url(cover_url, public_base_url)
     elif cover_url:
         next_payload["cover_url"] = cover_url
-    else:
-        next_payload.pop("cover_url", None)
+    elif "cover_url" in next_payload:
+        next_payload["cover_url"] = None
     return next_payload
 
 

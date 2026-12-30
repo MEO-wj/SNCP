@@ -15,12 +15,7 @@ from backend.repository.profile_repository import ProfileRepository
 from backend.repository.recipe_repository import RecipeRepository
 from backend.services.recommendation_agent import RecommendationAgent
 from backend.routes.auth import login_required
-from backend.services.cache_service import (
-    get_global_recipe_library_version,
-    get_recipe_recommend_cache,
-    get_user_state_version,
-    set_recipe_recommend_cache,
-)
+from backend.services.recommendation_workflow import recommend_page
 from backend.services.nutrition_service import (
     build_health_warnings,
     build_macro_ratio,
@@ -54,44 +49,6 @@ def _image_payload_or_400(data: dict):
     return (image_base64, image_url, hint_text), None, None
 
 
-def _coerce_bool_flag(value, *, default: bool) -> bool:
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    normalized = str(value).strip().lower()
-    if not normalized:
-        return default
-    return normalized in {"1", "true", "yes", "on"}
-
-
-def _normalize_recommend_request_payload(data: dict) -> dict:
-    normalized = dict(data)
-    normalized["ai_enhance"] = _coerce_bool_flag(data.get("ai_enhance"), default=True)
-    try:
-        recommendation_limit = int(data.get("recommendation_limit") or 16)
-    except (TypeError, ValueError):
-        recommendation_limit = 16
-    normalized["recommendation_limit"] = max(4, min(recommendation_limit, 16))
-    return normalized
-
-
-def _should_bypass_recommend_cache(cached_result, request_payload: dict) -> bool:
-    if not isinstance(cached_result, dict):
-        return False
-    if not _coerce_bool_flag(request_payload.get("ai_enhance"), default=True):
-        return False
-    return str(cached_result.get("provider") or "").strip().lower() == "rules"
-
-
-def _should_cache_recommend_result(result, request_payload: dict) -> bool:
-    if not _coerce_bool_flag(request_payload.get("ai_enhance"), default=True):
-        return True
-    if not isinstance(result, dict):
-        return True
-    return str(result.get("provider") or "").strip().lower() not in {"rules", "local"}
-
-
 def _public_base_url() -> str:
     return request.host_url.rstrip("/")
 
@@ -122,14 +79,6 @@ def _normalize_recipe_cover_item(item: dict) -> dict:
 
 def _normalize_recipe_cover_items(items: list[dict]) -> list[dict]:
     return [_normalize_recipe_cover_item(item) for item in items if isinstance(item, dict)]
-
-
-def _normalize_recommend_result(result: dict) -> dict:
-    normalized = dict(result)
-    for key in ("items", "recipes", "server_recipes"):
-        if isinstance(normalized.get(key), list):
-            normalized[key] = _normalize_recipe_cover_items(normalized[key])
-    return normalized
 
 
 def _extract_ai_meta(value):
@@ -194,13 +143,25 @@ def _log_ai_usage_if_available(result, *, endpoint: str, user_id) -> None:
 @login_required
 def recognize_food():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict) or any(
+        data.get(key) is not None and not isinstance(data[key], str)
+        for key in ("image_base64", "image_url", "hint_text")
+    ):
+        return jsonify({"error": "识图输入格式错误"}), 400
+    mode = data.get("mode", "initial")
+    if mode not in ("initial", "retry"):
+        return jsonify({"error": "识别模式无效"}), 400
+    if mode == "retry" and not (data.get("image_base64") or data.get("image_url")):
+        return jsonify({"error": "原图已失效，请重新上传图片"}), 400
     payload, error_response, status = _image_payload_or_400(data)
     if error_response is not None:
         return error_response, status
 
     image_base64, image_url, hint_text = payload
     try:
-        result = ai_service.recognize_foods(image_base64, image_url, hint_text)
+        result = ai_service.recognize_foods(image_base64, image_url, hint_text, mode=mode)
+        logger.info("trace=%s 识图路径=%s 复核原因=%s", request.environ.get("sncp.trace"),
+                    result.get("recognition_path"), result.get("review_reason"))
         _log_ai_usage_if_available(
             result,
             endpoint="/api/ai/recognize",
@@ -209,7 +170,7 @@ def recognize_food():
         return jsonify(_strip_private_fields(result)), 200
     except Exception as exc:  # pragma: no cover
         logger.exception("food recognition failed")
-        return jsonify({"error": f"识别失败: {exc}"}), 500
+        return jsonify({"error": "识别失败，请重新上传或手动添加食物。"}), 500
 
 
 @bp.route("/recipe-draft", methods=["POST"])
@@ -255,7 +216,7 @@ def analyze_nutrition():
         {
             "date": date.today().isoformat(),
             "items": items,
-            "profile": profile or {},
+            "profile": {"chronic_conditions": health_tags},
             "totals": totals,
             "macro_ratio": macro_ratio,
             "warnings": warnings,
@@ -280,100 +241,14 @@ def analyze_nutrition():
     )
 
 
-@bp.route("/recommend", methods=["POST"])
+@bp.post("/agent/recommend")
+@bp.post("/recommend")
 @login_required
 def recommend_recipes():
-    data = _normalize_recommend_request_payload(request.get_json(silent=True) or {})
-    user_id = get_request_user_id(request)
-    state_version = get_user_state_version(user_id) if user_id else 0
-    library_version = get_global_recipe_library_version()
-    recommend_version = state_version * 1000000 + library_version
-    cached_result = get_recipe_recommend_cache(user_id, recommend_version, data) if user_id else None
-    if cached_result is not None and not _should_bypass_recommend_cache(cached_result, data):
-        return jsonify(_strip_private_fields(_normalize_recommend_result(cached_result))), 200
-
-    profile = profile_repo.get_profile(user_id) if user_id else None
-    recent_meals = meal_repo.list_recent_meals(user_id, limit=12) if user_id else []
-    rules = rule_repo.list_rules()
-    server_recipes = _normalize_recipe_cover_items(
-        recipe_repo.list_recipes(
-            keyword=data.get("keyword"),
-            tag=data.get("tag"),
-            scope="server",
-        )
-    )
-    # LiteRec 按语义相似度重排候选，无 embedding 配置时自动退回离线向量。
-    if server_recipes:
-        query = recommendation_agent._build_query(
-            {
-                "keyword": data.get("keyword"),
-                "profile": profile or {},
-                "rules": rules,
-            }
-        )
-        ranked = recommendation_agent.index.search(
-            query,
-            server_recipes,
-            embed_fn=recommendation_agent._embed_fn(),
-            limit=len(server_recipes),
-        )
-        semantic_scores = {
-            str(item.get("recipe_id")): float(item.get("score") or 0.0)
-            for item in ranked
-            if isinstance(item, dict)
-        }
-        for recipe in server_recipes:
-            recipe["_literec_score"] = semantic_scores.get(str(recipe.get("id")), 0.0)
-        server_recipes.sort(key=lambda recipe: recipe.get("_literec_score", 0.0), reverse=True)
-    context = {
-        **data,
-        "library_only": True,
-        "prefer_external": False,
-        "allow_server_library": True,
-        "recommendation_limit": data.get("recommendation_limit") or 16,
-    }
-    result = ai_service.recommend_recipes(
-        {
-            "profile": profile or {},
-            "rules": rules,
-            "recipes": server_recipes,
-            "recent_meals": recent_meals,
-            "context": context,
-        }
-    )
-    result = {
-        **result,
-        "recipes": server_recipes,
-        "server_recipes": server_recipes,
-    }
-    _log_ai_usage_if_available(
-        result,
-        endpoint="/api/ai/recommend",
-        user_id=user_id,
-    )
-    public_result = _strip_private_fields(_normalize_recommend_result(result))
-    if user_id and _should_cache_recommend_result(result, data):
-        set_recipe_recommend_cache(user_id, recommend_version, data, public_result)
-    return jsonify(public_result), 200
-
-
-@bp.route("/agent/recommend", methods=["POST"])
-@login_required
-def agent_recommend_recipes():
-    """推荐 Agent 入口：本地 LiteRec 检索为主，条件满足时调用外部抓取工具。"""
     data = request.get_json(silent=True) or {}
-    user_id = get_request_user_id(request)
-    recipes = _normalize_recipe_cover_items(
-        recipe_repo.list_recipes(keyword=None, tag=None, scope="all")
-    )
-    payload = {
-        **data,
-        "profile": profile_repo.get_profile(user_id) if user_id else {},
-        "rules": rule_repo.list_rules(),
-        "recipes": recipes,
-        "recommendation_limit": data.get("recommendation_limit") or 8,
-    }
-    result = recommendation_agent.recommend(payload)
-    if isinstance(result.get("items"), list):
-        result["items"] = _normalize_recipe_cover_items(result["items"])
-    return jsonify(_strip_private_fields(result)), 200
+    if not isinstance(data, dict):
+        return jsonify(error="请求必须是对象"), 400
+    result = recommend_page(get_request_user_id(request), data, recommendation_agent,
+                            profile_repo, rule_repo, meal_repo)
+    rows = _normalize_recipe_cover_items(result.pop("rows"))
+    return jsonify(**result, provider="literec", items=rows)

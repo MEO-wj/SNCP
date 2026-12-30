@@ -145,14 +145,13 @@ def init_db() -> None:
             CHECK (source_type IN ('themealdb_api', 'html'))
         );
         """,
-        """
-        INSERT INTO recipe_sources (name, base_url, source_type, enabled, description) VALUES
-            ('TheMealDB', 'https://www.themealdb.com/api/json/v1/1', 'themealdb_api', true, '公开食谱 API，可作为英文食谱来源'),
-            ('下厨房', 'https://www.xiachufang.com', 'html', false, '中文家庭食谱站点，需配置页面解析规则后启用'),
-            ('美食杰', 'https://www.meishij.net', 'html', false, '中文家常菜谱站点，需配置页面解析规则后启用'),
-            ('心食谱', 'https://www.xinshipu.com', 'html', false, '中文食谱站点，需配置页面解析规则后启用')
-        ON CONFLICT (name) DO NOTHING;
-        """,
+        "ALTER TABLE recipe_sources DROP CONSTRAINT IF EXISTS recipe_sources_source_type_check",
+        """ALTER TABLE recipe_sources ADD CONSTRAINT recipe_sources_source_type_check
+           CHECK (source_type IN ('themealdb_api','html','cook1cook'))""",
+        """INSERT INTO recipe_sources (name, base_url, source_type, enabled, description)
+           VALUES ('Cook1Cook','https://cook1cook.com','cook1cook',false,'煮一煮，确认授权后启用')
+           ON CONFLICT (name) DO UPDATE SET source_type='cook1cook',base_url=EXCLUDED.base_url,enabled=false
+           WHERE recipe_sources.source_type <> 'cook1cook'""",
         """
         CREATE TABLE IF NOT EXISTS health_rules (
             id BIGSERIAL PRIMARY KEY,
@@ -364,6 +363,10 @@ def init_db() -> None:
         "ALTER TABLE app_update_settings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();",
     ]
 
+    from backend.repository.recommendation_repository import SCHEMA_SQL
+    from backend.services.cook1cook_service import SCHEMA_SQL as crawl_schema
+    statements.extend(SCHEMA_SQL)
+    statements.extend(crawl_schema)
     with get_connection() as conn, conn.cursor() as cur:
         for stmt in statements:
             cur.execute(stmt)

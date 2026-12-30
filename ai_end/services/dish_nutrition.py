@@ -25,7 +25,11 @@ with (_DATA_DIR / 'ingredients_nutrition.json').open(encoding='utf-8') as _f:
 with (_DATA_DIR / 'dish_model_map.json').open(encoding='utf-8') as _f:
     _MODEL_CLASS_TO_DISH: dict[str, str] = json.load(_f)
 
-# 食材 id -> 每百克营养素；sugar 为 null 的条目按 0 处理。
+# 对外保留估算值及缺失项标记，缺失的营养素不进入记餐及推荐。
+_INCOMPLETE = {
+    item["id"]: {key for key in NUTRIENTS if item["per_100g"].get(key) is None}
+    for item in _NUTRITION_DATA["ingredients"]
+}
 _INGREDIENT_NUTRITION: dict[str, dict[str, float]] = {
     item['id']: {name: float(item['per_100g'].get(name) or 0.0) for name in NUTRIENTS}
     for item in _NUTRITION_DATA['ingredients']
@@ -64,6 +68,7 @@ def estimate(dish_id: str, grams: float | None = None) -> dict[str, Any]:
 
     scale = eaten_g / serving_g
     return {
+        'incomplete': sorted(set().union(*(_INCOMPLETE[i["id"]] for i in recipe["ingredients"]))),
         'dish_id': dish_id,
         'name_zh': recipe['name_zh'],
         'confidence': recipe.get('confidence', 'unknown'),

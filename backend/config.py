@@ -16,6 +16,7 @@ class Config:
 
         # 默认值
         self.database_url: Optional[str] = None
+        self.cook1cook_sync_enabled: bool = False
         self.db_init_max_attempts: int = 30
         self.db_init_retry_delay_seconds: int = 2
         self.auth_access_token_ttl: timedelta = timedelta(days=7)
@@ -33,11 +34,8 @@ class Config:
         self.admin_refresh_token_ttl: timedelta = timedelta(hours=8)
         self.admin_allowed_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
         self.admin_cookie_secure: bool = False
-        self.redis_host: str = "localhost"
-        self.redis_port: int = 6379
-        self.redis_db: int = 0
-        self.redis_password: Optional[str] = None
         self.cors_allow_origins: list[str] = ["*"]
+        self.ratelimit_storage_uri = "memory://"
         self.rate_limit_per_day: Optional[int] = None
         self.rate_limit_per_hour: Optional[int] = None
         # AI（用于食物识别、营养分析、推荐）
@@ -45,8 +43,6 @@ class Config:
         self.ai_food_recognition_key: Optional[str] = None
         self.ai_nutrition_analysis_url: Optional[str] = None
         self.ai_nutrition_analysis_key: Optional[str] = None
-        self.ai_recipe_recommend_url: Optional[str] = None
-        self.ai_recipe_recommend_key: Optional[str] = None
         self.zhipu_api_key: Optional[str] = None
         self.zhipu_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
         self.zhipu_vision_model: str = "glm-4.6v"
@@ -67,8 +63,6 @@ class Config:
         self.yolo_food_half: bool = True
         self.yolo_food_require_reference: bool = False
         self.yolo_food_max_image_side: int = 1280
-        self.themealdb_base_url: str = "https://www.themealdb.com/api"
-        self.themealdb_api_key: str = "1"
         self.app_update_latest_version: Optional[str] = None
         self.app_update_latest_build: int = 0
         self.app_update_min_supported_build: int = 0
@@ -112,6 +106,7 @@ class Config:
     def _override_with_environment(self) -> None:
         keys = [
             "DATABASE_URL",
+            "COOK1COOK_SYNC_ENABLED",
             "DB_INIT_MAX_ATTEMPTS",
             "DB_INIT_RETRY_DELAY_SECONDS",
             "AUTH_ACCESS_TOKEN_TTL",
@@ -128,19 +123,14 @@ class Config:
             "ADMIN_PHONE",
             "ADMIN_DISPLAY_NAME",
             "ADMIN_PASSWORD",
-            "REDIS_HOST",
-            "REDIS_PORT",
-            "REDIS_DB",
-            "REDIS_PASSWORD",
             "CORS_ALLOW_ORIGINS",
+            "RATELIMIT_STORAGE_URI",
             "RATE_LIMIT_PER_DAY",
             "RATE_LIMIT_PER_HOUR",
             "AI_FOOD_RECOGNITION_URL",
             "AI_FOOD_RECOGNITION_KEY",
             "AI_NUTRITION_ANALYSIS_URL",
             "AI_NUTRITION_ANALYSIS_KEY",
-            "AI_RECIPE_RECOMMEND_URL",
-            "AI_RECIPE_RECOMMEND_KEY",
             "ZHIPU_API_KEY",
             "ZHIPU_BASE_URL",
             "ZHIPU_VISION_MODEL",
@@ -160,8 +150,6 @@ class Config:
             "YOLO_FOOD_HALF",
             "YOLO_FOOD_REQUIRE_REFERENCE",
             "YOLO_FOOD_MAX_IMAGE_SIDE",
-            "THEMEALDB_BASE_URL",
-            "THEMEALDB_API_KEY",
             "APP_UPDATE_LATEST_VERSION",
             "APP_UPDATE_LATEST_BUILD",
             "APP_UPDATE_MIN_SUPPORTED_BUILD",
@@ -183,6 +171,8 @@ class Config:
         value = raw_value.strip()
         if key == "DATABASE_URL":
             self.database_url = value or None
+        elif key == "COOK1COOK_SYNC_ENABLED":
+            self.cook1cook_sync_enabled = self._parse_bool(value, fallback=False)
         elif key == "DB_INIT_MAX_ATTEMPTS":
             try:
                 attempts = int(value)
@@ -226,22 +216,10 @@ class Config:
             self.admin_display_name = value or self.admin_display_name
         elif key == "ADMIN_PASSWORD":
             self.admin_password = value or self.admin_password
-        elif key == "REDIS_HOST":
-            self.redis_host = value
-        elif key == "REDIS_PORT":
-            try:
-                self.redis_port = int(value)
-            except ValueError:
-                pass
-        elif key == "REDIS_DB":
-            try:
-                self.redis_db = int(value)
-            except ValueError:
-                pass
-        elif key == "REDIS_PASSWORD":
-            self.redis_password = value or None
         elif key == "CORS_ALLOW_ORIGINS":
             self.cors_allow_origins = [part.strip() for part in value.split(",") if part.strip()]
+        elif key == "RATELIMIT_STORAGE_URI":
+            self.ratelimit_storage_uri = value or "memory://"
         elif key == "RATE_LIMIT_PER_DAY":
             try:
                 limit = int(value)
@@ -262,10 +240,6 @@ class Config:
             self.ai_nutrition_analysis_url = value or None
         elif key == "AI_NUTRITION_ANALYSIS_KEY":
             self.ai_nutrition_analysis_key = value or None
-        elif key == "AI_RECIPE_RECOMMEND_URL":
-            self.ai_recipe_recommend_url = value or None
-        elif key == "AI_RECIPE_RECOMMEND_KEY":
-            self.ai_recipe_recommend_key = value or None
         elif key == "ZHIPU_API_KEY":
             self.zhipu_api_key = value or None
         elif key == "ZHIPU_BASE_URL":
@@ -305,10 +279,6 @@ class Config:
             self.yolo_food_require_reference = self._parse_bool(value, fallback=self.yolo_food_require_reference)
         elif key == "YOLO_FOOD_MAX_IMAGE_SIDE":
             self.yolo_food_max_image_side = self._parse_int(value, fallback=self.yolo_food_max_image_side, minimum=320)
-        elif key == "THEMEALDB_BASE_URL":
-            self.themealdb_base_url = value or self.themealdb_base_url
-        elif key == "THEMEALDB_API_KEY":
-            self.themealdb_api_key = value or self.themealdb_api_key
         elif key == "APP_UPDATE_LATEST_VERSION":
             self.app_update_latest_version = value or None
         elif key == "APP_UPDATE_LATEST_BUILD":

@@ -12,7 +12,7 @@ from backend.utils.timezone_context import local_date_span_to_utc_range, local_d
 class AdminDashboardRepository:
     def log_ai_usage(
         self,
-        user_id: UUID,
+        user_id: UUID | None,
         *,
         endpoint: str,
         provider: str,

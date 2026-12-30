@@ -29,7 +29,7 @@ class MealRepository:
             cur.execute(
                 """
                 SELECT m.id AS meal_id, m.meal_type, m.eaten_at, m.note,
-                       i.food_name, i.food_category, i.weight_g, i.source, i.nutrition
+                       i.food_id, i.food_name, i.food_category, i.weight_g, i.source, i.nutrition
                 FROM meals m JOIN meal_items i ON i.meal_id = m.id
                 WHERE m.user_id = %s AND m.eaten_at >= %s AND m.eaten_at < %s
                 ORDER BY m.eaten_at ASC, m.id ASC, i.id ASC
@@ -93,11 +93,12 @@ class MealRepository:
                     cur.execute(
                         """
                         INSERT INTO meal_items (
-                            meal_id, food_name, food_category, weight_g, source, nutrition
-                        ) VALUES (%s, %s, %s, %s, %s, %s)
+                            meal_id, food_id, food_name, food_category, weight_g, source, nutrition
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                         """,
                         (
                             meal_id,
+                            item.get("food_id"),
                             item.get("food_name"),
                             item.get("food_category"),
                             item.get("weight_g"),
@@ -129,7 +130,7 @@ class MealRepository:
             meal_ids = [row["id"] for row in meals]
             cur.execute(
                 """
-                SELECT id, meal_id, food_name, food_category, weight_g, source, nutrition, created_at
+                SELECT id, meal_id, food_id, food_name, food_category, weight_g, source, nutrition, created_at
                 FROM meal_items
                 WHERE meal_id = ANY(%s)
                 ORDER BY id ASC

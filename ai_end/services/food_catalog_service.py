@@ -84,47 +84,41 @@ def build_catalog_meal_item(
     }
 
 
+# 先匹配完整名称，避免“糙米饭”同时命中“米饭”。
+_FOOD_NAMES = {
+    name.lower(): entry
+    for entry in FOOD_CATALOG
+    for name in [entry["name"], entry["id"], *entry.get("aliases", [])]
+}
+def exact_food_id(name: str) -> str | None:
+    """仅在完整名称或登记别名匹配时关联食材，避免模糊命中改变过敏判断。"""
+    return _FOOD_NAMES.get(name.strip().lower(), {}).get("id")
+
+
+_FOOD_PATTERN = re.compile("|".join(re.escape(name) for name in sorted(_FOOD_NAMES, key=len, reverse=True)), re.I)
+_GRAMS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:克|g)", re.I)
+_COUNT = re.compile(r"(\d+|[半一二两三四五六七八九十])\s*(?:个|颗|碗|份)")
+_NUMBERS = dict(zip("半一二两三四五六七八九十", (0.5, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
+
+
 def build_local_hint_matches(hint_text: str | None) -> list[dict[str, Any]]:
-    normalized_hint = normalize_food_text(hint_text)
-    if not normalized_hint:
-        return []
-
-    matches: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-
-    for entry in FOOD_CATALOG:
-        if entry["id"] in seen_ids:
-            continue
-        aliases = _entry_aliases(entry)
-        if any(alias and alias in normalized_hint for alias in aliases):
-            matches.append(
-                build_catalog_meal_item(
-                    entry,
-                    confidence=0.56,
-                    source="local-hint",
-                    display_name=entry["name"],
-                    notes="通过提示词匹配得到，建议识别后手动确认份量。",
-                )
-            )
-            seen_ids.add(entry["id"])
-
-    if matches:
-        return matches
-
-    for raw_token in re.split(r"[\s,，、;；]+", hint_text or ""):
-        entry = match_food_entry(raw_token)
-        if entry and entry["id"] not in seen_ids:
-            matches.append(
-                build_catalog_meal_item(
-                    entry,
-                    confidence=0.42,
-                    source="local-fuzzy",
-                    display_name=raw_token.strip() or entry["name"],
-                    notes="通过模糊匹配得到，建议手动核对。",
-                )
-            )
-            seen_ids.add(entry["id"])
-
+    """按分句提取食物，明确克重优先，碗、份等按目录默认值估算。"""
+    matches = []
+    for phrase in re.split(r"[,，、;；。\n和及加]+", hint_text or ""):
+        foods = list(_FOOD_PATTERN.finditer(phrase))
+        for food in foods:
+            entry = _FOOD_NAMES[food.group().lower()]
+            weight = float(entry["default_weight_g"])
+            if len(foods) == 1:
+                grams = _GRAMS.search(phrase)
+                count = _COUNT.search(phrase)
+                if grams:
+                    weight = float(grams[1])
+                elif count:
+                    unit_count = count[1]
+                    weight *= int(unit_count) if unit_count.isdigit() else _NUMBERS[unit_count]
+            if weight > 0:
+                matches.append(build_catalog_meal_item(entry, weight_g=weight, source="local-hint"))
     return matches
 
 

@@ -15,10 +15,13 @@ from backend.repository.recipe_repository import RecipeRepository
 from backend.repository.recipe_source_repository import RecipeSourceRepository
 from backend.repository.user_repository import NotFoundError, UserRepository
 from backend.routes.auth import admin_required, webmaster_required
+from backend.services.admin_auth_service import ADMIN_AUDIENCE
+from backend.services.cache_service import bump_global_recipe_library_version
 from backend.services.app_update_service import AppUpdateService
 from backend.services.ai_channel_service import AiChannelService
 from backend.services.ai_gateway_service import AiGatewayService
 from backend.services.recommendation_agent import RecommendationAgent
+from backend.services import cook1cook_service, cook1cook_tools
 from backend.utils.origin_guard import check_admin_origin
 from backend.utils.request_context import get_request_user_id
 from backend.utils.timezone_context import resolve_request_tzinfo
@@ -33,7 +36,7 @@ app_update_service = AppUpdateService(config, AppUpdateRepository())
 ai_channel_service = AiChannelService(config)
 recipe_source_repo = RecipeSourceRepository()
 recipe_repo = RecipeRepository()
-recommendation_agent = RecommendationAgent(recipe_repo=recipe_repo, source_repo=recipe_source_repo)
+recommendation_agent = RecommendationAgent(recipe_repo=recipe_repo)
 
 
 def _user_role_labels(roles: list[str] | None) -> list[str]:
@@ -450,65 +453,53 @@ def list_recipe_sources():
     return jsonify({"sources": recipe_source_repo.list_sources()}), 200
 
 
-@bp.route("/recipe_sources", methods=["POST"])
-@admin_required
-def create_recipe_source():
-    check_admin_origin(config)
-    try:
-        source = recipe_source_repo.create_source(request.get_json(silent=True) or {}, get_request_user_id(request))
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"source": source}), 201
-
-
-@bp.route("/recipe_sources/<int:source_id>", methods=["PATCH"])
+@bp.patch("/recipe_sources/<int:source_id>")
 @admin_required
 def update_recipe_source(source_id: int):
     check_admin_origin(config)
+    if request.auth_claims.get("aud") != ADMIN_AUDIENCE:
+        return jsonify(error="请使用管理后台会话"), 403
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or set(payload) != {"enabled"} or type(payload["enabled"]) is not bool:
+        return jsonify(error="固定来源只允许切换启用状态"), 400
+    source = recipe_source_repo.set_enabled(source_id, payload["enabled"])
+    if not source:
+        return jsonify(error="来源不存在"), 404
+    return jsonify(source=source)
+
+
+@bp.route("/recipe_sources/cook1cook/backfill", methods=["POST"], defaults={"operation": "cook1cook_backfill"})
+@bp.route("/recipe_sources/cook1cook/today", methods=["POST"], defaults={"operation": "cook1cook_update_today"})
+@bp.route("/recipe_sources/cook1cook/agent", methods=["POST"], defaults={"operation": "agent"})
+@admin_required
+def cook1cook_submit(operation: str):
+    check_admin_origin(config)
+    if request.auth_claims.get("aud") != ADMIN_AUDIENCE:
+        return jsonify(error="请使用管理后台会话"), 403
+    payload = request.get_json(silent=True) if request.data else {}
     try:
-        source = recipe_source_repo.update_source(source_id, request.get_json(silent=True) or {})
+        if operation == "agent":
+            if not isinstance(payload, dict) or set(payload) != {"message"}:
+                raise ValueError("请仅提供管理指令 message")
+            result = cook1cook_tools.assistant(payload["message"], AiGatewayService(config))
+        else:
+            result = cook1cook_tools.dispatch(operation, payload)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-    if not source:
-        return jsonify({"error": "来源不存在"}), 404
-    return jsonify({"source": source}), 200
+    except RuntimeError:
+        return jsonify({"error": "文字模型或工具路由不可用"}), 503
+    return jsonify(result), 202 if result["status"] in ("queued", "running") else 200
 
 
-@bp.route("/recipe_sources/<int:source_id>", methods=["DELETE"])
+@bp.route("/recipe_sources/cook1cook/jobs/<int:job_id>", methods=["GET"])
 @admin_required
-def delete_recipe_source(source_id: int):
-    check_admin_origin(config)
-    if not recipe_source_repo.delete_source(source_id):
-        return jsonify({"error": "来源不存在"}), 404
-    return jsonify({"deleted": True}), 200
-
-
-@bp.route("/recipe_sources/<int:source_id>/crawl", methods=["POST"])
-@admin_required
-def crawl_recipe_source(source_id: int):
-    check_admin_origin(config)
-    data = request.get_json(silent=True) or {}
-    try:
-        keyword = str(data.get("keyword") or "").strip() or None
-        limit = max(1, min(int(data.get("limit") or 5), 10))
-        result = recommendation_agent.crawl_sources([source_id], keyword=keyword, limit=limit)
-    except Exception as exc:
-        return jsonify({"error": f"抓取失败: {exc}"}), 500
-    return jsonify(result), 200
-
-
-@bp.route("/recipe_sources/crawl_all", methods=["POST"])
-@admin_required
-def crawl_all_recipe_sources():
-    check_admin_origin(config)
-    data = request.get_json(silent=True) or {}
-    try:
-        keyword = str(data.get("keyword") or "").strip() or None
-        limit = max(1, min(int(data.get("limit") or 5), 10))
-        result = recommendation_agent.crawl_sources(None, keyword=keyword, limit=limit)
-    except Exception as exc:
-        return jsonify({"error": f"抓取失败: {exc}"}), 500
-    return jsonify(result), 200
+def cook1cook_job(job_id: int):
+    if request.auth_claims.get("aud") != ADMIN_AUDIENCE:
+        return jsonify(error="请使用管理后台会话"), 403
+    job = cook1cook_service.get_job(job_id)
+    if not job:
+        return jsonify({"error": "采集任务不存在"}), 404
+    return jsonify(job), 200
 
 
 @bp.route("/recipes/reindex", methods=["POST"])
@@ -516,5 +507,6 @@ def crawl_all_recipe_sources():
 def reindex_recipe_embeddings():
     check_admin_origin(config)
     recipes = recipe_repo.list_recipes(scope="server")
-    count = recommendation_agent.index.sync(recipes, recommendation_agent._embed_fn())
+    count = recommendation_agent.reindex(recipes)
+    bump_global_recipe_library_version()
     return jsonify({"indexed": count}), 200
