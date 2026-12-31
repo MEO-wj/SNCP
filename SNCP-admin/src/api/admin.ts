@@ -13,6 +13,7 @@ import type {
   RecipesResponse,
   RecipeSource,
   RecipeCrawlResult,
+  RecipeReview,
   RoleChangeResponse,
   SaveAppUpdatePayload,
   UserDetailResponse,
@@ -135,8 +136,24 @@ export function submitCook1Cook(operation: 'today' | 'backfill' | 'agent', body:
   return apiRequest<RecipeCrawlResult>(`${cook1cookPath}/${operation}`, { method: 'POST', body });
 }
 
-export function getCook1CookJob(id: number) {
+export function getCook1CookJob(id: number | 'latest') {
   return apiRequest<RecipeCrawlResult>(`${cook1cookPath}/jobs/${id}`);
+}
+
+export function controlCook1CookJob(id: number, action: 'pause' | 'resume' | 'stop') {
+  return apiRequest<RecipeCrawlResult>(`${cook1cookPath}/jobs/${id}`, { method: 'POST', body: { action } });
+}
+
+export function fetchRecipeReviews(offset: number, limit: number) {
+  return apiRequest<{ items: RecipeReview[]; total: number }>(`${cook1cookPath}/reviews?offset=${offset}&limit=${limit}`);
+}
+
+export function updateRecipeReview(id: number, payload: RecipePayload) {
+  return apiRequest<{ recipe: RecipeReview }>(`${cook1cookPath}/reviews/${id}`, { method: 'PATCH', body: payload });
+}
+
+export function decideRecipeReviews(body: { action: 'approve' | 'reject'; ids: number[] }) {
+  return apiRequest<{ count: number }>(`${cook1cookPath}/reviews`, { method: 'POST', body });
 }
 
 // ---------- 应用更新 ----------

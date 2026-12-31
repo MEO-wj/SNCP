@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 
 from backend.data.default_recipes import DEFAULT_RECIPES
 from backend.db import db_session
+from backend.services.recipe_cover_service import UPLOAD_PATH
 
 RecipeScope = Literal["all", "server"]
 
@@ -77,12 +78,14 @@ class RecipeRepository:
             cur.execute(query, [*values.values(), features, source_id is None, recipe_id])
         return self._normalize_recipe_row(cur.fetchone())
 
-    def upsert_crawled_recipe(self, source_id: int, payload: dict[str, Any]) -> tuple[dict | None, bool]:
-        """按外部编号同步，人工修改、跨源同名和缺失编号须进入待确认队列。"""
+    def approve_crawled_recipe(self, conn, source_id: int, payload: dict[str, Any]) -> tuple[dict | None, bool]:
+        """与审批状态共用事务，避免批量审批时部分发布或并发覆盖人工修改。"""
         external_id = str(payload.get("external_id") or "").strip()
         if not external_id or not payload.get("name"):
             return None, False
-        with db_session() as conn, conn.cursor() as cur:
+        if not (payload.get("cover_url") or "").startswith(UPLOAD_PATH) or not (payload.get("summary") or "").strip():
+            raise ValueError("采集食谱缺少本地封面或简介")
+        with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{source_id}/{external_id}",))
             cur.execute("SELECT * FROM recipes WHERE source_site_id=%s AND external_id=%s FOR UPDATE",
                         (source_id, external_id))
@@ -97,7 +100,6 @@ class RecipeRepository:
             row = self._write(cur, payload, recipe_id, source_id)
             cur.execute("UPDATE recipes SET imported_at=now() WHERE id=%s", (row["id"],))
             cur.execute("UPDATE recipe_library_state SET version=version+1")
-            conn.commit()
             return row, not existing
 
     def delete_recipe(self, recipe_id: int) -> bool:

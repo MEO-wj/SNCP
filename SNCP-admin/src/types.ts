@@ -216,8 +216,18 @@ export type RecipeSource = {
   updated_at?: string | null;
 };
 
+export type RecipeReview = Omit<Recipe, 'id'> & {
+  review_id: number;
+  submitted_at: string;
+};
+
 export type RecipeCrawlResult = {
-  status: 'queued' | 'running' | 'disabled' | 'clarify' | 'completed' | 'partial' | 'failed';
+  goal?: number;
+  collected?: number;
+  failed?: number;
+  instruction?: string;
+  checked?: number;
+  status: 'queued' | 'running' | 'paused' | 'stopped' | 'disabled' | 'clarify' | 'completed' | 'partial' | 'failed';
   job_id?: number;
   date?: string;
   message?: string;

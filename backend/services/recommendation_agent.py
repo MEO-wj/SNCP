@@ -11,7 +11,9 @@ from typing import Any
 from ai_end.data.food_catalog import FOOD_CATALOG
 from ai_end.services.food_catalog_service import exact_food_id
 from ai_end.services.literec_service import RecipeVectorIndex, build_recipe_doc, terms
+from ai_end.services.recipe_search import normalize_term
 from backend.repository.recipe_repository import RecipeRepository
+from backend.services.recipe_intent import plan_search
 from backend.services.ai_gateway_service import AiGatewayService
 
 logger = logging.getLogger(__name__)
@@ -106,6 +108,10 @@ def _indexable(recipe: dict) -> bool:
     return not _PLACEHOLDER.search(" ".join(fields))
 
 
+def excluded_phrases(keyword):
+    return "，".join(match[0] for match in _NEGATIVE.finditer(keyword))
+
+
 def _exclusions(payload: dict, profile: dict) -> set[str]:
     conditions = set(terms(profile.get("chronic_conditions")))
     excluded = [food.removesuffix("过敏") for food in terms(profile.get("allergies"))]
@@ -173,10 +179,28 @@ def _eligible(payload: dict, recipes: dict[int, dict], state: dict, exclusions: 
     return candidates
 
 
+def _behavior_weights(payload: dict, recipes: dict[int, dict]) -> dict[int, float]:
+    """点击按最近一次访问时间衰减，累计次数封顶。收藏持续有效。"""
+    weights = Counter()
+    counts = payload.get("click_counts") or {}
+    times = payload.get("click_times") or {}
+    now = payload.get("as_of", 0)
+    for rid in payload.get("clicks") or []:
+        if rid in recipes:
+            age = max(0, now - times.get(rid, now)) / 86400
+            frequency = 1 + math.log2(min(4, max(1, counts.get(rid, 1))))
+            weights[rid] = frequency * 2 ** (-age / 7)
+    for rid in payload.get("favorites") or []:
+        if rid in recipes:
+            weights[rid] += 4
+    return dict(weights)
+
+
 def _interest(payload: dict, recipes: dict[int, dict], meals: list[dict]) -> tuple[str, Counter]:
     """单餐同一特征只统计一次。只取食物与偏好字段，不使用备注、慢病或身份。"""
     profile = payload.get("profile") or {}
     prefs = [v for v in terms(profile.get("taste_preferences")) if not _NEGATIVE.search(v)]
+    prefs.extend(terms(payload.get("search_preferences")))
     frequencies: Counter = Counter()
     ingredients: Counter = Counter()
     categories: Counter = Counter()
@@ -197,15 +221,11 @@ def _interest(payload: dict, recipes: dict[int, dict], meals: list[dict]) -> tup
         if days < 7:
             repeats.update(names)
 
-    def behavior(key: str) -> list[str]:
-        return [recipes[rid]["name"] for rid in payload.get(key) or [] if rid in recipes][:6]
-
     fields = [
         ("偏好", prefs), ("常吃", [n for n, _ in frequencies.most_common(8)]),
         ("常见食材", [n for n, _ in ingredients.most_common(6)]),
         ("常见类别", [n for n, _ in categories.most_common(4)]),
         ("做法为", [m for m, _ in methods.most_common(4)]),
-        ("收藏", behavior("favorites")), ("浏览", behavior("clicks")),
     ]
     text = "".join(label + "、".join(values) + "。" for label, values in fields if values)
     return text, repeats
@@ -266,6 +286,10 @@ class RecommendationAgent:
         safe = _eligible(payload, live, state)
         return [rid for rid in recipe_ids if rid in safe]
 
+    def search_plan(self, keyword, recipes):
+        positive = _NEGATIVE.sub(" ", keyword).strip(" ，,。；;")
+        return plan_search(positive, recipes, self.gateway) if positive else {}
+
     def recommend(self, payload: dict[str, Any]) -> dict[str, Any]:
         rows = payload.get("recipes")
         if rows is None:
@@ -279,17 +303,24 @@ class RecommendationAgent:
 
         raw = str(payload.get("keyword") or "").strip()
         keyword = _NEGATIVE.sub(" ", raw).strip(" ，,。；;")
+        plan = payload.get("search_plan") or {}
+        exact = plan.get("tool") == "exact"
+        if plan.get("terms"):
+            keyword = " ".join(plan["terms"])
         similar_id = payload.get("similar_recipe_id")
         reference = build_recipe_doc(recipes[similar_id]) if similar_id in recipes else ""
         query = keyword or reference or interest
-        docs = {rid: build_recipe_doc(row) for rid, row in recipes.items() if _indexable(row)} if query else {}
+        search = bool(raw or payload.get("tag") or similar_id is not None)
+        weights = {} if search else _behavior_weights(payload, recipes)
+        docs = {rid: build_recipe_doc(row) for rid, row in recipes.items()
+                if _indexable(row)} if not exact and (query or weights) else {}
         scores, degraded, cutoff = {}, False, _LOCAL_CUTOFF
         vector_mode = "none"
         if docs:
             try:
                 embed, model = self._encoder()
                 cutoff = _REMOTE_CUTOFF if embed else _LOCAL_CUTOFF
-                scores = self.index.similarities(query, docs, embed, model=model)
+                scores = self.index.similarities(query, docs, embed, model=model, weights=weights)
                 vector_mode = "embedding" if embed else "local"
             except Exception:
                 # 故障时仍执行词面匹配、营养排序和硬过滤，不以故障为由启动采集。
@@ -308,42 +339,66 @@ class RecommendationAgent:
         ranked = []
         reasons = {}
         keywords = [_clean(t) for t in re.split(r"[，、,。;；\s]+", keyword) if t]
-        favorites, clicks = set(payload.get("favorites") or []), set(payload.get("clicks") or [])
-        cold_start = not (raw or payload.get("tag") or similar_id is not None or meals
-                          or interest or dislikes or favorites or clicks)
-        for rid, values in eligible.items():
+        cold_start = not (search or meals or interest or dislikes or weights)
+        gains = {rid: _nutrition_rank(state, values) for rid, values in eligible.items()} if not cold_start else {}
+        best_gain = max((gain for gain, _ in gains.values()), default=0)
+        for rid in eligible:
             if cold_start:
                 reasons[str(rid)] = "默认推荐"
                 continue
             recipe = recipes[rid]
             similarity = scores.get(rid, 0.0)
-            if keyword:
+            if exact:
+                names = [recipe["name"], *terms(recipe.get("aliases"))]
+                titles = [normalize_term(name) for name in names]
+                ingredients = [normalize_term(name) for name in _ingredient_names(recipe)]
+                if any(word in titles for word in keywords):
+                    similarity = 3
+                elif any(word in name for name in titles for word in keywords):
+                    similarity = 2
+                elif any(word in item for item in ingredients for word in keywords):
+                    similarity = 1
+                else:
+                    continue
+            elif keyword:
                 searchable = _clean(docs[rid] + "、".join(terms(recipe.get("tags"))))
                 literal = all(token in searchable for token in keywords)
+                if plan and keywords:
+                    matches = sum(word in searchable for word in keywords)
+                    similarity += matches / len(keywords)
                 if not literal and (similarity < cutoff or (cutoff == _LOCAL_CUTOFF and len(keyword) < 2)):
                     continue
                 if literal:
                     similarity += 1
             elif reference and similarity < cutoff:
                 continue
-            elif not reference:
-                similarity += 0.1 if rid in favorites else 0.025 if rid in clicks else 0.0
+            elif not search:
+                # 余弦相似度映射到 [0,1]，少量直接行为分保留同一道菜的偏好。
+                similarity = (1 + similarity) / 2
+                if weights:
+                    similarity = 0.9 * similarity + 0.1 * min(1, weights.get(rid, 0) / 4)
                 if dislikes:
                     description = _clean(docs.get(rid) or build_recipe_doc(recipe))
                     if any(word and word in description for word in dislikes):
-                        similarity -= 1
-            nutrition, reason = _nutrition_rank(state, values)
+                        similarity = 0
+            nutrition, reason = gains[rid]
             reasons[str(rid)] = reason or (
-                "符合本次检索" if raw or reference else "参考饮食偏好" if similarity > 0 else "食谱库候选"
+                "符合本次检索" if search else "参考饮食偏好" if scores or rid in weights else "食谱库候选"
             )
-            ranked.append((-nutrition, -similarity, repeats[recipe["name"]], rid))
+            # 搜索保留独立意图。缺少可靠营养分时仅按兴趣排序。
+            score = similarity if plan or not search else nutrition
+            if not search and best_gain:
+                score = 0.7 * nutrition / best_gain + 0.3 * similarity
+            ranked.append((-score, -nutrition, -similarity, repeats[recipe["name"]], rid))
 
         # 仓库已按内置食谱配置顺序和数据库更新时间合并，冷启动保留该顺序。
         ids = list(eligible) if cold_start else [row[-1] for row in sorted(ranked)]
         shortage = bool(profile) and not degraded and len(ids) < 4 and (similar_id is None or bool(reference))
+        if plan.get("terms"):
+            shortage = not degraded and len(ids) < 4
         return {
             "recipe_ids": ids, "reasons": reasons, "nutrition": state,
-            "matching": {"cold_start": cold_start, "library_total": len(recipes), "eligible_total": len(eligible),
+            "matching": {"tool": plan.get("tool"), "cold_start": cold_start, "library_total": len(recipes), "eligible_total": len(eligible),
                          "exclusions": dict(exclusions), "vector_mode": vector_mode,
                          "vector_total": len(scores)},
             "shortage": shortage, "degraded": degraded,

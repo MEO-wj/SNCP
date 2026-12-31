@@ -1,4 +1,4 @@
-"""仅从获准的 Cook1Cook 公开站点地图与食谱详情采集，保留原始字段。"""
+"""仅访问 Cook1Cook 的公开目录、分类和食谱详情，保留原始字段。"""
 
 from __future__ import annotations
 
@@ -16,6 +16,10 @@ SITE = "https://cook1cook.com"
 HONG_KONG = timezone(timedelta(hours=8))
 RECIPE_URL = re.compile(r"https://cook1cook\.com/(?:[a-z]{2,3}(?:-[a-z]{2})?/)?recipe/([0-9]+)/?", re.I)
 MAP_URL = re.compile(r"https://cook1cook\.com/sitemaps/recipes-[0-9]+\.xml")
+CATEGORIES = SITE + "/zh-hk/category"
+CATEGORY_API = SITE + "/api/web/v1/categories/recipes"
+CATEGORY_URL = re.compile(re.escape(CATEGORY_API) + r"\?ids=[0-9]{1,6}&page=[1-9][0-9]{0,4}&limit=12&sortBy=latest")
+GOAL_URL = re.compile(re.escape(SITE) + r"/zh-hk/goal/[a-z0-9-]{1,32}")
 
 
 def published_at(item: dict) -> datetime:
@@ -36,7 +40,9 @@ class RecipeCrawlerService:
             parsed = urlsplit(url)
             if parsed.scheme != "https" or parsed.netloc not in {"img.cook1cook.com", "cook1cook.com"}:
                 raise ValueError("封面地址不属于 Cook1Cook")
-        elif url != SITE + "/sitemap.xml" and not (MAP_URL.fullmatch(url) or RECIPE_URL.fullmatch(url)):
+        elif url not in (SITE + "/sitemap.xml", CATEGORIES) and not any(
+            pattern.fullmatch(url) for pattern in (MAP_URL, RECIPE_URL, CATEGORY_URL, GOAL_URL)
+        ):
             raise ValueError("非 Cook1Cook 食谱地址")
         time.sleep(max(0.0, self.last_request + 1 - time.monotonic()))
         self.last_request = time.monotonic()
@@ -55,6 +61,28 @@ class RecipeCrawlerService:
 
     def cover(self, url: str) -> bytes:
         return self._read(url, cover=True)
+
+    def categories(self):
+        # 分类页公开的目录树包含子类编号，直接读取可避免把用户原话发给站点。
+        html = self._read(CATEGORIES).decode().replace(r'\"', '"')
+        entries = re.findall(r'"id":"([0-9]{1,6})","name":"([^"]{1,60})","parentId":', html)
+        if not entries:
+            raise ValueError("来源未返回可用的分类目录")
+        return entries
+
+    def category_page(self, category, page):
+        url = f"{CATEGORY_API}?ids={category}&page={page}&limit=12&sortBy=latest"
+        data = json.loads(self._read(url))
+        if not isinstance(data.get("recipes"), list):
+            raise ValueError("来源未返回分类食谱")
+        return data["recipes"], int(data["total"])
+
+    def goal_recipes(self, slug):
+        html = self._read(f"{SITE}/zh-hk/goal/{slug}").decode()
+        for link in BeautifulSoup(html, "html.parser").select("a[href]"):
+            match = re.fullmatch(r"/zh-hk/recipe/([0-9]+)", link["href"])
+            if match:
+                yield match[1], link.get_text(strip=True)
 
     def _entries(self, url: str, tag: str):
         raw = self._read(url)
