@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import math
+import random
 import re
 from collections import Counter
 from typing import Any
@@ -29,6 +30,135 @@ _PLACEHOLDER = re.compile(r"未命名食谱|食材\s*\d+|外部食材|其他食�
 # 离线字符重叠和在线语义相似度的分布不同。无关候选不靠排序名次补足。
 _LOCAL_CUTOFF = 0.25
 _REMOTE_CUTOFF = 0.55
+RECOMMEND_BATCH_SIZE = 6
+RECOMMEND_BATCHES_PER_RANKING = 3
+RECOMMEND_CLICKS_PER_RANKING = 3
+
+
+def match_bands(ids):
+    """按有序候选切分为高、中、低匹配三区间，所有候选不重不漏。"""
+    ordered = list(ids)
+    n = len(ordered)
+    n_high = math.ceil(n * 0.25)
+    n_mid_end = math.ceil(n * 0.75)
+    return ordered[:n_high], ordered[n_high:n_mid_end], ordered[n_mid_end:]
+
+
+def band_quotas(limit):
+    """按批次大小分配三区间配额，优先保证中段并让小样本仍覆盖高匹配。"""
+    if limit <= 0:
+        return (0, 0, 0)
+    if limit == 1:
+        return (1, 0, 0)
+    if limit == 2:
+        return (1, 1, 0)
+    mid = limit // 2
+    low = max(1, limit // 5)
+    high = limit - mid - low
+    return (high, mid, low)
+
+
+class _BandPool:
+    """单区间抽样池：一轮内不放回，耗尽后重排并将上一批已用项后置。"""
+
+    def __init__(self, ids, rng):
+        self.ids = list(ids)
+        self.rng = rng
+        self.pool = []
+
+    def refill(self, blocked):
+        items = list(self.ids)
+        self.rng.shuffle(items)
+        if blocked:
+            front = [rid for rid in items if rid not in blocked]
+            back = [rid for rid in items if rid in blocked]
+            items = front + back
+        # 反转后从尾部弹出，优先取未出现在上一批或当前批的候选。
+        self.pool = items[::-1]
+
+    def draw(self, count, used, blocked):
+        taken = []
+        taken_set = set()
+        while len(taken) < count:
+            current = used | taken_set
+            if not self.pool:
+                if not self.ids or all(rid in current for rid in self.ids):
+                    break
+                self.refill(blocked | current)
+            if not self.pool:
+                break
+            rid = self.pool.pop()
+            if rid in current:
+                continue
+            taken.append(rid)
+            taken_set.add(rid)
+        return taken
+
+
+def _fill_batch(all_ids, rng, count, used, avoid):
+    candidates = [rid for rid in all_ids if rid not in used]
+    rng.shuffle(candidates)
+    if avoid:
+        front = [rid for rid in candidates if rid not in avoid]
+        back = [rid for rid in candidates if rid in avoid]
+        candidates = front + back
+    return candidates[:count]
+
+
+def stratified_batches(
+    ids,
+    *,
+    batch_size=RECOMMEND_BATCH_SIZE,
+    batches=RECOMMEND_BATCHES_PER_RANKING,
+    rng=None,
+):
+    """按匹配区间分层随机不放回抽样，输出展平序列。"""
+    ordered = list(ids)
+    if not ordered or batch_size <= 0 or batches <= 0:
+        return []
+    generator = rng or random.Random()
+    if len(ordered) < batch_size:
+        # 小库不足一批时只返回一个完整随机排列，避免同一批出现重复卡片。
+        batch = list(ordered)
+        generator.shuffle(batch)
+        return batch
+
+    high, mid, low = match_bands(ordered)
+    pools = [_BandPool(band, generator) for band in (high, mid, low)]
+    quotas = band_quotas(batch_size)
+    sampled = []
+    previous = set()
+    for _ in range(batches):
+        selected = []
+        used = set()
+        for pool, quota in zip(pools, quotas):
+            if quota <= 0:
+                continue
+            picks = pool.draw(quota, used, previous)
+            selected.extend(picks)
+            used.update(picks)
+        if len(selected) < batch_size:
+            picks = _fill_batch(ordered, generator, batch_size - len(selected), used, previous)
+            selected.extend(picks)
+            used.update(picks)
+            for pool in pools:
+                if pool.pool:
+                    pool.pool = [rid for rid in pool.pool if rid not in used]
+        generator.shuffle(selected)
+        sampled.extend(selected)
+        previous = used
+    return sampled
+
+
+def _sampling_meta(ids, limit):
+    high, mid, low = match_bands(ids)
+    quotas = band_quotas(limit)
+    return {
+        "bands": {"high": len(high), "mid": len(mid), "low": len(low)},
+        "quotas": {"high": quotas[0], "mid": quotas[1], "low": quotas[2]},
+        "batches": RECOMMEND_BATCHES_PER_RANKING,
+        "batch_size": limit,
+    }
 
 
 def _number(value: Any) -> float | None:
@@ -292,6 +422,13 @@ class RecommendationAgent:
         return plan_search(positive, recipes, self.gateway) if positive else {}
 
     def recommend(self, payload: dict[str, Any]) -> dict[str, Any]:
+        raw_limit = payload.get("recommendation_limit", RECOMMEND_BATCH_SIZE)
+        try:
+            limit = int(raw_limit)
+        except (TypeError, ValueError):
+            limit = RECOMMEND_BATCH_SIZE
+        if limit < 1:
+            limit = RECOMMEND_BATCH_SIZE
         rows = payload.get("recipes")
         if rows is None:
             rows = self.recipe_repo.list_recipes(scope="server")
@@ -305,10 +442,10 @@ class RecommendationAgent:
         plan = payload.get("search_plan") or {}
         if is_off_topic(plan) or (raw and not plan and not is_food_text(raw)):
             return {
-                "recipe_ids": [], "reasons": {}, "nutrition": state,
+                "recipe_ids": [], "reasons": {}, "nutrition": state, "matched_total": 0,
                 "matching": {"tool": "off_topic", "cold_start": False, "library_total": len(recipes),
                              "eligible_total": 0, "exclusions": {}, "vector_mode": "none",
-                             "vector_total": 0},
+                             "vector_total": 0, "sampling": _sampling_meta([], limit)},
                 "shortage": False, "degraded": False, "shortage_reason": "",
             }
         exclusions = Counter()
@@ -401,15 +538,24 @@ class RecommendationAgent:
             ranked.append((-score, -nutrition, -similarity, repeats[recipe["name"]], rid))
 
         # 仓库已按内置食谱配置顺序和数据库更新时间合并，冷启动保留该顺序。
-        ids = list(eligible) if cold_start else [row[-1] for row in sorted(ranked)]
-        shortage = bool(profile) and not degraded and len(ids) < 4 and (similar_id is None or bool(reference))
+        ordered = list(eligible) if cold_start else [row[-1] for row in sorted(ranked)]
+        matched_total = len(ordered)
+        sampling = _sampling_meta(ordered, limit)
+        if search:
+            # 搜索保持完整确定性排序，分页和补库依赖稳定顺序。
+            ids = ordered
+        else:
+            ids = stratified_batches(
+                ordered, batch_size=limit, batches=RECOMMEND_BATCHES_PER_RANKING,
+            )
+        shortage = bool(profile) and not degraded and matched_total < 4 and (similar_id is None or bool(reference))
         if plan.get("terms"):
-            shortage = not degraded and len(ids) < 4
+            shortage = not degraded and matched_total < 4
         return {
-            "recipe_ids": ids, "reasons": reasons, "nutrition": state,
+            "recipe_ids": ids, "reasons": reasons, "nutrition": state, "matched_total": matched_total,
             "matching": {"tool": plan.get("tool"), "cold_start": cold_start, "library_total": len(recipes), "eligible_total": len(eligible),
                          "exclusions": dict(exclusions), "vector_mode": vector_mode,
-                         "vector_total": len(scores)},
+                         "vector_total": len(scores), "sampling": sampling},
             "shortage": shortage, "degraded": degraded,
             "shortage_reason": ("insufficient_matches" if ids else "no_match") if shortage else "",
         }

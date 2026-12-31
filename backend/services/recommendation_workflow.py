@@ -11,6 +11,7 @@ from ai_end.services.literec_service import TEMPLATE_VERSION
 from backend.repository.recommendation_repository import interests, recent_changes, record_search_interests
 from backend.services import cache_service as orders, cook1cook_service
 from backend.services.recipe_intent import preference_terms
+from backend.services.recommendation_agent import RECOMMEND_CLICKS_PER_RANKING
 from backend.utils.timezone_context import (
     get_request_local_date, get_request_timezone_cache_key, local_date_span_to_utc_range,
     resolve_request_tzinfo, to_local_date,
@@ -67,7 +68,7 @@ def _refresh_reason(user_id, snapshot, data, search, offset):
     clicked, favorites = recent_changes(user_id, details["as_of"])
     if _digest(favorites) != details["favorites_digest"]:
         return "favorites"
-    return "clicks" if clicked >= 3 else None
+    return "clicks" if clicked >= RECOMMEND_CLICKS_PER_RANKING else None
 
 
 def recommend_page(user_id, data, agent, profiles, rules, meals):
@@ -92,11 +93,13 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
                 raise Conflict("推荐顺序已更新，请重新加载")
         # 读取时刻只用于检测新增点击，不参与版本计算。跨轮时解除上一轮固定的前缀。
         version = _digest([base_version, {k: v for k, v in behavior.items() if k != "as_of"}, prefix])
-        if snapshot and version != snapshot["details"]["order_version"]:
+        # 跨轮必须重新抽样与重排，不能复用上一轮快照。
+        if snapshot and (version != snapshot["details"]["order_version"] or refresh == "round"):
             snapshot = None
     else:
         version = snapshot["details"]["order_version"]
     payload = dict(**query, user_id=user_id, library_version=versions["version"],
+                   recommendation_limit=limit,
                    profile=profiles.get_profile(user_id) or {}, rules=active_rules,
                    recent_meals=_meals(meals, user_id, today, 0 if snapshot else 29))
     if snapshot is None:
@@ -107,23 +110,29 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
         details = agent.recommend(payload)
         details["search_plan"] = payload.get("search_plan", {})
         ids = details.pop("recipe_ids")
+        # 生成序列长度驱动分页与换轮，合格候选总数仅作为对外 total。
+        matched_total = details.get("matched_total")
+        matched_total = len(ids) if matched_total is None else int(matched_total)
         if prefix:
             seen = set(prefix)
             eligible = set(ids)
             prefix = [rid for rid in prefix if rid in eligible]
             ids = prefix + [rid for rid in ids if rid not in seen]
         offset = len(prefix)
-        total = len(ids)
+        sequence_total = len(ids)
+        details["matched_total"] = matched_total
         details["order_version"] = version
         if not search:
             details["as_of"] = behavior["as_of"]
             details["favorites_digest"] = _digest(behavior["favorites"])
         orders.save_order(user_id, base_version, ids, details, search)
-        size = min(total, limit)
-        ids = ids[offset:offset + size] + ids[:max(0, offset + size - total)]
+        size = min(sequence_total, limit)
+        ids = ids[offset:offset + size] + ids[:max(0, offset + size - sequence_total)]
     else:
         details = snapshot["details"]
-        ids, total, offset = snapshot["ids"], snapshot["total"], snapshot["pos"]
+        ids, sequence_total, offset = snapshot["ids"], snapshot["total"], snapshot["pos"]
+        matched_total = details.get("matched_total")
+        matched_total = sequence_total if matched_total is None else int(matched_total)
 
     page = agent.recipe_repo.by_ids(ids)
     payload["recipes"] = page
@@ -151,20 +160,20 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
         # 定时补充与默认推荐的缺口只进入后台审核，不向客户端返回公共任务编号。
         cook1cook_service.request_refill()
     logger.info("trace=%s tool=literec reuse=%s refresh=%s total=%d shortage=%s degraded=%s refill=%s job=%s",
-                request.environ.get("sncp.trace"), snapshot is not None, refresh, total,
+                request.environ.get("sncp.trace"), snapshot is not None, refresh, sequence_total,
                 details.get("shortage_reason"), details.get("degraded"), (refill or {}).get("status"),
                 (refill or {}).get("job_id"))
     # 到末尾按原序从头补满，单批最多一轮。小库只有一批时轮换首位。
-    if not total:
+    if not sequence_total:
         next_offset = 0
-    elif total <= limit:
-        next_offset = total + (offset + 1) % total
+    elif sequence_total <= limit:
+        next_offset = sequence_total + (offset + 1) % sequence_total
     else:
         next_offset = offset + limit
-    if search and total:
-        next_offset %= total
-    return dict(rows=rows, total=total, offset=offset, next_offset=next_offset, version=version, refill=refill,
-                has_more=offset+limit < total, shortage_reason=details.get("shortage_reason"),
+    if search and sequence_total:
+        next_offset %= sequence_total
+    return dict(rows=rows, total=matched_total, offset=offset, next_offset=next_offset, version=version, refill=refill,
+                has_more=offset+limit < sequence_total, shortage_reason=details.get("shortage_reason"),
                 nutrition=details.get("nutrition"), degraded=details.get("degraded"),
                 matching=details["matching"], reused_order=snapshot is not None)
 
