@@ -9,13 +9,15 @@
 #     刷新会话 Cookie（Path=/api/admin/auth）与 Origin 守卫均按同源处理。
 #   - 生产环境必须 HTTPS，并把 backend/.env 的 ADMIN_COOKIE_SECURE 置为 true。
 
+# syntax=docker/dockerfile:1.7
 ARG NPM_REGISTRY=https://registry.npmjs.org
 
 FROM node:20-alpine AS build
 ARG NPM_REGISTRY
 WORKDIR /app
 COPY SNCP-admin/package.json SNCP-admin/package-lock.json ./
-RUN npm ci --no-audit --no-fund --registry=${NPM_REGISTRY}
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --registry=${NPM_REGISTRY}
 COPY SNCP-admin/ ./
 RUN npm run build
 
