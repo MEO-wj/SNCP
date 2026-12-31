@@ -97,7 +97,7 @@ class AdminDashboardRepository:
                     "routing_models": route_models.get(kind, []),
                     "models": model_usage.get(kind, []),
                 }
-                for kind in ("text", "image")
+                for kind in ("text", "image", "embedding")
             },
             "daily_model_usage": self._get_daily_model_usage(chart_start_day, safe_days, request_tz),
             "usage_range": {
@@ -296,6 +296,12 @@ class AdminDashboardRepository:
                 "call_total": 0,
                 "call_today": 0,
             },
+            "embedding": {
+                "used_total": 0,
+                "used_today": 0,
+                "call_total": 0,
+                "call_today": 0,
+            },
         }
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
@@ -313,7 +319,7 @@ class AdminDashboardRepository:
             )
             rows = cur.fetchall()
         for row in rows:
-            kind = str(row.get("model_kind") or "")
+            kind = self._normalize_model_kind(row.get("model_kind"))
             if kind not in usage:
                 continue
             usage[kind] = {
@@ -327,7 +333,7 @@ class AdminDashboardRepository:
 
     def _get_model_usage(self) -> dict[str, list[dict[str, Any]]]:
         """按模型汇总本地已记录的真实 Token 与调用次数，供环形图展示。"""
-        usage: dict[str, list[dict[str, Any]]] = {"text": [], "image": []}
+        usage: dict[str, list[dict[str, Any]]] = {"text": [], "image": [], "embedding": []}
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
@@ -365,7 +371,7 @@ class AdminDashboardRepository:
 
     def _get_route_models(self) -> dict[str, list[dict[str, Any]]]:
         """返回当前启用的号池路由；总览只展示真实配置，不回退到旧版固定模型。"""
-        routes: dict[str, list[dict[str, Any]]] = {"text": [], "image": []}
+        routes: dict[str, list[dict[str, Any]]] = {"text": [], "image": [], "embedding": []}
         with db_session() as conn, conn.cursor() as cur:
             cur.execute(
                 """
@@ -389,7 +395,11 @@ class AdminDashboardRepository:
                 for item in (row.get("capabilities") or [])
                 if str(item).strip()
             }
-            kinds = [kind for kind, capability in (("text", "text"), ("image", "vision")) if capability in capabilities]
+            kinds = [
+                kind
+                for kind, capability in (("text", "text"), ("image", "vision"), ("embedding", "embedding"))
+                if capability in capabilities
+            ]
             if not kinds:
                 continue
             cooldown_until = row.get("cooldown_until")
@@ -529,6 +539,8 @@ class AdminDashboardRepository:
             return "text"
         if kind in {"image", "vision"}:
             return "image"
+        if kind == "embedding":
+            return "embedding"
         return ""
 
     @staticmethod

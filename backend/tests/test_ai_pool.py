@@ -727,7 +727,9 @@ def test_dashboard_route_models_follow_multi_capability_deployments() -> None:
     assert [item["upstream_model"] for item in routes["image"]] == ["deepseek-flash", "glm-4.6v"]
     assert routes["image"][0]["channel_id"] == 2
     assert routes["image"][1]["status"] == "cooldown"
-    assert all(item["upstream_model"] != "embedding-3" for items in routes.values() for item in items)
+    # 向量部署只进入 embedding 桶，不与文本/视觉路由混用。
+    assert [item["upstream_model"] for item in routes["embedding"]] == ["embedding-3"]
+    assert routes["embedding"][0]["provider_type"] == "zhipu"
 
 
 def test_dashboard_token_usage_only_uses_recorded_logs() -> None:
