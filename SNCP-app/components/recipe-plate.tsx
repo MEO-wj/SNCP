@@ -45,10 +45,12 @@ function DishPhoto({ recipe, size }: { recipe: RecipePost; size: number }) {
 export function RecipePlate({
   recipe,
   width,
+  serial,
   detail = false,
 }: {
   recipe: RecipePost;
   width: number;
+  serial?: number;
   detail?: boolean;
 }) {
   const { y, blur, opacity } = detail ? t.shadow.detail : t.shadow.plate;
@@ -65,7 +67,7 @@ export function RecipePlate({
       ]}
     >
       <View style={styles.frame}>
-        <Text style={styles.serial}>{String(recipe.coverIndex + 1).padStart(2, '0')}</Text>
+        <Text style={styles.serial}>{serial ?? String(recipe.coverIndex + 1).padStart(2, '0')}</Text>
         <DishPhoto recipe={recipe} size={width * 0.73} />
       </View>
       {detail && <Bookmark />}

@@ -74,22 +74,17 @@ function PullBatch({
 export default function RecommendScreen() {
   const token = useAuthToken();
   const { c, s } = useJournal();
-  const { height, fontScale, insets, cols, gap, tileWidth } = useRecipeGrid();
+  const { height, fontScale, insets, gap, tileWidth } = useRecipeGrid(3);
   const available = height - insets.top - Math.max(insets.bottom, 8) - 66;
-  // 为固定输入框和刷新提示留出空间，先收窄图版，再按一行换批。
   const compact = available < 370 + 2 * (tileWidth / 0.76 + 70 * fontScale);
-  const gridHeight = available - (compact ? 330 : 370) - Math.max(0, fontScale - 1) * 100;
-  const plateWidth = Math.floor((gridHeight / 2 - (compact ? 49 : 70) * fontScale) * 0.76);
-  const rows = plateWidth >= tileWidth * 0.84 ? 2 : 1;
-  const cardWidth = rows === 2 ? Math.min(plateWidth, tileWidth) : tileWidth;
-  const batchSize = rows * cols;
+  // 固定三列、最多两行六张；不足六张时也从第一排左对齐排列。
+  const batchSize = 6;
   const dragging = useRef(false);
   const [ready, setReady] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const [keyword, setKeyword] = useState('');
   const [query, setQuery] = useState('');
   const [recipes, setRecipes] = useState<RecipePost[]>([]);
-  const [start, setStart] = useState(0);
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
   const [job, setJob] = useState<number>();
@@ -127,7 +122,6 @@ export default function RecommendScreen() {
       setRecipes(mapLibraryRecipesToPosts(result.items));
       const nextOffset = result.next_offset ?? (result.has_more ? result.offset + result.items.length : 0);
       cursor.current = { query: search, offset: result.offset, version: result.version, nextOffset };
-      setStart(result.offset);
       if (result.refill?.job_id) setJob(result.refill.job_id);
       if (result.refill?.status === 'failed') setLocalError('联网搜索暂不可用，请稍后重试。');
     } catch (error) {
@@ -156,7 +150,7 @@ export default function RecommendScreen() {
   };
   const first = rotation % Math.max(combined.length, 1);
   const visible = combined.slice(first).concat(combined.slice(0, first)).slice(0, batchSize)
-    .map((post, index) => ({ ...post, coverIndex: start + index }));
+    .map((post, index) => ({ ...post, coverIndex: index }));
   return (
     <Page
       tab
@@ -196,10 +190,10 @@ export default function RecommendScreen() {
         >
           <Reveal
             key={visible.map((r) => r.id).join(',')}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: gap, rowGap: compact ? 14 : 20 }}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: gap, rowGap: compact ? 14 : 20 }}
           >
             {visible.map((recipe) => (
-              <RecipeTile key={recipe.id} recipe={recipe} width={cardWidth} compact={compact} canOpen={() => !dragging.current} />
+              <RecipeTile key={recipe.id} recipe={recipe} width={tileWidth} serial={recipe.coverIndex + 1} compact={compact} canOpen={() => !dragging.current} />
             ))}
           </Reveal>
         </PullBatch>

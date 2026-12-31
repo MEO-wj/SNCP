@@ -9,11 +9,13 @@ import { cacheRecipePosts, type RecipePost } from '@/services/recipe-posts';
 export function RecipeTile({
   recipe,
   width,
+  serial,
   compact = false,
   canOpen,
 }: {
   recipe: RecipePost;
   width: number;
+  serial?: number;
   compact?: boolean;
   canOpen?: () => boolean;
 }) {
@@ -29,7 +31,7 @@ export function RecipeTile({
         router.push({ pathname: '/recipes/[postId]', params: { postId: recipe.id } });
       }}
     >
-      <RecipePlate recipe={recipe} width={width} />
+      <RecipePlate recipe={recipe} width={width} serial={serial} />
       <Text style={[s.heading, { marginTop: compact ? 5 : 9, fontSize: t.size.item }]} numberOfLines={compact ? 1 : 2}>
         {recipe.name}
       </Text>
