@@ -13,7 +13,8 @@ from ai_end.services.food_catalog_service import exact_food_id
 from ai_end.services.literec_service import RecipeVectorIndex, build_recipe_doc, terms
 from ai_end.services.recipe_search import normalize_term
 from backend.repository.recipe_repository import RecipeRepository
-from backend.services.recipe_intent import plan_search
+from backend.services.food_domain_guard import is_food_text
+from backend.services.recipe_intent import is_off_topic, plan_search
 from backend.services.ai_gateway_service import AiGatewayService
 
 logger = logging.getLogger(__name__)
@@ -298,12 +299,20 @@ class RecommendationAgent:
         profile = payload.get("profile") or {}
         meals = payload.get("recent_meals") or []
         state = nutrition_state(profile, meals)
-        exclusions = Counter()
-        interest, repeats = _interest(payload, recipes, meals)
 
         raw = str(payload.get("keyword") or "").strip()
         keyword = _NEGATIVE.sub(" ", raw).strip(" ，,。；;")
         plan = payload.get("search_plan") or {}
+        if is_off_topic(plan) or (raw and not plan and not is_food_text(raw)):
+            return {
+                "recipe_ids": [], "reasons": {}, "nutrition": state,
+                "matching": {"tool": "off_topic", "cold_start": False, "library_total": len(recipes),
+                             "eligible_total": 0, "exclusions": {}, "vector_mode": "none",
+                             "vector_total": 0},
+                "shortage": False, "degraded": False, "shortage_reason": "",
+            }
+        exclusions = Counter()
+        interest, repeats = _interest(payload, recipes, meals)
         exact = plan.get("tool") == "exact"
         if plan.get("terms"):
             keyword = " ".join(plan["terms"])

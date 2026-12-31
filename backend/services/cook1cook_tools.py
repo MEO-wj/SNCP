@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from backend.services import cook1cook_service as sync
 from backend.services.ai_gateway_service import AiGatewayService
+from backend.services.food_domain_guard import filter_food_terms
 
 logger = logging.getLogger(__name__)
 TOOLS = [
@@ -49,7 +50,8 @@ def _plan(message, gateway):
         "输出 mode(add新增或total补足公共库总量)、count(正整数，100多按120)、"
         "terms(最多8个独立的、适合Cook1Cook站内检索的简体中文短语，按相关度从高到低，"
         "中餐用中式，中式家常菜保留为中式家常菜，具体菜名保留原名。完全不限品类才可为空)、exclude(明确排除的食材或菜类短词数组)。"
-        "不要将数量、请求本身、网址或个人信息写入检索词。若没有明确数量或不支持的任务，返回空对象。"
+        "不要将数量、请求本身、网址或个人信息写入检索词。闲聊、非食谱采集的请求一律忽略并返回空对象。"
+        "若没有明确数量或不支持的任务，返回空对象。"
     )
     clarify = {"status": "clarify", "message": "请说明采集目标，例如「拉取100道中式家常菜」或「把食谱库补到5000道」。"}
     if not re.search(r"[0-9一二三四五六七八九十百千万两]", message):
@@ -84,7 +86,11 @@ def _plan(message, gateway):
             isinstance(word, str) and re.fullmatch(r"[一-龥A-Za-z0-9]{1,20}", word) for word in words
         ):
             raise ValueError("请使用简短的菜名、菜系或食材描述")
-        plan[name] = list(dict.fromkeys(words))
+        # 越界的闲聊词直接剔除，只保留能落到食谱、食材、菜系或营养条件的检索词。
+        plan[name] = filter_food_terms(list(dict.fromkeys(words)))
+    if plan["mode"] == "add" and not plan["terms"]:
+        # 只有不限品类的总量补足才允许空检索词，定向新增必须有合法饮食条件。
+        return {"status": "clarify", "message": "只支持按菜系、食材或菜名等食谱条件采集，请补充采集目标。"}
     return sync.submit_plan(message, count, plan["mode"], plan["terms"], plan["exclude"])
 
 

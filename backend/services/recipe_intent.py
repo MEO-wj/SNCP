@@ -5,6 +5,7 @@ import re
 
 from ai_end.services.literec_service import terms
 from ai_end.services.recipe_search import normalize_term
+from backend.services.food_domain_guard import filter_food_terms, is_food_text
 
 logger = logging.getLogger(__name__)
 
@@ -25,21 +26,37 @@ _PROMPT = (
 )
 _WORD = re.compile(r"[一-龥a-zA-Z0-9]{1,20}")
 _CONTEXT = re.compile(r"想吃|推荐|一点|适合|最近|今天|什么|比较|最好|有没有|可以|喜欢|简单|下班|不想|有点|清淡|快手|减脂|低脂|高蛋白|早餐|晚餐|午餐")
+_CHATTER = re.compile(r"写|诗|笑话|故事|电影|音乐|新闻|股票|天气|代码|编程|帮我|给我|聊聊|随便|好累|开心|难过|你好|谢谢|唱歌|跳舞|游戏|旅游")
+_OFF_TOPIC = {"tool": "off_topic", "off_topic": True, "terms": [], "hints": []}
 
 
-def _words(values):
+def is_off_topic(plan):
+    return bool(isinstance(plan, dict) and (plan.get("off_topic") is True or plan.get("tool") == "off_topic"))
+
+
+def _words(values, extra_names=()):
     if not isinstance(values, list):
         return []
-    return list(dict.fromkeys(normalize_term(v) for v in values
-                              if isinstance(v, str) and _WORD.fullmatch(v)))
+    cleaned = [normalize_term(v) for v in values if isinstance(v, str) and _WORD.fullmatch(v)]
+    return filter_food_terms(list(dict.fromkeys(cleaned)), extra_names=extra_names)
+
+
+def _recipe_names(recipes):
+    return tuple(
+        name for row in recipes if isinstance(row, dict)
+        for name in [row.get("name"), *terms(row.get("aliases"))]
+        if isinstance(name, str) and name
+    )
 
 
 def plan_search(raw, recipes, gateway):
-    text = normalize_term(raw)
+    text = normalize_term(raw) if isinstance(raw, str) else ""
+    extra = _recipe_names(recipes)
     # 已有菜名/别名可以直接命中，不必每次通过模型改写。
-    if any(text == normalize_term(name) for row in recipes
-           for name in [row["name"], *terms(row.get("aliases"))]):
+    if text and any(text == normalize_term(name) for name in extra):
         return {"tool": "exact", "terms": [text], "hints": []}
+    if not text or not is_food_text(raw, extra_names=extra):
+        return dict(_OFF_TOPIC)
     try:
         if gateway.pool_enabled() and gateway.is_available("text"):
             answer = gateway.complete_json(
@@ -47,23 +64,27 @@ def plan_search(raw, recipes, gateway):
                 pool_kind="text", max_tokens=250, response_format_type="json_object", single_attempt=True,
             )
             if isinstance(answer, dict) and answer.get("tool") in ("exact", "semantic"):
-                words = _words(answer.get("terms"))
+                words = _words(answer.get("terms"), extra)
                 if words:
-                    return dict(tool=answer["tool"], terms=words[:4], hints=_words(answer.get("hints"))[:3])
+                    return dict(tool=answer["tool"], terms=words[:4],
+                                hints=_words(answer.get("hints"), extra)[:3])
     except Exception:
         logger.warning("搜索意图解析不可用，使用本地检索规则")
     text = re.sub(r"^(?:今天|今晚|最近)?(?:我想吃|想吃|帮我找|搜一下|搜索|给我来)(?:一道|一份|点)?", "", text)
-    if _WORD.fullmatch(text) and not _CONTEXT.search(text) and text not in _PREFERENCES and "有肉" not in text:
+    if (_WORD.fullmatch(text) and not _CONTEXT.search(text) and text not in _PREFERENCES
+            and "有肉" not in text and not _CHATTER.search(text)
+            and is_food_text(text, extra_names=extra)):
         return {"tool": "exact", "terms": [text], "hints": []}
     words = [word for word in _PREFERENCES if word in text]
     if re.search("下班|简单|不想做|累了|省时", text):
         words.append("快手菜")
     if "有肉" in text:
         words.append("肉类")
-    return dict(tool="semantic", terms=list(dict.fromkeys(words))[:4], hints=[])
+    words = filter_food_terms(list(dict.fromkeys(words)), extra_names=extra)
+    return dict(tool="semantic", terms=words[:4], hints=[])
 
 
 def preference_terms(plan):
-    if plan.get("tool") != "semantic":
+    if not isinstance(plan, dict) or plan.get("tool") != "semantic":
         return []
-    return [word for word in plan["terms"] if word in _PREFERENCES]
+    return [word for word in plan.get("terms") or [] if word in _PREFERENCES]
