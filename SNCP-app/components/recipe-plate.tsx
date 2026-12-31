@@ -27,7 +27,8 @@ function DishPhoto({ recipe, size }: { recipe: RecipePost; size: number }) {
     <View style={[styles.disc, { width: size, height: size }]}>
       {cover && failed !== cover.uri ? (
         <Image
-          key={cover.uri}
+          cachePolicy={recipe.preview ? 'none' : 'disk'}
+          key={recipe.preview ? recipe.id : cover.uri}
           source={cover}
           contentFit="cover"
           transition={reduce ? 0 : t.motion.select}

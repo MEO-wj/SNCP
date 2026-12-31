@@ -50,6 +50,16 @@ def read_order(user_id, version, offset, limit, client_version):
         return row
 
 
+def viewed_prefix(user_id, version, order_version, offset):
+    with db_session() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT recipe_ids[1:%s] AS ids FROM recipe_orders
+            WHERE user_id=%s AND NOT search AND version=%s AND details->>'order_version'=%s
+        """, (offset, user_id, version, order_version))
+        row = cur.fetchone()
+        return row["ids"] if row else None
+
+
 def save_order(user_id, version, ids, details, search):
     metadata = dict(details)
     reasons = metadata.pop("reasons")

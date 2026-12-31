@@ -49,8 +49,8 @@ export function Page({
         >
           {children}
         </ScrollView>
+        {footer}
       </KeyboardAvoidingView>
-      {footer}
     </SafeAreaView>
   );
 }
@@ -175,11 +175,12 @@ export function Note({
   title,
   children,
   book = false,
-}: PropsWithChildren<{ title: string; book?: boolean }>) {
+  compact = false,
+}: PropsWithChildren<{ title: string; book?: boolean; compact?: boolean }>) {
   const { s } = useJournal();
   return (
-    <View style={[s.sticker, s.note, s.row]}>
-      <Sketch name={book ? 'book' : 'doctor'} paper={t.colors.sticker} width={book ? 86 : 62} />
+    <View style={[s.sticker, s.note, s.row, compact && { padding: 10 }]}>
+      <Sketch name={book ? 'book' : 'doctor'} paper={t.colors.sticker} width={book && !compact ? 86 : 62} />
       <View style={[s.fill, { gap: 5 }]}>
         <Text style={[s.heading, { paddingRight: 28 }]}>{title}</Text>
         {children}

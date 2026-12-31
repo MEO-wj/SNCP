@@ -8,8 +8,9 @@ from flask import request
 from werkzeug.exceptions import BadRequest, Conflict
 
 from ai_end.services.literec_service import TEMPLATE_VERSION
-from backend.repository.recommendation_repository import interests
+from backend.repository.recommendation_repository import interests, recent_changes, record_search_interests
 from backend.services import cache_service as orders, cook1cook_service
+from backend.services.recipe_intent import preference_terms
 from backend.utils.timezone_context import (
     get_request_local_date, get_request_timezone_cache_key, local_date_span_to_utc_range,
     resolve_request_tzinfo, to_local_date,
@@ -53,24 +54,44 @@ def _digest(value):
     return hashlib.sha256(json.dumps(value, default=str, sort_keys=True).encode()).hexdigest()
 
 
+def _refresh_reason(user_id, snapshot, data, search, offset):
+    if not snapshot:
+        return "initial"
+    details = snapshot["details"]
+    if search or not snapshot["total"] or data.get("resume") is True:
+        return None
+    if data.get("version") and data["version"] != details["order_version"]:
+        return None
+    if offset >= snapshot["total"]:
+        return "round"
+    clicked, favorites = recent_changes(user_id, details["as_of"])
+    if _digest(favorites) != details["favorites_digest"]:
+        return "favorites"
+    return "clicks" if clicked >= 3 else None
+
+
 def recommend_page(user_id, data, agent, profiles, rules, meals):
     offset, limit, query = _query(data)
     search = any(query.values())
     today = get_request_local_date(request)
     versions = orders.read_versions(user_id)
     active_rules = rules.list_rules()
-    identity = ["full-ranking-v3", TEMPLATE_VERSION, versions, today, get_request_timezone_cache_key(request), query, active_rules]
+    identity = ["full-ranking-v5", TEMPLATE_VERSION, versions, today, get_request_timezone_cache_key(request), query, active_rules]
     base_version = _digest(identity)
     client_version = data.get("version")
     if not isinstance(client_version, str):
         client_version = None
     snapshot = orders.read_order(user_id, base_version, offset, limit, client_version)
-    # 换批游标保留越过末尾的信息。详情返回只携带当前页位置，不会提前更新画像。
-    next_round = (snapshot is not None and not search and snapshot["total"] > 0
-                  and offset >= snapshot["total"] and client_version == snapshot["details"]["order_version"])
-    if snapshot is None or next_round:
-        behavior = interests(user_id)
-        version = _digest([base_version, behavior])
+    refresh = _refresh_reason(user_id, snapshot, data, search, offset)
+    prefix = []
+    if refresh:
+        behavior = {} if search else interests(user_id)
+        if refresh in ("clicks", "favorites") and snapshot["pos"]:
+            prefix = orders.viewed_prefix(user_id, base_version, client_version, offset)
+            if prefix is None:
+                raise Conflict("推荐顺序已更新，请重新加载")
+        # 读取时刻只用于检测新增点击，不参与版本计算。跨轮时解除上一轮固定的前缀。
+        version = _digest([base_version, {k: v for k, v in behavior.items() if k != "as_of"}, prefix])
         if snapshot and version != snapshot["details"]["order_version"]:
             snapshot = None
     else:
@@ -79,15 +100,27 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
                    profile=profiles.get_profile(user_id) or {}, rules=active_rules,
                    recent_meals=_meals(meals, user_id, today, 0 if snapshot else 29))
     if snapshot is None:
-        offset = 0
         payload.update(behavior)
         payload["recipes"] = agent.recipe_repo.list_recipes(scope="server")
+        if query["keyword"]:
+            payload["search_plan"] = agent.search_plan(query["keyword"], payload["recipes"])
         details = agent.recommend(payload)
+        details["search_plan"] = payload.get("search_plan", {})
         ids = details.pop("recipe_ids")
+        if prefix:
+            seen = set(prefix)
+            eligible = set(ids)
+            prefix = [rid for rid in prefix if rid in eligible]
+            ids = prefix + [rid for rid in ids if rid not in seen]
+        offset = len(prefix)
         total = len(ids)
         details["order_version"] = version
+        if not search:
+            details["as_of"] = behavior["as_of"]
+            details["favorites_digest"] = _digest(behavior["favorites"])
         orders.save_order(user_id, base_version, ids, details, search)
-        ids = ids[:limit]
+        size = min(total, limit)
+        ids = ids[offset:offset + size] + ids[:max(0, offset + size - total)]
     else:
         details = snapshot["details"]
         ids, total, offset = snapshot["ids"], snapshot["total"], snapshot["pos"]
@@ -100,14 +133,25 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
     rows = [dict(r, recipe_id=r["id"], reason=details["reasons"].get(str(r["id"]), ""))
             for r in page if r["id"] in safe]
     refill = None
-    if not offset and details.get("shortage") and not data.get("after_refill") and not data.get("version"):
+    plan = details.get("search_plan", {})
+    submitted = not offset and not data.get("after_refill") and not client_version and not data.get("resume")
+    if submitted and plan:
+        record_search_interests(user_id, preference_terms(plan))
+    if submitted and plan.get("terms") and details.get("shortage"):
         try:
-            refill = cook1cook_service.request_refill()
+            job = cook1cook_service.request_search(
+                user_id, plan["terms"], keyword=query["keyword"], hints=plan.get("hints", []),
+                exact=plan["tool"] == "exact",
+            )
+            refill = {key: job[key] for key in ("job_id", "status") if key in job}
         except Exception:
-            logger.exception("后台补库请求失败")
+            logger.exception("定向搜索任务提交失败")
             refill = {"status": "failed"}
-    logger.info("trace=%s tool=literec reuse=%s total=%d shortage=%s degraded=%s refill=%s job=%s",
-                request.environ.get("sncp.trace"), snapshot is not None, total,
+    elif submitted and not search and details.get("shortage"):
+        # 定时补充与默认推荐的缺口只进入后台审核，不向客户端返回公共任务编号。
+        cook1cook_service.request_refill()
+    logger.info("trace=%s tool=literec reuse=%s refresh=%s total=%d shortage=%s degraded=%s refill=%s job=%s",
+                request.environ.get("sncp.trace"), snapshot is not None, refresh, total,
                 details.get("shortage_reason"), details.get("degraded"), (refill or {}).get("status"),
                 (refill or {}).get("job_id"))
     # 到末尾按原序从头补满，单批最多一轮。小库只有一批时轮换首位。
@@ -123,3 +167,21 @@ def recommend_page(user_id, data, agent, profiles, rules, meals):
                 has_more=offset+limit < total, shortage_reason=details.get("shortage_reason"),
                 nutrition=details.get("nutrition"), degraded=details.get("degraded"),
                 matching=details["matching"], reused_order=snapshot is not None)
+
+
+def preview_page(user_id, job_id, agent, profiles, rules, meals, known_covers=()):
+    job = cook1cook_service.search_status(job_id, user_id, known_covers)
+    if not job:
+        return None
+    # 复用正式库的禁忌、过敏及营养过滤，但不持久化待审内容，不暴露内部错误和原始指令。
+    rows = [dict(item, id=item["review_id"]) for item in job["previews"]]
+    previews = []
+    if rows:
+        payload = dict(recipes=rows, keyword=job["keyword"], profile=profiles.get_profile(user_id) or {},
+                       rules=rules.list_rules(), recent_meals=_meals(meals, user_id, get_request_local_date(request), 0))
+        safe = set(agent.filter_safe_ids(payload, [row["id"] for row in rows]))
+        previews = [dict(row, id=0, source="external") for row in rows if row["id"] in safe]
+    message = ""
+    if job["status"] == "running":
+        message = "正在筛选食谱" if job.get("message") == "正在筛选并送审" else "正在联网远程搜索"
+    return dict(status=job["status"], message=message, previews=previews, expires_in=job["expires_in"])

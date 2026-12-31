@@ -1,5 +1,6 @@
 """仅在安装 pgserver 时运行，固定使用独立的临时库，禁止测试连接线上数据库。"""
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -51,7 +52,7 @@ def test_cold_start_and_round_boundary(database, monkeypatch, tmp_path):
     monkeypatch.setattr(ai, "recommendation_agent", agent)
 
     def page(previous=None, resume=False, limit=3):
-        params = {"recommendation_limit": limit}
+        params = {"recommendation_limit": limit, "resume": resume}
         if previous:
             params.update(version=previous["version"], offset=previous["offset" if resume else "next_offset"])
         return client.post("/api/ai/recommend", json=params).json
@@ -80,11 +81,42 @@ def test_cold_start_and_round_boundary(database, monkeypatch, tmp_path):
     refreshed = page(rotated, limit=8)
     assert not refreshed["reused_order"] and refreshed["offset"] == 0
     assert refreshed["items"][0]["id"] == -3
+
+    # 两道不同食谱和重复点击不触发，第三道在下次换批生效。
+    start = page(limit=2)
+    for rid in (-1, -1, -2):
+        assert client.post(f"/api/recipes/{rid}/interest").status_code == 200
+    second = page(start, limit=2)
+    assert second["reused_order"]
+    assert client.post("/api/recipes/-4/interest").status_code == 200
+    assert page(second, resume=True, limit=2)["items"] == second["items"]
+    third = page(second, limit=2)
+    assert not third["reused_order"] and third["offset"] == 4
+    assert third["version"] != second["version"]
+    fourth = page(third, limit=2)
+    assert fourth["reused_order"] and fourth["next_offset"] == 8
+    assert len({row["id"] for batch in (start, second, third, fourth) for row in batch["items"]}) == 8
+    following = page(fourth, limit=2)
+    assert following["offset"] == 0 and not following["reused_order"]
+    assert client.put("/api/recipes/-8/interest").json["favorite"]
+    liked = page(following, limit=2)
+    assert not liked["reused_order"] and liked["offset"] == 2
+    assert not client.delete("/api/recipes/-8/interest").json["favorite"]
+    assert page(liked, resume=True, limit=2)["items"] == liked["items"]
+    removed = page(liked, limit=2)
+    assert not removed["reused_order"] and removed["offset"] == 4
+    assert client.put("/api/recipes/-6/interest").json["favorite"]
+    reopened = page(limit=2)
+    assert not reopened["reused_order"] and reopened["offset"] == 0
+    assert reopened["items"][0]["id"] == -6
     index.close()
 
 
-def test_agent_pages_and_favorites(database, monkeypatch):
-    app = Flask(__name__)
+def test_agent_pages_and_favorites(database, monkeypatch, tmp_path):
+    from backend.services import recipe_cover_service as covers
+
+    app = Flask(__name__, static_folder=str(tmp_path / "static"))
+    monkeypatch.setattr(covers, "UPLOAD_DIR", tmp_path / "static/uploads/recipe-covers")
     app.testing = True
     for module in (ai, profile, meals, recipes, admin):
         app.register_blueprint(module.bp, url_prefix=f"/api/{module.bp.name}")
@@ -158,11 +190,11 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     assert client.delete("/api/meals", json={"meal_ids":[record.json["meal_id"]]}).status_code == 200
     assert not client.post("/api/ai/recommend", json=page).json["nutrition"]["has_records"]
     refill = Mock(return_value={"status":"queued", "job_id":5})
-    monkeypatch.setattr(sync, "request_refill", refill)
-    missing = {"keyword":"没有符合条件的食谱"}
+    monkeypatch.setattr(sync, "request_search", refill)
+    missing = {"keyword":"宫保鸡丁"}
     assert client.post("/api/ai/recommend", json=missing).json["refill"]["job_id"] == 5
     assert client.post("/api/ai/recommend", json={**missing,"after_refill":True}).json["refill"] is None
-    refill.assert_called_once_with()
+    refill.assert_called_once_with(user, ["宫保鸡丁"], keyword="宫保鸡丁", hints=[], exact=True)
     claims["aud"] = "app"
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={}).status_code == 403
     claims["aud"] = "admin"
@@ -173,28 +205,57 @@ def test_agent_pages_and_favorites(database, monkeypatch):
     assert client.post(api + "/today", json={}).json["job_id"] == job.json["job_id"]
     history = client.post(api + "/backfill", json={"date": "2020-02-03"})
     assert history.status_code == 202
-    # 手动采集不依赖自动开关。用模拟站点验证真实队列、工作线程入口、入库和任务查询。
+    # 手动采集不依赖自动开关。用模拟站点验证真实队列、工作线程入口、待审核隔离和手动批准。
     crawler = Mock()
+    crawler.cover.return_value = (Path(__file__).parents[1] / "static/recipe-covers/default-1.png").read_bytes()
+    monkeypatch.setattr(sync.AiGatewayService, "is_available", lambda *a: True)
+    monkeypatch.setattr(sync.AiGatewayService, "complete_json", lambda *a, **kw: {
+        "summary": "豆腐清蒸後口感嫩滑，可補充蛋白質。"})
     crawler.discover.return_value = ({"1": ("https://cook1cook.com/zh-hk/recipe/1", "2020-02-03")}, [])
     crawler.detail.return_value = {"name":"测试蒸菜", "recipeIngredient":["豆腐 300克"],
+                                  "image":"https://img.cook1cook.com/test.jpg", "nutrition":{"proteinContent":"8g"},
                                   "recipeInstructions":["清蒸"], "datePublished":"2020-02-03T08:00:00+08:00"}
     monkeypatch.setattr(sync, "RecipeCrawlerService", lambda progress: crawler)
     sync._tick()
     completed = client.get(f"{api}/jobs/{history.json['job_id']}").json
-    assert completed["status"] == "completed" and completed["created"] == 1
-    assert client.get(f"{api}/jobs/{job.json['job_id']}").json["created"] == 0
+    assert completed["status"] == "completed" and completed["collected"] == 1
+    assert client.get(f"{api}/jobs/{job.json['job_id']}").json["collected"] == 0
     crawler.detail.assert_called_once()
-    assert client.get("/api/recipes?keyword=测试蒸菜").json["recipes"][0]["name"] == "测试蒸菜"
+    assert not client.get("/api/recipes?keyword=测试蒸菜").json["recipes"]
+    assert client.get(api + "/reviews?limit=0").json == {"items": [], "total": 1}
+    review = client.get(api + "/reviews").json["items"][0]
+    assert review["cover_url"].startswith("data:image/jpeg;base64,")
+    review_id = review["review_id"]
+    assert client.patch(f"{api}/reviews/{review_id}", json={"tags": ["清蒸"]}).json["recipe"]["tags"] == ["清蒸"]
+    action = {"action": "approve", "ids": [review_id]}
+    claims["aud"] = "app"
+    assert client.get(api + "/reviews").status_code == 403
+    assert client.post(api + "/reviews", json=action).status_code == 403
+    claims["aud"] = "admin"
+    assert client.post(api + "/reviews", json=action).json["count"] == 1
+    assert client.post(api + "/reviews", json=action).status_code == 400
+    stored = client.get("/api/recipes?keyword=测试蒸菜").json["recipes"][0]
+    assert stored["name"] == "测试蒸菜" and "蛋白质" in stored["summary"]
+    assert stored["cover_url"].startswith(covers.UPLOAD_PATH)
+    image = client.get(stored["cover_url"])
+    assert image.status_code == 200 and image.mimetype == "image/jpeg"
+    with app.test_request_context("/api/ai/recommend"):
+        assert ai._normalize_recipe_cover_item(stored)["cover_url"] == stored["cover_url"]
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={"url":"bad"}).status_code == 400
     claims["roles"] = []
     assert client.post("/api/admin/recipe_sources/cook1cook/today",json={}).status_code == 403
 
 
-def test_crawl_once_and_preserve_manual_changes(database, monkeypatch):
+def test_crawl_once_and_preserve_manual_changes(database, monkeypatch, tmp_path):
+    from backend.services import recipe_cover_service as covers
+
+    monkeypatch.setattr(covers, "UPLOAD_DIR", tmp_path)
     target = sync.now_hk().date()
     crawler = Mock()
+    crawler.cover.return_value = (Path(__file__).parents[1] / "static/recipe-covers/default-2.jpg").read_bytes()
     crawler.discover.return_value = ({"7": ("https://cook1cook.com/zh-hk/recipe/7", "v1")}, [])
     crawler.detail.return_value = {"name":"测试番茄炒蛋", "recipeIngredient":["番茄 100克"],"recipeInstructions":["炒熟"],
+                                   "image":["https://img.cook1cook.com/test.jpg"], "nutrition":{"fiberContent":"2g"},
                                    "datePublished":datetime.combine(target, datetime.min.time(),HONG_KONG).isoformat()}
     with db.db_session() as conn:
         conn.autocommit = True
@@ -203,24 +264,61 @@ def test_crawl_once_and_preserve_manual_changes(database, monkeypatch):
         assert job["job_id"] == sync.submit(target)["job_id"]
         repo = RecipeRepository()
         agent = Mock()
+        agent.gateway.complete_json.return_value = {"summary": "番茄炒熟后口感軟嫩，可以補充膳食纖維。"}
 
         def run():
-            return sync._scan(conn, source, target, sync.now_hk(), crawler, repo, Mock(), agent)
+            return sync._scan(conn, source, target, sync.now_hk(), crawler, agent.gateway)
 
-        agent.reindex.side_effect = ValueError("模拟向量服务故障")
-        assert run()["pending"] == 1
-        assert not conn.execute("SELECT id FROM recipes WHERE external_id='7'").fetchone()
-        agent.reindex.side_effect = None
-        assert run()["created"] == 1
+        assert run()["collected"] == 1
         assert run()["skipped"] == 1
         crawler.detail.assert_called_once()
-        assert agent.reindex.call_count == 2
+        assert not conn.execute("SELECT id FROM recipes WHERE external_id='7'").fetchone()
+        assert not list(tmp_path.iterdir())
+        review_id = sync.review.page(1, 0)["items"][0]["review_id"]
+        edited = sync.review.edit(review_id, {"tags": ["營養", "家常菜"]})
+        assert edited["tags"] == ["营养", "家常菜"]
+        with monkeypatch.context() as context:
+            context.setattr(sync.review, "RecommendationAgent", lambda: agent)
+            agent.reindex.return_value = 0
+            with pytest.raises(ValueError, match="向量构建失败"):
+                sync.review.decide("approve", [review_id], uuid4())
+            assert agent.reindex.call_args.args[0][0]["summary"] == edited["summary"]
+            assert not list(tmp_path.iterdir())
+            assert not conn.execute("SELECT id FROM recipes WHERE external_id='7'").fetchone()
+            assert sync.review.page(1, 0)["items"][0]["review_id"] == review_id
+        sync.review.decide("approve", [review_id], uuid4())
         rid = conn.execute("SELECT id FROM recipes WHERE external_id='7'").fetchone()["id"]
+        stored = repo.by_ids([rid])[0]
+        assert stored["summary"] == "番茄炒熟后口感软嫩，可以补充膳食纤维。"
+        assert stored["cover_url"].startswith(covers.UPLOAD_PATH)
+        assert (tmp_path / Path(stored["cover_url"]).name).is_file()
+        conn.execute("UPDATE recipes SET cover_url='https://img.cook1cook.com/test.jpg' WHERE id=%s", (rid,))
+        conn.execute("UPDATE cook1cook_catalog SET digest='legacy' WHERE external_id='7'")
+        assert repo.by_ids([rid])[0]["cover_url"] is None
+        assert sync.repair_legacy(conn, source, crawler, agent.gateway, 10)["collected"] == 1
+        review_id = sync.review.page(1, 0)["items"][0]["review_id"]
+        sync.review.decide("approve", [review_id], uuid4())
+        assert repo.by_ids([rid])[0]["cover_url"] == stored["cover_url"]
+        assert sync.repair_legacy(conn, source, crawler, agent.gateway, 10)["discovered"] == 0
         repo.update_recipe(rid, {"name":"人工确认菜名"})
         crawler.discover.return_value[0]["7"] = (crawler.discover.return_value[0]["7"][0],"v2")
         crawler.detail.return_value["name"] = "被改动的菜名"
-        assert run()["pending"] == 1
+        assert run()["collected"] == 1
+        review_id = sync.review.page(1, 0)["items"][0]["review_id"]
+        with pytest.raises(ValueError, match="人工编辑"):
+            sync.review.decide("approve", [review_id], uuid4())
+        sync.review.decide("reject", [review_id], uuid4())
         assert repo.by_ids([rid])[0]["name"] == "人工确认菜名"
+        assert sync.repair_legacy(conn, source, crawler, agent.gateway, 10)["discovered"] == 0
+        crawler.discover.return_value = ({"9": ("https://cook1cook.com/recipe/9", "v1")}, [])
+        crawler.detail.return_value.pop("image")
+        agent.gateway.complete_json.reset_mock()
+        agent.reindex.reset_mock()
+        assert run()["pending"] == 1
+        agent.gateway.complete_json.assert_not_called()
+        agent.reindex.assert_not_called()
+        assert not conn.execute("SELECT id FROM recipes WHERE external_id='9'").fetchone()
+        crawler.detail.return_value["image"] = ["https://img.cook1cook.com/test.jpg"]
         monkeypatch.setattr(sync, "DETAIL_LIMIT", 1)
         crawler.discover.return_value = ({str(i): (f"https://cook1cook.com/recipe/{i}", "") for i in (11,12)}, [])
         crawler.detail.reset_mock()
@@ -234,7 +332,7 @@ def test_crawl_once_and_preserve_manual_changes(database, monkeypatch):
         # 历史回拉应优先核实请求日附近的记录，但不能按修改时间强行入库。
         day = datetime(2020, 2, 3).date()
         crawler.detail.reset_mock()
-        result = sync._scan(conn, source, day, sync.now_hk(), crawler, repo, Mock(), agent, manual=True)
+        result = sync._scan(conn, source, day, sync.now_hk(), crawler, Mock(), manual=True)
         crawler.detail.assert_called_once_with("https://cook1cook.com/recipe/21")
         assert result["discovered"] == 0 and result["pending"] == 1
 
@@ -300,3 +398,123 @@ def test_rank_and_page_10k(database, monkeypatch, tmp_path, capsys):
     gateway.embed_texts.assert_not_called()
     with capsys.disabled():
         print(f"10k 接口 单并发 各20次 P95 首批 {sorted(first)[18]:.1f}ms 换批 {sorted(pages)[18]:.1f}ms 冷启动 {first[0]:.1f}ms")
+
+
+def test_targeted_search_and_review_visibility(database, monkeypatch, tmp_path):
+    from backend.repository.recommendation_repository import interests
+    from backend.services import recipe_cover_service as covers
+
+    app = Flask(__name__)
+    app.testing = True
+    for module in (ai, profile, recipes, admin):
+        app.register_blueprint(module.bp, url_prefix=f"/api/{module.bp.name}")
+    client = app.test_client()
+    user, other = uuid4(), uuid4()
+    claims = {"sub": str(user), "aud": "app"}
+    monkeypatch.setattr(auth.auth_service, "parse_access_token", lambda *a, **kw: claims)
+    monkeypatch.setattr(covers, "UPLOAD_DIR", tmp_path)
+    with db.db_session() as conn, conn.transaction():
+        for phone, uid in (("81", user), ("82", other)):
+            conn.execute("INSERT INTO users(id,phone,display_name,password_hash,password_algo,password_cost) VALUES(%s,%s,'搜索用户','x','x',1)", (uid, phone))
+    crawler = Mock()
+    crawler.categories.return_value = [("307", "四川菜")]
+    crawler.category_page.return_value = ([{"id": "80001", "title": "测试宮保雞丁"},
+                                          {"id": "80002", "title": "川味拌面"}], 2)
+    crawler.cover.return_value = (Path(__file__).parents[1] / "static/recipe-covers/default-2.jpg").read_bytes()
+    crawler.detail.return_value = {"name": "测试宮保雞丁", "recipeIngredient": ["鸡肉 100克"],
+                                   "recipeInstructions": ["将鸡肉炒熟"], "image": "https://img.cook1cook.com/test.jpg",
+                                   "nutrition": {"proteinContent": "10g"}, "datePublished": "2024-05-12T09:00:00+08:00"}
+    monkeypatch.setattr(sync, "RecipeCrawlerService", lambda progress: crawler)
+    monkeypatch.setattr(sync.AiGatewayService, "pool_enabled", lambda *a: False)
+    monkeypatch.setattr(sync.AiGatewayService, "is_available", lambda *a: True)
+    monkeypatch.setattr(sync.AiGatewayService, "complete_json", lambda *a, **kw: {"summary": "鸡肉炒熟后鲜香，可补充蛋白质。"})
+    monkeypatch.setattr(sync, "request_refill", Mock(side_effect=AssertionError("不可按日期搜索")))
+    search = client.post("/api/ai/recommend", json={"keyword": "测试宫保鸡丁"}).json
+    assert search["matching"]["tool"] == "exact" and not search["items"]
+    job = search["refill"]["job_id"]
+    endpoint = f"/api/recipes/refill/{job}"
+    assert client.get(endpoint).json["status"] == "queued"
+    sync._tick(search=True)
+    result = client.get(endpoint)
+    assert result.status_code == 200 and result.cache_control.no_store
+    assert len(result.json["previews"]) == 1
+    preview = result.json["previews"][0]
+    assert preview["name"] == "测试宫保鸡丁" and preview["id"] == 0
+    cached = client.get(endpoint, query_string={"cover": preview["review_id"]}).json
+    assert "cover_url" not in cached["previews"][0] and 0 < cached["expires_in"] <= 1800
+    assert preview["cover_url"].startswith("data:image/jpeg;base64,") and not list(tmp_path.iterdir())
+    assert not client.get("/api/recipes?keyword=测试宫保鸡丁").json["recipes"]
+    crawler.detail.assert_called_once_with("https://cook1cook.com/zh-hk/recipe/80001")
+    claims["sub"] = str(other)
+    assert client.get(endpoint).status_code == 404
+    claims["sub"] = str(user)
+    assert client.put("/api/profile", json={"blocked_foods": ["鸡肉"]}).status_code == 200
+    assert not client.get(endpoint).json["previews"]
+    assert client.put("/api/profile", json={"blocked_foods": []}).status_code == 200
+    assert client.get(endpoint).json["previews"]
+    sync.review.decide("reject", [preview["review_id"]], other)
+    assert not client.get(endpoint).json["previews"]
+    assert not client.get("/api/recipes?keyword=测试宫保鸡丁").json["recipes"]
+    assert interests(user)["search_preferences"] == []
+    fuzzy = {"keyword": "最近想吃清淡的，最好有肉"}
+    response = client.post("/api/ai/recommend", json=fuzzy).json
+    assert response["matching"]["tool"] == "semantic"
+    assert set(interests(user)["search_preferences"]) == {"清淡", "肉类"}
+    assert not interests(other)["search_preferences"]
+    again = client.post("/api/ai/recommend", json={**fuzzy, "resume": True, "version": response["version"]}).json
+    assert again["refill"] is None and again["reused_order"]
+    with db.db_session() as conn:
+        assert conn.execute("SELECT max(hits) FROM recipe_search_interests WHERE user_id=%s", (user,)).fetchone()["max"] == 1
+
+
+def test_admin_goal_and_task_control(database):
+    with db.db_session() as conn, conn.transaction():
+        conn.execute("UPDATE cook1cook_jobs SET status='stopped' WHERE trigger_type='admin' AND status='queued'")
+    count = len(RecipeRepository().list_recipes(scope="server")) + sync.review.page(1, 0)["total"]
+    task = sync.submit_plan("按差额补齐", count + 3, "total", [], [])
+    assert task["goal"] == 3
+    job_id = task["job_id"]
+    assert sync.control(job_id, "pause")["status"] == "paused"
+    assert sync.control(job_id, "resume")["status"] == "queued"
+    assert sync.control(job_id, "stop")["status"] == "stopped"
+    with pytest.raises(ValueError):
+        sync.control(job_id, "resume")
+    assert sync.submit_plan("无需新增", count, "total", [], [])["status"] == "completed"
+
+
+def test_admin_directed_collection_replaces_skips_and_approves_batch(database, monkeypatch, tmp_path):
+    from backend.services import recipe_cover_service as covers
+
+    monkeypatch.setattr(covers, "UPLOAD_DIR", tmp_path)
+    with db.db_session() as conn, conn.transaction():
+        conn.execute("UPDATE recipe_sources SET enabled=false WHERE name='Cook1Cook'")
+    crawler = Mock()
+    crawler.categories.return_value = [("307", "四川菜")]
+    crawler.category_page.return_value = ([
+        {"id": str(i), "title": name} for i, name in enumerate(
+            ["川味豆腐甲", "川味豆腐甲", "川味豆腐甜品", "失效菜", "川味豆腐乙", "多余菜"], 81001)
+    ], 6)
+    crawler.cover.return_value = (Path(__file__).parents[1] / "static/recipe-covers/default-1.png").read_bytes()
+    def detail(url):
+        i = int(url.split("/")[-1]) - 81001
+        if i == 3:
+            raise ValueError("详情未找到")
+        return {"name": crawler.category_page.return_value[0][i]["title"], "recipeIngredient": ["豆腐 200克"],
+                "image": "https://img.cook1cook.com/test.jpg", "nutrition": {"proteinContent": "8g"},
+                "recipeInstructions": ["清蒸"], "datePublished": "2024-03-03T08:00:00+08:00"}
+
+    crawler.detail.side_effect = detail
+    monkeypatch.setattr(sync, "RecipeCrawlerService", lambda progress: crawler)
+    monkeypatch.setattr(sync.AiGatewayService, "is_available", lambda *a: True)
+    monkeypatch.setattr(sync.AiGatewayService, "complete_json", lambda *a, **kw: {
+        "summary": "清蒸豆腐细嫩入味，可以补充蛋白质。"})
+    job = sync.submit_plan("采集两道川菜，排除甜品", 2, "add", ["川菜"], ["甜品"])
+    sync._tick()
+    result = sync.get_job(job["job_id"])
+    assert result["status"] == "completed" and result["collected"] == 2
+    assert result["checked"] == 5 and result["failed"] == 1 and result["skipped"] == 2
+    assert not list(tmp_path.iterdir())
+    reviews = [row["review_id"] for row in sync.review.page(10, 0)["items"] if row["name"].startswith("川味豆腐")]
+    assert len(reviews) == 2 and not RecipeRepository().list_recipes(keyword="川味豆腐")
+    assert sync.review.decide("approve", reviews, uuid4()) == {"count": 2}
+    assert len(RecipeRepository().list_recipes(keyword="川味豆腐")) == 2

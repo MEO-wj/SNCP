@@ -144,6 +144,16 @@ def test_model_required_even_for_chinese_and_no_unverified_numbers():
     gw.complete_json.assert_not_called()
 
 
+def test_repair_command_is_registered(monkeypatch):
+    from flask import Flask
+    from backend.services import cook1cook_service
+    monkeypatch.setattr(cook1cook_service.threading.Thread, "start", Mock())
+    app = Flask(__name__)
+    cook1cook_service.init_app(app)
+    result = app.test_cli_runner().invoke(args=["repair-cook1cook", "--help"])
+    assert result.exit_code == 0 and "--limit" in result.output
+
+
 def test_tools_strict_dispatch_and_response(monkeypatch):
     sync = tools.sync
     today = sync.now_hk().date()
@@ -175,3 +185,54 @@ def test_tools_strict_dispatch_and_response(monkeypatch):
     assert ack["tool_call_id"] == "c1" and json.loads(ack["content"])["job_id"] == 11
     tools.dispatch("cook1cook_update_today", {})
     submit.assert_called_with(today)
+
+
+def test_public_category_search_filters_names_and_paginates(monkeypatch):
+    from ai_end.services.recipe_search import search_remote
+    from ai_end.services.recipe_crawler_service import CATEGORIES, CATEGORY_API
+
+    source = RecipeCrawlerService()
+    def read(url):
+        if url == CATEGORIES:
+            return r'{\"id\":\"307\",\"name\":\"四川菜\",\"parentId\":\"27\"}'.encode()
+        assert url.startswith(CATEGORY_API + "?ids=307&page=")
+        assert url.endswith("&limit=12&sortBy=latest")
+        page = 2 if "page=2" in url else 1
+        return json.dumps({"total": 13, "recipes": [{"id": "99", "title": "麻辣豆腐"},
+            {"id": str(page), "title": "宮保雞丁"}, {"id": "bad", "title": "宮保雞丁"}]}).encode()
+    monkeypatch.setattr(source, "_read", read)
+    matches = list(search_remote(source, ["宫保鸡丁"], 5, hints=["川菜"], exact=True))
+    assert [row[0] for row in matches] == ["1", "2"]
+    assert [row[0] for row in search_remote(source, ["中餐"], 5)] == ["99", "1", "2"]
+    assert not list(search_remote(source, ["不存在的菜"], 5))
+
+
+def test_direct_and_semantic_search_plans():
+    from backend.services.recommendation_agent import RecommendationAgent
+    from backend.services.recipe_intent import preference_terms
+    gateway = Mock()
+    index = Mock()
+    agent = RecommendationAgent(gateway=gateway, index=index)
+    rows = [{"name": "番茄炒蛋", "id": 1}, {"name": "鸡蛋饼", "id": 2}]
+    plan = agent.search_plan("西红柿炒蛋", rows)
+    result = agent.recommend({"recipes": rows, "keyword": "西红柿炒蛋", "search_plan": plan})
+    assert result["recipe_ids"] == [1] and result["matching"]["tool"] == "exact"
+    gateway.complete_json.assert_not_called()
+    index.similarities.assert_not_called()
+    gateway.complete_json.return_value = {"tool": "semantic", "terms": ["清淡", "肉类", "https://test", "不相关"]}
+    plan = agent.search_plan("想要清淡的，有点肉，不要辣", rows)
+    assert preference_terms(plan) == ["清淡", "肉类"]
+    assert "https://test" not in plan["terms"]
+    assert "不要辣" not in gateway.complete_json.call_args.args[0][-1]["content"]
+
+
+def test_admin_agent_target_and_quota(monkeypatch):
+    gateway = Mock()
+    gateway.complete_json.return_value = {"mode": "add", "count": 105, "terms": ["中式"], "exclude": ["甜品"]}
+    submit = Mock(return_value={"job_id": 3, "status": "queued"})
+    monkeypatch.setattr(tools.sync, "submit_plan", submit)
+    instruction = "帮我拉取100多道中餐，不要甜品"
+    assert tools.assistant(instruction, gateway)["job_id"] == 3
+    submit.assert_called_once_with(instruction, 120, "add", ["中式"], ["甜品"])
+    assert tools.assistant("拉取20道食谱", gateway)["status"] == "clarify"
+    assert submit.call_count == 1

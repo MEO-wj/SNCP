@@ -1,3 +1,4 @@
+import { subscribeAuthToken } from '@/hooks/use-auth-token';
 import { getApiBaseUrl } from '@/services/api';
 import type { Recipe } from '@/types/recipe';
 
@@ -8,6 +9,7 @@ type RecipeIngredient = {
 
 export type RecipePost = {
   id: string;
+  preview: boolean;
   name: string;
   cuisine: string;
   tags: string[];
@@ -34,6 +36,7 @@ function normalizeCoverUrlForDisplay(value: string | undefined | null): string {
   if (!coverUrl) {
     return '';
   }
+  if (coverUrl.startsWith('data:image/')) return coverUrl;
   if (coverUrl.startsWith('/static/')) {
     return `${getApiOrigin()}${coverUrl}`;
   }
@@ -78,6 +81,8 @@ function normalizeSteps(steps: Recipe['steps'] | undefined): string[] {
 }
 
 const RECIPE_POST_CACHE = new Map<string, RecipePost>();
+// 预览仅供发起搜索的会话打开，不写本地存储，也不跨账号复用。
+subscribeAuthToken(() => RECIPE_POST_CACHE.clear());
 
 export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
   return recipes.map((recipe, index) => {
@@ -89,7 +94,8 @@ export function mapLibraryRecipesToPosts(recipes: Recipe[]): RecipePost[] {
     const ingredients = normalizeIngredients(recipe.ingredients);
 
     return {
-      id: `library-${recipe.id}`,
+      id: recipe.review_id ? `preview-${recipe.review_id}` : `library-${recipe.id}`,
+      preview: Boolean(recipe.review_id),
       name,
       cuisine,
       tags,

@@ -1,5 +1,6 @@
 export type Recipe = {
   id: number | string;
+  review_id?: number;
   name: string;
   summary?: string;
   source?: string;
