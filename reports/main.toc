@@ -1,8 +1,24 @@
 \contentsline {section}{\numberline {1}绪论}{3}{section.1}%
-\contentsline {section}{\numberline {2}系统需求与总体设计}{3}{section.2}%
-\contentsline {section}{\numberline {3}关键技术实现}{3}{section.3}%
-\contentsline {section}{\numberline {4}系统实现与展示}{3}{section.4}%
-\contentsline {section}{\numberline {5}系统测试与结果分析}{3}{section.5}%
-\contentsline {section}{\numberline {6}总结与展望}{3}{section.6}%
-\contentsline {section}{\numberline {A}程序目录与运行说明}{3}{appendix.A}%
-\contentsline {section}{\numberline {B}AI 工具使用说明}{3}{appendix.B}%
+\contentsline {subsection}{\numberline {1.1}背景与问题}{3}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}项目简介}{3}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}本文工作与组织结构}{3}{subsection.1.3}%
+\contentsline {section}{\numberline {2}系统需求与总体设计}{4}{section.2}%
+\contentsline {subsection}{\numberline {2.1}需求分析}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}总体架构}{4}{subsection.2.2}%
+\contentsline {section}{\numberline {3}爬虫与 Agent 的融合设计}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}融合点一：自然语言到结构化任务}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}融合点二：受限工具调用与双层校验}{5}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}融合点三：任务驱动的自主检索策略}{6}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}融合点四：用户检索缺口与推荐缺口联动}{6}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}融合点五：内容理解与质量校验}{6}{subsection.3.5}%
+\contentsline {section}{\numberline {4}工程架构实现}{7}{section.4}%
+\contentsline {subsection}{\numberline {4.1}任务模型与状态机}{7}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}双队列调度与幂等消费}{7}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}增量扫描与去重策略}{8}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}治理数据模型与发布流程}{8}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}安全、合规与降级}{8}{subsection.4.5}%
+\contentsline {section}{\numberline {5}系统实现与展示}{9}{section.5}%
+\contentsline {section}{\numberline {6}系统测试与结果分析}{10}{section.6}%
+\contentsline {subsection}{\numberline {6.1}测试方案与结果}{10}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}讨论与局限}{10}{subsection.6.2}%
+\contentsline {section}{\numberline {7}总结与展望}{11}{section.7}%
