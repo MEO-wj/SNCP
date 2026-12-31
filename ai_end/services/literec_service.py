@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 EmbedFn = Callable[[list[str]], list[list[float]]]
 DEFAULT_DIM = 256
-TEMPLATE_VERSION = "recipe-interest-v2"
+TEMPLATE_VERSION = "recipe-interest-v3"
 _DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "recipe_index.sqlite"
 
 
@@ -38,6 +38,7 @@ def build_recipe_doc(recipe: dict[str, Any]) -> str:
         ("主料为", main), ("辅料为", sides),
         ("做法为", recipe.get("cooking_methods")), ("口味", recipe.get("flavors")),
         ("口感", recipe.get("textures")), ("适合", recipe.get("meal_types")),
+        ("简介", [s.rstrip("。！？") for s in terms(recipe.get("summary"))]),
     ]
     return "".join(prefix + "、".join(values) + "。" for prefix, field in fields if (values := terms(field)))
 
@@ -148,12 +149,32 @@ class RecipeVectorIndex:
         return len(self._encode(docs, embed_fn, model))
 
     def similarities(
-        self, query: str, documents: dict[int, str], embed_fn: EmbedFn | None = None, *, model: str = "",
+        self, query: str, documents: dict[int, str], embed_fn: EmbedFn | None = None, *,
+        model: str = "", weights: dict[int, float] | None = None,
     ) -> dict[int, float]:
-        """不读取候选以外的旧向量；已归一化，点积即余弦相似度。"""
-        if not query or not documents:
+        """在同一向量空间聚合行为和饮食特征，浏览与收藏只复用已编码的食谱。"""
+        if not documents or not (query or weights):
             return {}
-        query_vector, *vectors = self._encode([query, *documents.values()], embed_fn, model)
+        texts = list(documents.values())
+        if query:
+            texts.append(query)
+        vectors = self._encode(texts, embed_fn, model)
+        query_vector = vectors.pop() if query else None
+        if weights:
+            selected = [(weights[rid], v) for rid, v in zip(documents, vectors) if rid in weights]
+            if selected:
+                # 先求加权均值，避免累计行为数量淹没用户明确偏好和餐次。
+                total = sum(weight for weight, _ in selected)
+                center = [0.0] * len(vectors[0])
+                for weight, vector in selected:
+                    for i, value in enumerate(vector):
+                        center[i] += weight * value
+                if query_vector is not None:
+                    center = [v + total * q for v, q in zip(center, query_vector)]
+                if any(center):
+                    query_vector = _unit(center)
+        if query_vector is None:
+            return {}
         return {
             recipe_id: round(sum(a * b for a, b in zip(query_vector, vector)), 6)
             for recipe_id, vector in zip(documents, vectors)

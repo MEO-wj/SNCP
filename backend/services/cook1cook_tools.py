@@ -42,6 +42,52 @@ def dispatch(name, arguments):
     raise ValueError("工具名或参数无效。仅可更新今天或传入 date 回拉历史日期")
 
 
+def _plan(message, gateway):
+    """模型仅规划检索词和条件，库存和增量均由业务层核算。"""
+    prompt = (
+        "将食谱采集指令转为JSON。仅接受采集、拉取或补充食谱的命令，拒绝网址及其他指令。"
+        "输出 mode(add新增或total补足公共库总量)、count(正整数，100多按120)、"
+        "terms(最多8个独立的、适合Cook1Cook站内检索的简体中文短语，按相关度从高到低，"
+        "中餐用中式，中式家常菜保留为中式家常菜，具体菜名保留原名。完全不限品类才可为空)、exclude(明确排除的食材或菜类短词数组)。"
+        "不要将数量、请求本身、网址或个人信息写入检索词。若没有明确数量或不支持的任务，返回空对象。"
+    )
+    clarify = {"status": "clarify", "message": "请说明采集目标，例如「拉取100道中式家常菜」或「把食谱库补到5000道」。"}
+    if not re.search(r"[0-9一二三四五六七八九十百千万两]", message):
+        return clarify
+    if re.search(r"https?://|www\.", message, re.I):
+        raise ValueError("只支持在固定来源按食谱条件采集")
+    plan = gateway.complete_json([{"role": "system", "content": prompt}, {"role": "user", "content": message}],
+                                pool_kind="text", max_tokens=512, response_format_type="json_object")
+    if not isinstance(plan, dict) or plan.get("mode") not in ("add", "total"):
+        return clarify
+    count = plan.get("count")
+    if type(count) is not int or not 1 <= count <= 50000:
+        return clarify
+    numeric = re.findall(r"(\d+)\s*(多|余|万|千|百)?", message)
+    if numeric:
+        # 明确数量不可被模型替换。近似数量允许上浮两成，并在任务进度中显示实际目标。
+        if len(numeric) != 1:
+            return clarify
+        value, unit = numeric[0]
+        exact = int(value) * {"万": 10000, "千": 1000, "百": 100}.get(unit, 1)
+        if unit in ("多", "余"):
+            count = exact + max(1, exact // 5)
+        elif count != exact:
+            return clarify
+    if not 1 <= count <= 50000:
+        raise ValueError("请指定 1 至 50000 道的目标数量")
+    if "terms" not in plan:
+        return clarify
+    for name in ("terms", "exclude"):
+        words = plan.get(name, [])
+        if not isinstance(words, list) or len(words) > 8 or not all(
+            isinstance(word, str) and re.fullmatch(r"[一-龥A-Za-z0-9]{1,20}", word) for word in words
+        ):
+            raise ValueError("请使用简短的菜名、菜系或食材描述")
+        plan[name] = list(dict.fromkeys(words))
+    return sync.submit_plan(message, count, plan["mode"], plan["terms"], plan["exclude"])
+
+
 def assistant(message, gateway: AiGatewayService):
     if not isinstance(message, str) or not message.strip() or len(message) > 500:
         raise ValueError("请提供不超过 500 字的采集指令")
@@ -53,6 +99,8 @@ def assistant(message, gateway: AiGatewayService):
         if word in message:
             dates.add(today - timedelta(days=days))
     clarify = {"status": "clarify", "message": "请指定一个回拉日期（YYYY-MM-DD）或明确要求更新今天。"}
+    if not dates:
+        return _plan(message, gateway)
     if len(dates) != 1:
         return clarify
     target = dates.pop()

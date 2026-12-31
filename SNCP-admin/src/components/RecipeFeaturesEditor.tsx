@@ -10,13 +10,14 @@ const nutrients = {
   fiber: '膳食纤维 g', sodium: '钠 mg', sugar: '糖 g',
 };
 
-export default function RecipeFeaturesEditor({ value, onChange }: {
+export default function RecipeFeaturesEditor({ value, onChange, requireSummary }: {
+  requireSummary?: boolean;
   value: RecipeFeatures;
   onChange: (changes: Partial<RecipeFeatures>) => void;
 }) {
   return (
     <>
-      <Field label="简介" optional hint="简述可以补充的营养，不写精确数值或疗效。">
+      <Field label="简介" optional={!requireSummary} hint="简述可以补充的营养，不写精确数值或疗效。">
         <textarea value={value.summary ?? ''} onChange={(e) => onChange({ summary: e.target.value })} />
       </Field>
       <div className="grid-2">

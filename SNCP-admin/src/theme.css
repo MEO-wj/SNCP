@@ -3468,3 +3468,76 @@ textarea {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 14px;
 }
+
+/* 智能采集与审批 */
+.collection-heading,
+.collection-query,
+.collection-row,
+.collection-info,
+.review-toolbar,
+.review-actions,
+.review-tabs,
+.review-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.collection-heading > svg { flex: none }
+.collection-heading .card-subtitle { margin-top: 3px }
+.collection-query { margin-top: 16px }
+.collection-query input[type='text'],
+.collection-options input[type='date'] {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding-inline: 12px;
+}
+.collection-query input[type='text']:focus { outline: 2px solid var(--butter) }
+.collection-query .btn { border-radius: var(--radius-sm); flex: none; min-width: 126px }
+.collection-status { margin-top: 16px; font-size: 14px; overflow-wrap: anywhere }
+.collection-row, .collection-info, .review-toolbar, .review-actions { flex-wrap: wrap }
+.collection-row { font-variant-numeric: tabular-nums }
+.collection-row progress {
+  flex: 1 1 110px;
+  min-width: 80px;
+  height: 14px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  appearance: none;
+}
+.collection-row progress::-webkit-progress-bar { background: var(--surface-soft) }
+.collection-row progress::-webkit-progress-value { background: var(--green); border-radius: 16px }
+.collection-row progress::-moz-progress-bar { background: var(--green); border-radius: 16px }
+.collection-info, .review-toolbar { justify-content: space-between }
+.collection-info, .collection-options { color: var(--text-secondary); font-size: 13px; margin-top: 12px }
+.collection-status summary, .collection-options summary { cursor: pointer }
+.collection-options .collection-row { margin-top: 12px }
+.collection-options input[type='date'] { width: auto }
+.review-toolbar { margin: 18px 0 14px }
+.review-tabs { gap: 4px }
+.review-tabs button {
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  font-size: 16px;
+  padding: 9px 16px;
+  font-weight: 750;
+}
+.review-tabs button[aria-pressed=true] { background: var(--butter); box-shadow: inset 0 -2px var(--ink) }
+.review-tabs span { background: var(--surface); padding: 2px 7px; border-radius: 12px; font-size: 13px }
+.review-actions { gap: 7px; font-size: 13px }
+.review-list input { accent-color: var(--ink); width: 17px; height: 17px; cursor: pointer }
+.review-list td:last-child { width: 292px }
+.review-list .cover-thumb { display: block; width: 78px; height: 52px }
+.review-list small { display: block; color: var(--text-muted) }
+.review-list .review-actions button:nth-child(2) { color: var(--green); background: var(--green-soft); border-color: var(--green) }
+.review-preview { margin-bottom: 18px; font-size: 13px }
+.review-preview .cover-thumb { width: 112px; height: 96px; object-fit: contain }
+.review-preview p { margin-bottom: 0; color: var(--text-secondary) }
+.review-preview a { margin-left: 12px; text-decoration: underline }
+@media (max-width: 610px) {
+  .collection-query { flex-direction: column; align-items: stretch }
+  .collection-row progress { order: -1; flex-basis: 100% }
+  .review-tabs button { font-size: 14px; padding-inline: 12px }
+}

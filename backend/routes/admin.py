@@ -21,7 +21,7 @@ from backend.services.app_update_service import AppUpdateService
 from backend.services.ai_channel_service import AiChannelService
 from backend.services.ai_gateway_service import AiGatewayService
 from backend.services.recommendation_agent import RecommendationAgent
-from backend.services import cook1cook_service, cook1cook_tools
+from backend.services import cook1cook_review, cook1cook_service, cook1cook_tools
 from backend.utils.origin_guard import check_admin_origin
 from backend.utils.request_context import get_request_user_id
 from backend.utils.timezone_context import resolve_request_tzinfo
@@ -491,15 +491,46 @@ def cook1cook_submit(operation: str):
     return jsonify(result), 202 if result["status"] in ("queued", "running") else 200
 
 
-@bp.route("/recipe_sources/cook1cook/jobs/<int:job_id>", methods=["GET"])
+@bp.route("/recipe_sources/cook1cook/jobs/latest", defaults={"job_id": None})
+@bp.route("/recipe_sources/cook1cook/jobs/<int:job_id>", methods=["GET", "POST"])
 @admin_required
-def cook1cook_job(job_id: int):
+def cook1cook_job(job_id: int | None):
     if request.auth_claims.get("aud") != ADMIN_AUDIENCE:
         return jsonify(error="请使用管理后台会话"), 403
+    if job_id is None:
+        return jsonify(cook1cook_service.latest_job() or {})
+    if request.method == "POST":
+        check_admin_origin(config)
+        data = request.get_json(silent=True)
+        try:
+            return jsonify(cook1cook_service.control(job_id, data.get("action") if isinstance(data, dict) else None))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
     job = cook1cook_service.get_job(job_id)
     if not job:
         return jsonify({"error": "采集任务不存在"}), 404
     return jsonify(job), 200
+
+
+@bp.route("/recipe_sources/cook1cook/reviews", methods=["GET", "POST"], defaults={"review_id": None})
+@bp.route("/recipe_sources/cook1cook/reviews/<int:review_id>", methods=["PATCH"])
+@admin_required
+def cook1cook_reviews(review_id: int | None):
+    if request.auth_claims.get("aud") != ADMIN_AUDIENCE:
+        return jsonify(error="请使用管理后台会话"), 403
+    try:
+        if request.method == "GET":
+            return jsonify(cook1cook_review.page(int(request.args.get("limit", 20)), int(request.args.get("offset", 0))))
+        check_admin_origin(config)
+        if request.method == "PATCH":
+            from backend.routes.recipes import _recipe_input
+            return jsonify(recipe=cook1cook_review.edit(review_id, _recipe_input(allow_cover=False)))
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise ValueError("请指定审核动作和编号")
+        return jsonify(cook1cook_review.decide(data.get("action"), data.get("ids"), get_request_user_id(request)))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
 
 
 @bp.route("/recipes/reindex", methods=["POST"])
