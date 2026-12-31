@@ -4,8 +4,16 @@ from __future__ import annotations
 
 import re
 
+from opencc import OpenCC
+
+from ai_end.data.food_catalog import FOOD_CATALOG
 from ai_end.services.food_catalog_service import exact_food_id
-from ai_end.skills.recipe_localization_skill import build_recipe_localization_messages
+from ai_end.skills.recipe_localization_skill import build_recipe_localization_messages, build_recipe_summary_messages
+from backend.services.recipe_cover_service import compress_recipe_cover
+
+_SIMPLIFIED = OpenCC("hk2s")
+_FOODS = {row["id"]: row["nutrition"] for row in FOOD_CATALOG}
+_LABELS = {"protein": "蛋白质", "fiber": "膳食纤维", "carbs": "碳水化合物"}
 
 _PLACEHOLDER = re.compile(r"未命名食谱|食材\s*\d+|外部食[材谱]|其他食材|按常规步骤|未知食材|待核实")
 _AMOUNT = r"(?:约|約)?(?:[\d./½¼¾]+(?:[-~至][\d.]+)?\s*[^\d]*|适量|適量|少许|少許|一撮)"
@@ -62,15 +70,72 @@ def _nutrition(values: dict) -> dict:
     return result
 
 
-def _cover(image):
-    if isinstance(image, list):
-        image = image[0] if image else None
-    if isinstance(image, dict):
-        image = image.get("url")
-    return image if isinstance(image, str) and image.startswith("https://") else None
+def _simplified(value):
+    if isinstance(value, str):
+        return _SIMPLIFIED.convert(value)
+    if isinstance(value, list):
+        return [_simplified(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _simplified(v) for k, v in value.items()}
+    return value
+
+
+def simplify_recipe_fields(payload: dict) -> dict:
+    """审核编辑也走同一套转换，保留来源链接、日期和各类标识。"""
+    fields = {"name", "aliases", "cuisine", "food_category", "summary", "tags", "suitable_for",
+              "steps", "ingredients", "meal_types", "textures", "flavors", "cooking_methods",
+              "allergens", "nutrition_tags", "source_description", "source_yield"}
+    return {k: _simplified(v) if k in fields else v for k, v in payload.items()}
+
+
+def fetch_cover(raw, crawler) -> bytes:
+    images = raw.get("image")
+    images = images if isinstance(images, list) else [images]
+    for image in images[:5]:
+        if isinstance(image, dict):
+            image = image.get("url") or image.get("contentUrl")
+        if not isinstance(image, str) or not image.strip():
+            continue
+        try:
+            return compress_recipe_cover(crawler.cover(image.strip()))
+        except (ValueError, OSError):
+            continue
+    raise ValueError("缺少可下载且能解码的食谱封面")
+
+
+def _enrich(recipe: dict, gateway) -> None:
+    # 总量口径不明时只允许定性描述。原站未提供该项时可参考精确匹配的食材，不回填数值。
+    values = recipe["nutrition"]
+    foods = [_FOODS.get(item["food_id"], {}) for item in recipe["ingredients"]]
+    nutrients = [label for key, label in _LABELS.items()
+                 if values.get(key, 0) > 0 or (key not in values and any(food.get(key, 0) > 0 for food in foods))]
+    fields = ("name", "cuisine", "food_category", "steps", "tags", "source_description")
+    source = {key: recipe[key] for key in fields}
+    source["ingredients"] = [i["name"] for i in recipe["ingredients"]]
+    source["可用营养素"] = nutrients
+    if not gateway.is_available("text"):
+        raise ValueError("缺少可用的食谱简介文本模型")
+    result = gateway.complete_json(build_recipe_summary_messages(source), pool_kind="text",
+                                   max_tokens=700, response_format_type="json_object")
+    summary = _simplified(result.get("summary"))
+    if not _chinese(summary) or not 10 <= len(summary.strip()) <= 120:
+        raise ValueError("模型未生成有效的中文食谱简介")
+    mentioned = [label for label in _LABELS.values() if label in summary]
+    if ((nutrients and not mentioned) or not set(mentioned).issubset(nutrients)
+            or re.search(r"\d|https?://|富含|高蛋白|低脂|低糖|低盐|高纤|治疗|预防|治愈|降血|降糖|"
+                         r"补血|补钙|增强免疫|维生素|矿物质|补铁|减肥|抗癌", summary, re.I)):
+        raise ValueError("简介含未核实的营养或功效描述，或缺少可用营养信息")
+    recipe.update(summary=summary.strip(), nutrition_tags=mentioned)
+    for key in ("cooking_methods", "flavors", "textures", "meal_types"):
+        labels = _strings(_simplified(result.get(key)))
+        recipe[key] = [label for label in labels if _chinese(label) and len(label) <= 12][:5]
 
 
 def normalize_recipe(raw: dict, external_id: str, url: str, gateway) -> dict:
+    # 原文仅留在采集目录。转换业务文本，保留外部编号、链接及日期。
+    raw = {k: _simplified(v) if k in {"name", "recipeIngredient", "recipeInstructions", "recipeCuisine",
+                                      "recipeCategory", "description", "keywords", "recipeYield"} else v
+           for k, v in raw.items()}
     lines = raw.get("recipeIngredient")
     steps = _steps(raw.get("recipeInstructions"))
     if not isinstance(lines, list) or not lines or not steps or not raw.get("name"):
@@ -86,10 +151,10 @@ def normalize_recipe(raw: dict, external_id: str, url: str, gateway) -> dict:
     if not all(_chinese(x) for x in [name, *steps, *(i["name"] for i in ingredients)]):
         if not gateway.is_available("text"):
             raise ValueError("需要文本模型核对原文")
-        localized = gateway.complete_json(
+        localized = _simplified(gateway.complete_json(
             build_recipe_localization_messages({**raw, "recipeInstructions": steps}),
             pool_kind="text", max_tokens=4000, response_format_type="json_object",
-        )
+        ))
         if localized.get("uncertain") is not False:
             raise ValueError("食材或步骤翻译待核实")
         name = localized["name"]
@@ -120,20 +185,17 @@ def normalize_recipe(raw: dict, external_id: str, url: str, gateway) -> dict:
     if grams and float(grams[1]) > 0:
         basis = "per_serving"
     values = _nutrition(nutrition)
-    # 只描述有来源的营养种类，避免从菜名推断含量或声称达到高含量标准。
-    labels = {"protein": "蛋白质", "fiber": "膳食纤维", "carbs": "碳水化合物"}
-    nutrients = [label for key, label in labels.items() if values.get(key, 0) > 0] if basis != "unknown" else []
-    return {
-        "summary": "可补充" + "、".join(nutrients[:2]) + "。" if nutrients else "",
-        "nutrition_tags": nutrients,
+    recipe = {
         "source_description": str(raw.get("description") or "").strip(),
         "source_yield": raw.get("recipeYield"), "source_published_at": raw.get("datePublished"),
         "source_modified_at": raw.get("dateModified"),
         "serving_g": float(grams[1]) if grams else None,
         "external_id": external_id, "source_url": url, "source_provider": "Cook1Cook",
-        "name": name, "cover_url": _cover(raw.get("image")), "cuisine": cuisine,
+        "name": name, "cuisine": cuisine,
         "food_category": category, "ingredients": items, "steps": steps,
         "tags": _strings(raw.get("keywords")), "suitable_for": [],
         "servings": int(portions[1]) if portions else None, "nutrition_source": url,
         "nutrition_basis": basis, "nutrition": values,
     }
+    _enrich(recipe, gateway)
+    return recipe

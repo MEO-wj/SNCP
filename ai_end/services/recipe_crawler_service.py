@@ -6,6 +6,7 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import requests
@@ -29,9 +30,13 @@ class RecipeCrawlerService:
         self.progress = progress
         self.last_request = 0.0
 
-    def _read(self, url: str) -> bytes:
+    def _read(self, url: str, *, cover=False) -> bytes:
         # 站点地图属于外部输入。仅请求白名单地址，不跟随登录或验证码重定向。
-        if url != SITE + "/sitemap.xml" and not (MAP_URL.fullmatch(url) or RECIPE_URL.fullmatch(url)):
+        if cover:
+            parsed = urlsplit(url)
+            if parsed.scheme != "https" or parsed.netloc not in {"img.cook1cook.com", "cook1cook.com"}:
+                raise ValueError("封面地址不属于 Cook1Cook")
+        elif url != SITE + "/sitemap.xml" and not (MAP_URL.fullmatch(url) or RECIPE_URL.fullmatch(url)):
             raise ValueError("非 Cook1Cook 食谱地址")
         time.sleep(max(0.0, self.last_request + 1 - time.monotonic()))
         self.last_request = time.monotonic()
@@ -40,13 +45,16 @@ class RecipeCrawlerService:
             if response.status_code != 200:
                 raise ValueError(f"来源请求失败 HTTP {response.status_code}")
             # 限制解压后大小，避免失效页面耗尽工作进程内存。
-            limit = (50 if url.endswith(".xml") else 4) * 1024 * 1024
+            limit = (8 if cover else 50 if url.endswith(".xml") else 4) * 1024 * 1024
             body = bytearray()
             for chunk in response.iter_content(65536):
                 body.extend(chunk)
                 if len(body) > limit:
                     raise ValueError("来源响应超过大小限制")
             return bytes(body)
+
+    def cover(self, url: str) -> bytes:
+        return self._read(url, cover=True)
 
     def _entries(self, url: str, tag: str):
         raw = self._read(url)

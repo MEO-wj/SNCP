@@ -167,6 +167,10 @@ class RecipeRepository:
             return None
         recipe = dict(row)
         recipe = {**(recipe.pop("features", {}) or {}), **recipe}
+        # 旧采集数据修复前不把第三方图片地址下发给客户端，后台仍可查看原记录。
+        if recipe.get("source_provider") == "Cook1Cook" and not (recipe.get("cover_url") or "").startswith("/static/"):
+            recipe["cover_url"] = None
+            recipe["enabled"] = False
         recipe.pop("manually_edited", None)
         recipe["source"] = "library"
         recipe["library_scope"] = "server"
