@@ -55,7 +55,7 @@ export type AiModelUsage = {
   model_key: string;
   model_name: string;
   provider: AiProviderType;
-  model_kind: 'text' | 'image';
+  model_kind: 'text' | 'image' | 'embedding';
   prompt_tokens: number;
   completion_tokens: number;
   token_total: number;
@@ -66,7 +66,7 @@ export type DailyAiModelUsage = {
   model_key: string;
   model_name: string;
   provider: AiProviderType;
-  model_kind: 'text' | 'image';
+  model_kind: 'text' | 'image' | 'embedding';
   call_count: number;
   token_total: number;
 };
@@ -88,6 +88,7 @@ export type OverviewSnapshot = {
   tokens: {
     text: TokenStats;
     image: TokenStats;
+    embedding: TokenStats;
   };
   daily_model_usage: DailyModelUsagePoint[];
   usage_range: {

@@ -3013,6 +3013,7 @@ textarea {
 .metric-card + .metric-card { border-left: 1px solid var(--border-strong) }
 .metric-card strong, .today-ring strong { font: 700 clamp(26px,2.8vw,46px)/1.15 Georgia,serif; color: var(--ink); font-variant-numeric: tabular-nums }
 .chart-pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,26%); gap: 16px }
+.quota-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px,100%), 1fr)) }
 .chart-pair .card-heading { align-items: center; flex-wrap: wrap; gap: 9px }
 .chart-pair .card-actions { flex-shrink: 1 }
 .trend-controls { justify-content: flex-start }

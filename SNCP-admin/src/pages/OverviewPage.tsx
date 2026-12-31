@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   BrainCircuit,
+  Database,
   ScanLine,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,18 +33,24 @@ const METRICS: Metric[] = [
 
 const TEXT_MODEL_COLORS = ['#ffdd82', '#d1ab66', '#b6916c', '#d49169', '#f6c98d', '#976749'];
 const IMAGE_MODEL_COLORS = ['#abb79a', '#62796a', '#87aca5', '#8496ac', '#aab9c8', '#35677f'];
+const EMBEDDING_MODEL_COLORS = ['#c2acd4', '#9477ad', '#b69bb5', '#9fa9c9', '#d5bddb', '#755d8c'];
+const MODEL_COLORS: Record<AiModelUsage['model_kind'], string[]> = {
+  text: TEXT_MODEL_COLORS,
+  image: IMAGE_MODEL_COLORS,
+  embedding: EMBEDDING_MODEL_COLORS,
+};
 const TREND_COLORS = ['#eabe56', '#98a78b', '#bb8063', '#9582a5', '#7298a1', '#b39a78'];
 
 type TrendMetric = 'calls' | 'tokens';
 type TrendStyle = 'bar' | 'line';
-type TrendScope = 'all' | 'text' | 'image';
+type TrendScope = 'all' | 'text' | 'image' | 'embedding';
 type TrendRange = 7 | 30 | 'all';
 type TrendDatum = { key: string; label: string; [key: string]: string | number };
 type TrendSeries = {
   key: string;
   name: string;
   provider: string;
-  kind: 'text' | 'image';
+  kind: 'text' | 'image' | 'embedding';
   color: string;
   total: number;
 };
@@ -102,7 +109,7 @@ function TokenCard({
   icon: LucideIcon;
 }) {
   const reducedMotion = useReducedMotion();
-  const palette = token.models[0]?.model_kind === 'image' ? IMAGE_MODEL_COLORS : TEXT_MODEL_COLORS;
+  const palette = MODEL_COLORS[token.models[0]?.model_kind ?? 'text'];
   const tokenTotal = token.models.reduce((sum, model) => sum + model.token_total, 0);
   const chartModels = token.models
     .filter((model) => model.token_total > 0)
@@ -237,6 +244,7 @@ export default function OverviewPage() {
   const distribution = [
     { name: '文本模型', value: data.tokens.text.call_today, color: '#ffdf88' },
     { name: '图像模型', value: data.tokens.image.call_today, color: '#b3b99e' },
+    { name: '向量模型', value: data.tokens.embedding.call_today, color: '#c2acd4' },
   ];
   const total = distribution.reduce((sum, item) => sum + item.value, 0);
 
@@ -264,7 +272,7 @@ export default function OverviewPage() {
                 {([[7, '近 7 天'], [30, '近 30 天'], ['all', '全部历史']] as const).map(([value, label]) => <button type="button" className={trendRange === value ? 'active' : ''} onClick={() => setTrendRange(value)} key={value}>{label}</button>)}
               </div>
               <div className="segmented-control" role="group" aria-label="模型范围">
-                {([['all', '全部'], ['text', '文本'], ['image', '视觉']] as const).map(([value, label]) => <button type="button" className={trendScope === value ? 'active' : ''} onClick={() => setTrendScope(value)} key={value}>{label}</button>)}
+                {([['all', '全部'], ['text', '文本'], ['image', '视觉'], ['embedding', '向量']] as const).map(([value, label]) => <button type="button" className={trendScope === value ? 'active' : ''} onClick={() => setTrendScope(value)} key={value}>{label}</button>)}
               </div>
               <div className="segmented-control" role="group" aria-label="统计指标">
                 <button type="button" className={trendMetric === 'calls' ? 'active' : ''} onClick={() => setTrendMetric('calls')}>调用次数</button>
@@ -386,6 +394,12 @@ export default function OverviewPage() {
           subtitle="识图与图片食谱解析等视觉能力"
           token={data.tokens.image}
           icon={ScanLine}
+        />
+        <TokenCard
+          title="向量模型用量"
+          subtitle="向量检索与食谱入库等向量能力"
+          token={data.tokens.embedding}
+          icon={Database}
         />
       </div>
 
