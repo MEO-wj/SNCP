@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from backend.repository.recipe_repository import RecipeRepository
-from backend.repository.recommendation_repository import interact, interests
+from backend.repository.recommendation_repository import favorite_ids, interact
 from backend.utils.request_context import get_request_user_id
 from backend.routes.auth import login_required
 from backend.services.cache_service import bump_global_recipe_library_version
@@ -69,7 +69,7 @@ def _normalize_recipes_for_response(recipes: list[dict]) -> list[dict]:
     return [_normalize_recipe_for_response(recipe) for recipe in recipes]
 
 
-def _recipe_input():
+def _recipe_input(*, allow_cover=True):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         raise ValueError("请传入食谱对象")
@@ -110,6 +110,9 @@ def _recipe_input():
         data.setdefault("allergens_verified", False)
     if type(data.get("allergens_verified", False)) is not bool:
         raise ValueError("请明确过敏原核实状态")
+    if not allow_cover:
+        data.pop("cover_url", None)
+        return data
     return prepare_recipe_cover_payload(data, _public_base_url())
 
 
@@ -196,7 +199,7 @@ def get_recipe(recipe_id):
 @bp.get("/favorites")
 @login_required
 def favorite_recipes():
-    ids = interests(get_request_user_id(request))["favorites"]
+    ids = favorite_ids(get_request_user_id(request))
     return jsonify(recipes=_normalize_recipes_for_response(recipe_repo.by_ids(ids)))
 
 
@@ -214,8 +217,15 @@ def recipe_interest(recipe_id):
 @bp.get("/refill/<int:job_id>")
 @login_required
 def refill_status(job_id):
-    from backend.services.cook1cook_service import get_job
-    job = get_job(job_id)
-    if not job:
-        return jsonify(error="任务不存在"), 404
-    return jsonify(status=job["status"], changed=bool(job.get("created") or job.get("updated")))
+    from backend.routes.ai import meal_repo, profile_repo, recommendation_agent, rule_repo
+    from backend.services.recommendation_workflow import preview_page
+    known = request.args.getlist("cover", type=int)
+    if len(known) > 6 or any(not 0 < rid < 2**63 for rid in known):
+        return jsonify(error="预览封面编号无效"), 400
+    result = preview_page(get_request_user_id(request), job_id, recommendation_agent,
+                          profile_repo, rule_repo, meal_repo, known)
+    if result is None:
+        return jsonify(error="任务不存在或已过期"), 404
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response

@@ -2,6 +2,10 @@
 from backend.db import db_session
 
 SCHEMA_SQL = [
+    """CREATE TABLE IF NOT EXISTS recipe_search_interests (
+        user_id UUID REFERENCES users(id) ON DELETE CASCADE, term TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 1, last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY(user_id,term))""",
     "ALTER TABLE meal_items ADD COLUMN IF NOT EXISTS food_id TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS recommendation_version BIGINT NOT NULL DEFAULT 0",
     "ALTER TABLE recipes ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '{}'",
@@ -26,15 +30,67 @@ SCHEMA_SQL = [
 ]
 
 
+def favorite_ids(user_id):
+    with db_session() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT recipe_id FROM recipe_interactions WHERE user_id=%s AND favorited_at IS NOT NULL
+            ORDER BY favorited_at DESC, recipe_id
+        """, (user_id,))
+        return [row["recipe_id"] for row in cur.fetchall()]
+
+
+def record_search_interests(user_id, words):
+    """同词短时间重复提交只算一次。变更时仅使此用户的普通推荐快照失效。"""
+    if not words:
+        return
+    with db_session() as conn, conn.transaction():
+        written = conn.execute("""
+            INSERT INTO recipe_search_interests(user_id,term) SELECT %s, unnest(%s::text[])
+            ON CONFLICT(user_id,term) DO UPDATE SET last_seen=now(),
+                hits=CASE WHEN recipe_search_interests.last_seen < now() - interval '30 days'
+                          THEN 1 ELSE recipe_search_interests.hits+1 END
+            WHERE recipe_search_interests.last_seen < now() - interval '30 minutes'
+        """, (user_id, words)).rowcount
+        if written:
+            conn.execute("DELETE FROM recipe_orders WHERE user_id=%s AND NOT search", (user_id,))
+
+
 def interests(user_id):
     with db_session() as conn, conn.cursor() as cur:
         cur.execute("""
-            SELECT array_agg(recipe_id ORDER BY favorited_at DESC) FILTER (WHERE favorited_at IS NOT NULL) AS favorites,
-                array_agg(recipe_id ORDER BY last_clicked_at DESC)
-                    FILTER (WHERE last_clicked_at > now() - interval '30 days') AS clicks
+            SELECT recipe_id, favorited_at, click_count,
+                   extract(epoch FROM last_clicked_at)::float8 AS clicked
             FROM recipe_interactions WHERE user_id=%s
+              AND (favorited_at IS NOT NULL OR last_clicked_at > now() - interval '30 days')
+            ORDER BY favorited_at DESC NULLS LAST, recipe_id
         """, (user_id,))
-        return {k: v or [] for k, v in cur.fetchone().items()}
+        rows = cur.fetchall()
+        cur.execute("""
+            SELECT term FROM recipe_search_interests WHERE user_id=%s
+            AND (last_seen > now() - interval '1 day' OR (hits >= 3 AND last_seen > now() - interval '30 days'))
+            ORDER BY hits DESC,last_seen DESC,term LIMIT 6
+        """, (user_id,))
+        preferences = [r["term"] for r in cur.fetchall()]
+        cur.execute("SELECT extract(epoch FROM now())::float8 AS as_of")
+        now = cur.fetchone()["as_of"]
+    clicks = [r for r in rows if r["clicked"] and now - r["clicked"] < 30 * 86400]
+    return dict(as_of=now, search_preferences=preferences, favorites=[r["recipe_id"] for r in rows if r["favorited_at"]],
+                clicks=[r["recipe_id"] for r in clicks],
+                click_counts={r["recipe_id"]: r["click_count"] for r in clicks},
+                click_times={r["recipe_id"]: r["clicked"] for r in clicks})
+
+
+def recent_changes(user_id, since):
+    # 每个用户与食谱只有一行。换批只检查变化量，不读取全部历史行为。
+    with db_session() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT count(*) FILTER (WHERE last_clicked_at > to_timestamp(%s)) AS clicked,
+                   array_agg(recipe_id ORDER BY favorited_at DESC, recipe_id)
+                       FILTER (WHERE favorited_at IS NOT NULL) AS favorites
+            FROM recipe_interactions WHERE user_id=%s
+        """, (since, user_id))
+        row = cur.fetchone()
+        return row["clicked"], row["favorites"] or []
 
 
 def interact(user_id, recipe_id, action):

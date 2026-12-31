@@ -6,24 +6,35 @@ import { butterHatch as t } from '@/constants/tokens';
 import { useJournal } from '@/hooks/use-journal';
 import { cacheRecipePosts, type RecipePost } from '@/services/recipe-posts';
 
-export function RecipeTile({ recipe, width }: { recipe: RecipePost; width: number }) {
+export function RecipeTile({
+  recipe,
+  width,
+  compact = false,
+  canOpen,
+}: {
+  recipe: RecipePost;
+  width: number;
+  compact?: boolean;
+  canOpen?: () => boolean;
+}) {
   const router = useRouter();
   const { s } = useJournal();
   return (
     <Tap
       style={{ width }}
-      accessibilityLabel={recipe.name}
+      accessibilityLabel={recipe.preview ? `${recipe.name}，外部食谱` : recipe.name}
       onPress={() => {
+        if (canOpen && !canOpen()) return;
         cacheRecipePosts([recipe]);
         router.push({ pathname: '/recipes/[postId]', params: { postId: recipe.id } });
       }}
     >
       <RecipePlate recipe={recipe} width={width} />
-      <Text style={[s.heading, { marginTop: 9, fontSize: t.size.item }]} numberOfLines={2}>
+      <Text style={[s.heading, { marginTop: compact ? 5 : 9, fontSize: t.size.item }]} numberOfLines={compact ? 1 : 2}>
         {recipe.name}
       </Text>
-      <Text style={[s.meta, { marginTop: 3 }]} numberOfLines={2}>
-        {recipe.summary}
+      <Text style={[s.meta, { marginTop: 3 }]} numberOfLines={1}>
+        {recipe.preview ? '外部食谱' : recipe.summary}
       </Text>
     </Tap>
   );

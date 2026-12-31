@@ -200,7 +200,9 @@ def test_top_four_metrics_on_fixed_examples(agent, capsys):
     data = dict(base, profile={"nutrition_targets":{"protein":20}})
     results = [agent.recommend(payload)["recipe_ids"][:4] for payload in (base, data)]
     gains = [sum(min(rows[i-1]["nutrition"]["protein"], 15) / 20 for i in ids) / 4 for ids in results]
-    assert gains[1] >= gains[0] and results[1] == [7, 8, 6, 5]
+    # 鸡肉和鱼都能补满剩余 15 克，二者的先后由兴趣决定。
+    assert gains[1] >= gains[0] and set(results[1][:2]) == {7, 8}
+    assert results[1][2:] == [6, 5]
     queries = [("番茄", {1,2,3,4,5}), ("番茄，不要辣", {2,3,4,5}), ("海葡萄", set())]
     hits = baseline = empty = 0
     for query, expected in queries:
@@ -229,3 +231,38 @@ def test_nine_is_not_a_recommendation_limit(agent):
     assert counts["exclusions"] == {"allergens_unknown": 6}
     result = agent.recommend({**payload, "profile": {"taste_preferences": ["清淡", "不喜欢豆腐"]}})
     assert result["matching"]["vector_total"] == len(result["recipe_ids"]) == 15
+
+
+def test_behavior_centroid_reuses_vectors_and_ranks_related_dishes(agent):
+    gw = agent.gateway
+    gw.pool_enabled.return_value = True
+    gw.repository.get_candidates.return_value = [{"id": 1, "upstream_model": "demo"}]
+    gw.embed_texts.side_effect = lambda texts, **kw: {
+        "model": "demo", "embeddings": [[1, 0] if "鱼" in t else [0, 1] for t in texts],
+    }
+    rows = [recipe(1, "烤肉"), recipe(2, "蒸鱼"), recipe(3, "烤鸡"), recipe(4, "鲈鱼")]
+    assert agent.reindex(rows) == 4
+    gw.embed_texts.reset_mock()
+    data = dict(recipes=rows, clicks=[1, 2], click_counts={2: 4}, as_of=28 * 86400)
+    assert agent.recommend(data)["recipe_ids"] == [2, 4, 1, 3]
+    # 21 天前的四次点击经过衰减后，弱于最近的一次。
+    data["click_times"] = {2: 7 * 86400}
+    assert agent.recommend(data)["recipe_ids"] == [1, 3, 2, 4]
+    data["favorites"] = [4]
+    assert agent.recommend(data)["recipe_ids"] == [4, 2, 1, 3]
+    gw.embed_texts.assert_not_called()
+    gw.complete_json.assert_not_called()
+
+
+def test_interest_can_bridge_small_nutrition_gap_but_not_large_one(agent):
+    gw = agent.gateway
+    gw.pool_enabled.return_value = True
+    gw.repository.get_candidates.return_value = [{"id": 1, "upstream_model": "demo"}]
+    gw.embed_texts.side_effect = lambda texts, **kw: {
+        "model": "demo", "embeddings": [[1, 0] if "鱼" in t else [0, 1] for t in texts],
+    }
+    payload = dict(recipes=[recipe(1, "鸡肉", 15), recipe(2, "蒸鱼", 14), recipe(3, "鱼汤", 2)],
+                   profile={"nutrition_targets": {"protein": 20}}, recent_meals=[meal("鱼", protein=5)])
+    assert agent.recommend(payload)["recipe_ids"] == [2, 1, 3]
+    payload["profile"]["blocked_foods"] = ["鱼"]
+    assert agent.recommend(payload)["recipe_ids"] == [1]

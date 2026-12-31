@@ -33,7 +33,8 @@ export default function RecipeDetailScreen() {
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState('');
 
-  const recipeId = Number(postId.replace(/^library-/, ''));
+  const preview = postId.startsWith('preview-');
+  const recipeId = preview ? 0 : Number(postId.replace(/^library-/, ''));
   const [favorite, setFavorite] = useState<boolean>();
   const [saving, setSaving] = useState(false);
   const [favoriteError, setFavoriteError] = useState('');
@@ -53,7 +54,7 @@ export default function RecipeDetailScreen() {
   }, [token, recipeId, retry]);
 
   async function toggleFavorite() {
-    if (!token || saving || favorite === undefined) return;
+    if (!token || !recipeId || saving || favorite === undefined) return;
     setSaving(true);
     setFavoriteError('');
     setFavorite(!favorite);
@@ -88,6 +89,12 @@ export default function RecipeDetailScreen() {
       return;
     }
 
+    if (preview) {
+      setRecipePost(null);
+      setErrorText('这份外部食谱预览已过期，请返回重新搜索。');
+      return;
+    }
+
     if (!token) {
       setRecipePost(null);
       setErrorText('登录状态失效，请返回重新登录。');
@@ -107,7 +114,7 @@ export default function RecipeDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [postId, recipeId, token]);
+  }, [postId, preview, recipeId, token]);
 
   useEffect(() => {
     void loadRecipe();
@@ -125,7 +132,7 @@ export default function RecipeDetailScreen() {
     }
   }, [recipePost]);
 
-  const sourceLabel = recipePost?.sourceProvider || '食谱库';
+  const sourceLabel = recipePost?.sourceProvider || (preview ? '外部食谱' : '食谱库');
 
   return (
     <Page>
@@ -136,18 +143,22 @@ export default function RecipeDetailScreen() {
         >
           <CaretLeft size={18} color={c.ink} />
         </RoundKey>
-        <Tap
-          accessibilityLabel={favorite ? '取消收藏' : '收藏食谱'}
-          accessibilityState={{ selected: !!favorite, busy: saving, disabled: saving || favorite === undefined }}
-          hitSlop={6}
-          disabled={saving || favorite === undefined}
-          onPress={toggleFavorite}
-          style={[s.key, favorite && { backgroundColor: c.butter }]}
-        >
-          <Animated.View style={heartMotion}>
-            <Heart size={20} weight={favorite ? 'fill' : 'regular'} color={favorite ? t.colors.ink : c.ink} />
-          </Animated.View>
-        </Tap>
+        {preview ? (
+          <Text style={s.meta}>外部食谱 · 待审核</Text>
+        ) : (
+          <Tap
+            accessibilityLabel={favorite ? '取消收藏' : '收藏食谱'}
+            accessibilityState={{ selected: !!favorite, busy: saving, disabled: saving || favorite === undefined }}
+            hitSlop={6}
+            disabled={saving || favorite === undefined}
+            onPress={toggleFavorite}
+            style={[s.key, favorite && { backgroundColor: c.butter }]}
+          >
+            <Animated.View style={heartMotion}>
+              <Heart size={20} weight={favorite ? 'fill' : 'regular'} color={favorite ? t.colors.ink : c.ink} />
+            </Animated.View>
+          </Tap>
+        )}
       </View>
       {!!favoriteError && (
         <View style={[s.between, { marginBottom: 16 }]}>
@@ -200,6 +211,7 @@ export default function RecipeDetailScreen() {
           ))}
           {hasRecipeCover(recipePost) && failedCover !== recipePost.coverUrl && (
             <Image
+              cachePolicy={preview ? 'none' : 'disk'}
               source={getRecipeCover(recipePost)}
               onError={() => setFailedCover(recipePost.coverUrl)}
               contentFit="cover"
