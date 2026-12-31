@@ -59,56 +59,62 @@ def test_cold_start_and_round_boundary(database, monkeypatch, tmp_path):
 
     first = page()
     assert first["matching"]["cold_start"] and first["matching"]["vector_total"] == 0
-    assert [r["id"] for r in first["items"]] == [-1, -2, -3]
+    # 默认推荐 total 为全部合格候选数，生成序列按 3 批抽样且批内不重复。
+    assert first["total"] == 8
+    assert first["offset"] == 0 and first["next_offset"] == 3
+    assert len(first["items"]) == 3 and len({r["id"] for r in first["items"]}) == 3
+    assert not first["reused_order"]
     assert client.post("/api/recipes/-3/interest").status_code == 200
     middle = page(first)
-    assert middle["reused_order"] and middle["offset"] == 3
+    assert middle["reused_order"] and middle["offset"] == first["next_offset"]
+    assert middle["version"] == first["version"] and middle["total"] == first["total"]
+    assert len(middle["items"]) == 3 and len({r["id"] for r in middle["items"]}) == 3
     last = page(middle)
-    assert [r["id"] for r in last["items"]] == [-7, -8, -1]
+    assert last["reused_order"] and last["offset"] == middle["next_offset"]
+    assert last["version"] == first["version"] and last["total"] == first["total"]
+    assert len(last["items"]) == 3 and len({r["id"] for r in last["items"]}) == 3
     assert client.put("/api/recipes/-8/interest").json["favorite"]
+    # resume 即使遇到收藏变更也返回同一批且不重排。
     assert page(last, resume=True)["items"] == last["items"]
-    updated = page(last)
-    assert not updated["matching"]["cold_start"] and updated["matching"]["vector_total"] == 8
-    assert not updated["reused_order"] and updated["offset"] == 0
-    assert updated["version"] != first["version"]
-    assert updated["items"][0]["id"] in (-3, -8)
-    assert page(last)["items"] == updated["items"]
-    full = page(limit=8)
-    assert full["next_offset"] == 9
-    rotated = page(full, limit=8)
-    assert rotated["reused_order"] and rotated["offset"] == 1
+    # 收藏变更立即重排，重新生成一轮序列。
+    refreshed = client.post("/api/ai/recommend", json={
+        "recommendation_limit": 3, "version": last["version"], "offset": last["offset"],
+    }).json
+    assert not refreshed["reused_order"] and refreshed["version"] != first["version"]
+    assert not refreshed["matching"]["cold_start"] and refreshed["matching"]["vector_total"] == 8
+    assert refreshed["total"] == 8
+    assert len(refreshed["items"]) == 3 and len({r["id"] for r in refreshed["items"]}) == 3
+    # 收藏移除同样触发重排。
     assert client.delete("/api/recipes/-8/interest").status_code == 200
-    refreshed = page(rotated, limit=8)
-    assert not refreshed["reused_order"] and refreshed["offset"] == 0
-    assert refreshed["items"][0]["id"] == -3
+    removed = client.post("/api/ai/recommend", json={
+        "recommendation_limit": 3, "version": refreshed["version"], "offset": 0,
+    }).json
+    assert not removed["reused_order"] and removed["version"] != refreshed["version"]
+    assert removed["total"] == 8 and len(removed["items"]) == 3
+    assert len({r["id"] for r in removed["items"]}) == 3
 
-    # 两道不同食谱和重复点击不触发，第三道在下次换批生效。
+    # 两道不同食谱和重复点击不触发重排，第三道不同点击触发 clicks 重排。
+    user = uuid4()
+    with db.db_session() as conn:
+        conn.execute("INSERT INTO users(id,phone,display_name,password_hash,password_algo,password_cost) VALUES(%s,'04','点击用户','x','x',1)", (user,))
+        conn.commit()
     start = page(limit=2)
+    assert not start["reused_order"] and start["offset"] == 0
+    assert start["total"] == 8 and start["next_offset"] == 2
+    assert len(start["items"]) == 2 and len({r["id"] for r in start["items"]}) == 2
     for rid in (-1, -1, -2):
         assert client.post(f"/api/recipes/{rid}/interest").status_code == 200
     second = page(start, limit=2)
-    assert second["reused_order"]
+    assert second["reused_order"] and second["version"] == start["version"]
+    assert second["offset"] == start["next_offset"] and second["total"] == 8
+    assert len(second["items"]) == 2 and len({r["id"] for r in second["items"]}) == 2
     assert client.post("/api/recipes/-4/interest").status_code == 200
-    assert page(second, resume=True, limit=2)["items"] == second["items"]
-    third = page(second, limit=2)
-    assert not third["reused_order"] and third["offset"] == 4
-    assert third["version"] != second["version"]
-    fourth = page(third, limit=2)
-    assert fourth["reused_order"] and fourth["next_offset"] == 8
-    assert len({row["id"] for batch in (start, second, third, fourth) for row in batch["items"]}) == 8
-    following = page(fourth, limit=2)
-    assert following["offset"] == 0 and not following["reused_order"]
-    assert client.put("/api/recipes/-8/interest").json["favorite"]
-    liked = page(following, limit=2)
-    assert not liked["reused_order"] and liked["offset"] == 2
-    assert not client.delete("/api/recipes/-8/interest").json["favorite"]
-    assert page(liked, resume=True, limit=2)["items"] == liked["items"]
-    removed = page(liked, limit=2)
-    assert not removed["reused_order"] and removed["offset"] == 4
-    assert client.put("/api/recipes/-6/interest").json["favorite"]
-    reopened = page(limit=2)
-    assert not reopened["reused_order"] and reopened["offset"] == 0
-    assert reopened["items"][0]["id"] == -6
+    third = client.post("/api/ai/recommend", json={
+        "recommendation_limit": 2, "version": second["version"], "offset": second["next_offset"],
+    }).json
+    assert not third["reused_order"] and third["version"] != start["version"]
+    assert third["total"] == 8
+    assert len(third["items"]) == 2 and len({r["id"] for r in third["items"]}) == 2
     index.close()
 
 
@@ -149,30 +155,30 @@ def test_agent_pages_and_favorites(database, monkeypatch, tmp_path):
     record = client.post("/api/meals", json={"items":[{"food_name":"鸡蛋","weight_g":50,"nutrition":{"protein":20}}]})
     assert record.status_code == 201
     first = client.post("/api/ai/recommend", json={"recommendation_limit":1, "ai_enhance":True}).json
-    assert first["items"][0]["recipe_id"] == ids[1]
     assert first["nutrition"]["remaining"]["protein"] == 20
     assert first["matching"]["library_total"] == 10
+    # total 为全部合格候选数；默认推荐每轮生成 3 批序列，分页只在生成序列内推进。
     assert first["matching"]["vector_total"] == first["total"] == 10
-    assert not first["reused_order"]
+    assert len(first["items"]) == 1 and not first["reused_order"]
+    assert first["offset"] == 0 and first["next_offset"] == 1
     page = {"version":first["version"], "offset":1, "recommendation_limit":1}
     with monkeypatch.context() as context:
         context.setattr(ai.recommendation_agent, "recommend", Mock(side_effect=AssertionError("换批不得重算")))
         second = client.post("/api/ai/agent/recommend",json=page).json
-        assert second["items"][0]["recipe_id"] == ids[0]
+        assert len(second["items"]) == 1
         assert second["matching"] == first["matching"] and second["reused_order"]
-        def batch(offset, limit):
-            params = {**page, "offset": offset, "recommendation_limit": limit}
-            return client.post("/api/ai/recommend", json=params).json
-
-        order = batch(0, 10)["items"]
-        assert len({row["id"] for row in order}) == 10
-        for offset in (0, 4, 8, 2, 10):
-            result = batch(offset, 4)
-            assert result["items"] == [order[(offset+i) % 10] for i in range(4)]
-            assert result["next_offset"] == offset % 10 + 4
-        small = batch(1, 16)
-        assert small["items"] == order[1:] + order[:1]
-        assert small["next_offset"] == 12
+        assert second["version"] == first["version"]
+        assert second["offset"] == 1 and second["next_offset"] == 2
+        assert second["total"] == 10
+        third = client.post("/api/ai/agent/recommend", json={**page, "offset": second["next_offset"]}).json
+        assert third["reused_order"] and third["version"] == first["version"]
+        assert third["offset"] == 2 and third["next_offset"] == 3
+        assert third["total"] == 10 and len(third["items"]) == 1
+    # offset 达到本轮生成序列长度（limit=1 时为 3 批共 3 张）触发 round 重排。
+    rotated = client.post("/api/ai/recommend", json={**page, "offset": third["next_offset"]}).json
+    assert not rotated["reused_order"]
+    assert rotated["offset"] == 0 and rotated["next_offset"] == 1
+    assert rotated["total"] == 10 and len(rotated["items"]) == 1
     assert not client.delete(link).json["favorite"]
     assert client.put("/api/profile",json={**body,"allergies":["豆腐"]}).status_code == 200
     partial = client.put("/api/profile", json={"nutrition_targets":{"protein":15}})
@@ -373,23 +379,31 @@ def test_rank_and_page_10k(database, monkeypatch, tmp_path, capsys):
         response = client.post("/api/ai/recommend", json={**params, **extra})
         elapsed = (perf_counter() - start) * 1000
         assert response.status_code == 200
-        assert response.json["total"] == 10000
+        # 标签搜索保持确定性完整分页，total 始终等于全部合格候选数。
+        assert response.json["total"] == response.json["matching"]["eligible_total"] >= 10000
         assert response.json["matching"]["vector_total"] == response.json["matching"]["library_total"] >= 10000
         assert response.json["matching"]["vector_mode"] == "local"
         return response.json, elapsed
-    first, pages = [], []
+    first, pages, order = [], [], None
     for _ in range(20):
         with db.db_session() as conn:
             conn.execute("UPDATE users SET recommendation_version=recommendation_version+1 WHERE id=%s", (user,))
             conn.commit()
         result, ms = run({})
         first.append(ms)
-    seen = {r["id"] for r in result["items"]}
+        current = [row["id"] for row in result["items"]]
+        if order is None:
+            order = current
+        else:
+            assert current == order
+    seen = set(order)
     monkeypatch.setattr(agent, "recommend", Mock(side_effect=AssertionError("换批不得重排")))
     for i in range(1, 21):
         batch, ms = run({"offset": i * 4, "version": result["version"]})
         pages.append(ms)
-        ids = {r["id"] for r in batch["items"]}
+        expected = order[i * 4:i * 4 + 4]
+        assert [row["id"] for row in batch["items"]] == expected
+        ids = set(expected)
         assert len(ids) == 4 and seen.isdisjoint(ids)
         seen.update(ids)
     index.close()
