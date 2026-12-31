@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -9,6 +9,7 @@ from uuid import UUID
 from flask import url_for
 
 from backend.config import Config
+from backend.services import update_files
 from backend.repository.app_update_repository import AppUpdateRepository
 
 
@@ -110,6 +111,7 @@ class AppUpdateService:
         snapshot = self._load_config_snapshot()
         release = self.get_android_release(external=external_download_url, snapshot=snapshot)
         return {
+            "hbc": update_files.hbc_status(self.config.app_update_android_release_dir),
             "config": {
                 "source": snapshot.source,
                 "latest_version": snapshot.latest_version,
@@ -139,14 +141,32 @@ class AppUpdateService:
         latest_build = self._parse_non_negative_int(payload.get("latest_build"))
         min_supported_build = self._parse_non_negative_int(payload.get("min_supported_build"))
         force_update = self._parse_bool(payload.get("force_update"))
-        published_at = self._parse_nullable_datetime(payload.get("published_at"))
         release_notes = self._normalize_release_notes(payload.get("release_notes"))
         if len(release_notes) > 3:
             raise ValueError("更新说明最多填写 3 行")
-        android_apk_url = self._clean_nullable_string(payload.get("android_apk_url"))
-        android_apk_path = self._clean_nullable_string(payload.get("android_apk_path"))
-        android_download_name = self._clean_download_name(payload.get("android_download_name"))
-        ios_url = self._clean_nullable_string(payload.get("ios_url"))
+        if not latest_version or not 0 < latest_build <= 2100000000 or min_supported_build > latest_build:
+            raise ValueError("请检查版本号、构建号和最低支持构建号")
+        current = self._load_config_snapshot()
+        published_at = self._parse_nullable_datetime(current.published_at)
+        android_apk_url = current.android_apk_url
+        android_apk_path = current.android_apk_path
+        android_download_name = current.android_download_name
+        ios_url = current.ios_url
+        if payload.get("digest"):
+            path = update_files.uploaded_file(self.config.app_update_android_release_dir, payload, ".apk")
+            info = update_files.inspect_apk(path)
+            if info and (info["build"] != latest_build or info["version"] != latest_version):
+                raise ValueError("版本号或构建号与 APK 清单不符")
+            if str(path) != current.android_apk_path and latest_build <= current.latest_build:
+                raise ValueError("新安装包的构建号必须高于当前发布版本")
+            android_apk_path = str(path)
+            android_download_name = path.name
+            android_apk_url = None
+            published_at = datetime.now(timezone.utc)
+        elif not self.get_android_release(snapshot=current).ready:
+            raise ValueError("请先上传安装包")
+        elif latest_build != current.latest_build or latest_version != current.latest_version:
+            raise ValueError("更换版本请先上传新安装包")
 
         self.repository.upsert_current(
             latest_version=latest_version,
@@ -241,7 +261,7 @@ class AppUpdateService:
                 force_update=effective.force_update,
                 published_at=effective.published_at,
                 release_notes=effective.release_notes,
-                download_url=url_for("update.download_android_apk", _external=external),
+                download_url=self._apk_url(target.local_path, external),
                 download_mode="hosted",
                 download_name=target.download_name or target.local_path.name,
                 reason=None,
@@ -294,6 +314,13 @@ class AppUpdateService:
             updated_at=effective.updated_at,
         )
 
+    def _apk_url(self, path: Path, external: bool) -> str:
+        root = self.config.app_update_android_release_dir.resolve()
+        if path.parent.parent == root / "uploads":
+            # App 会相对 API 地址解析链接，避免反向代理在 TLS 终止后拼出 HTTP。
+            return update_files.download_url(path.parent.name, path.name)
+        return url_for("update.download_android_apk", _external=external)
+
     def get_android_download_target(
         self,
         snapshot: AppUpdateConfigSnapshot | None = None,
@@ -301,6 +328,13 @@ class AppUpdateService:
         effective = snapshot or self._load_config_snapshot()
         download_name = self._clean_nullable_string(effective.android_download_name)
         release_dir = self._resolve_download_path(effective.android_release_dir)
+
+        # 上传生成的路径优先，防止旧目录同名 APK 抢占新版本。
+        stored = self._resolve_download_path(effective.android_apk_path)
+        if stored and release_dir and stored.parent.parent == release_dir.resolve() / "uploads":
+            return AndroidDownloadTarget(
+                local_path=stored if stored.is_file() else None, redirect_url=None, download_name=stored.name,
+            )
 
         if release_dir is not None and download_name:
             try:
@@ -425,15 +459,6 @@ class AppUpdateService:
             return None
         text = str(value).strip()
         return text or None
-
-    @classmethod
-    def _clean_download_name(cls, value: Any) -> str | None:
-        text = cls._clean_nullable_string(value)
-        if text is None:
-            return None
-        if "/" in text or "\\" in text:
-            raise ValueError("下载文件名只需要填写文件名，不要包含目录路径")
-        return text
 
     @staticmethod
     def _parse_non_negative_int(value: Any) -> int:

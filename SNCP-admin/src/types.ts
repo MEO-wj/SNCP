@@ -293,7 +293,22 @@ export type AppUpdateResolved = {
   message: string | null;
 };
 
+export type UpdateFile = {
+  kind: 'apk' | 'hbc';
+  digest: string;
+  name: string;
+  path: string;
+  url: string;
+  size: number;
+  version?: string;
+  build?: number;
+  verified?: boolean;
+  bytecode?: number;
+  signing?: boolean;
+};
+
 export type AppUpdateResponse = {
+  hbc: { signed: boolean; name: string; runtime: string; published_at: string; url: string; notes: string } | null;
   config: AppUpdateConfig;
   resolved: AppUpdateResolved;
   message?: string;
@@ -304,12 +319,9 @@ export type SaveAppUpdatePayload = {
   latest_build: number;
   min_supported_build: number;
   force_update: boolean;
-  published_at: string | null;
   release_notes: string[];
-  android_apk_url: string | null;
-  android_apk_path: string | null;
-  android_download_name: string | null;
-  ios_url: string | null;
+  digest?: string;
+  name?: string;
 };
 
 export type AiProviderType = 'zhipu' | 'minimax' | 'deepseek' | 'qwen' | 'kimi' | 'hunyuan' | 'bytedance' | 'baidu' | 'siliconflow' | 'openai' | 'openai_compatible';

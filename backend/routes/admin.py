@@ -17,6 +17,7 @@ from backend.repository.user_repository import NotFoundError, UserRepository
 from backend.routes.auth import admin_required, webmaster_required
 from backend.services.admin_auth_service import ADMIN_AUDIENCE
 from backend.services.cache_service import bump_global_recipe_library_version
+from backend.services import update_files
 from backend.services.app_update_service import AppUpdateService
 from backend.services.ai_channel_service import AiChannelService
 from backend.services.ai_gateway_service import AiGatewayService
@@ -258,6 +259,40 @@ def list_health_rules():
 @admin_required
 def get_app_update_settings():
     return jsonify(app_update_service.get_admin_settings_payload(external_download_url=True)), 200
+
+
+@bp.post("/app-update/upload")
+@admin_required
+def upload_update_file():
+    check_admin_origin(config)
+    request.max_content_length = update_files.MAX_FILE + 1024 * 1024
+    file = request.files.get("file")
+    if not file:
+        return jsonify(error="请选择 APK 或 HBC 文件"), 400
+    try:
+        return jsonify(update_files.store_upload(config.app_update_android_release_dir, file)), 201
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except OSError:
+        return jsonify(error="无法保存更新文件，请检查发布目录权限和磁盘空间"), 500
+
+
+@bp.route("/app-update/hbc", methods=["PUT", "DELETE"])
+@admin_required
+def update_hbc():
+    check_admin_origin(config)
+    data = request.get_json(silent=True)
+    if request.method == "PUT" and not isinstance(data, dict):
+        return jsonify(error="缺少热更新信息"), 400
+    try:
+        update_files.publish_hbc(
+            config.app_update_android_release_dir, data if request.method == "PUT" else None,
+        )
+        return jsonify(hbc=update_files.hbc_status(config.app_update_android_release_dir))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except OSError:
+        return jsonify(error="无法更新热发布记录，请检查发布目录权限"), 500
 
 
 @bp.route("/app-update", methods=["PUT"])

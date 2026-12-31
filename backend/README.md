@@ -123,14 +123,27 @@ docker compose up --build
   其次可回退到 `APP_UPDATE_ANDROID_APK_PATH`；
   当只配置了 `APP_UPDATE_ANDROID_APK_URL` 时会 302 跳转到外部下载地址。
 
-## 如何发布新 APK
+## 通过后台发布 Android 更新
 
-1. 打包并签名新的 Android APK，确保包名和签名证书与线上版本一致。
-2. 把 APK 上传到服务器固定目录。当前 `docker-compose.yml` 已将宿主机 `../releases` 映射到容器内 `/app/releases`。
-3. 在 `backend/.env` 中更新 `APP_UPDATE_LATEST_VERSION`、`APP_UPDATE_LATEST_BUILD`、`APP_UPDATE_MIN_SUPPORTED_BUILD`。
-4. 如果让当前 Flask 服务直接托管 APK，优先设置 `APP_UPDATE_ANDROID_DOWNLOAD_NAME` 为 APK 文件名，例如 `sncp-v1.4.0.apk`；如果由对象存储/CDN 提供下载，则设置 `APP_UPDATE_ANDROID_APK_URL`。
-5. 按需更新 `APP_UPDATE_FORCE_UPDATE` 和 `APP_UPDATE_RELEASE_NOTES`。
-6. 重启后端服务，使新的发布信息立即生效。
+1. 在管理后台「应用更新」拖入一个 APK 或 Hermes 字节码文件（`.hbc`）。上传沿用管理员身份和来源校验，单文件最大 512 MiB。仅上传接口的反向代理请求上限需设为 513 MiB，保留表单开销。
+2. `POST /api/admin/app-update/upload` 接收表单字段 `file`，保存到 `APP_UPDATE_ANDROID_RELEASE_DIR/uploads/<sha256>/<文件名>`。容器中默认为 `/app/releases`，对应宿主机 `../releases`，需可写并支持硬链接。上传与发布独立，移除待发布文件只清空表单。请按需清理未引用文件，保留所有签名清单引用的资源。
+3. APK 建议优先从 GitHub 构建环境直接用 Gradle 生成正式签名包，沿用原证书和递增的 versionCode。Docker 镜像通过 [Android apksigner](https://developer.android.com/tools/apksigner) 验签并用 aapt 读取包名和版本。验签不核对历史证书，请确保来源可信。非容器环境请安装相同工具，否则仅校验 ZIP 结构并从 `SNCP-1.5.0-110.apk` 一类文件名预填，需人工核对。发布后 APK 配置即时写入数据库。旧环境变量配置仍可读取，后台不再接受任意服务器路径。
+4. HBC 填写与 APK 一致的 `runtimeVersion`。单文件只支持不需要额外资源的业务代码。独立的 `PUT / DELETE /api/admin/app-update/hbc` 发布或撤销当前 HBC，记录存于发布目录的 `current-hbc.json`，仅保留一个当前运行时，不改变 APK 升级策略。
+5. 下载地址为 `/api/update/files/<sha256>/<文件名>`，只有当前发布的文件可从此地址获取。撤销停止新分发，不会卸载或回退已运行的代码。
+
+### 可选的 OTA 签名清单
+
+未配置签名时 HBC 仅供文件下载。启用前在后端进程环境中设置 `OTA_PUBLIC_ORIGIN`（手机可访问的 HTTPS 站点根地址）和 `OTA_SIGNING_KEY`（容器内只读挂载的 RSA PEM 私钥文件路径，至少 2048 位，放在发布目录之外）。Compose 可通过 env_file 注入变量，私钥需另外挂载。两项同时生效后重新发布 HBC。
+
+按 [Expo Updates v1](https://docs.expo.dev/technical-specs/expo-updates-1/) 的 JSON 清单格式，`GET /api/update/ota/manifest` 仅向运行时匹配的 Android 请求提供签名清单，其他请求返回 204。签名资源地址 `/api/update/ota/assets/…` 保持可用。客户端需另行集成 expo-updates、配置同一运行时、清单地址和对应的签名证书（main，rsa-v1_5-sha256），再构建首个支持 OTA 的 APK。上线前用正式签名测试包验证加载和故障恢复。
+
+上传接口参考 [Flask 文件上传](https://flask.palletsprojects.com/en/stable/patterns/fileuploads/)，进度事件参考 [MDN XMLHttpRequest.upload](https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/upload)。
+
+## 数据层说明
+
+- 数据库结构由 `db.py` 中的 `init_db()` 在启动时幂等创建
+- 当前没有独立 migration 工具
+- 排序版本、食谱 ID 列表、用户行为与采集进度保存在 PostgreSQL。向量使用同一模型空间的本地 SQLite 索引。
 
 <a id="cook1cook"></a>
 ## Cook1Cook 采集与旧食谱修复
