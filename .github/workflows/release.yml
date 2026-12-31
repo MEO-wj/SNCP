@@ -1,21 +1,100 @@
-name: Build and Release
+name: Android APK · 构建与发布
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号，留空沿用 app.json，例如 1.5.0'
+        type: string
+        required: false
   push:
     tags:
       - 'v*.*.*'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  android:
+    name: 构建 Android 正式安装包
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: SNCP-app
+        shell: bash
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL || 'http://159.75.13.147:4420/api' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: 检查签名凭据
+        env:
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          if [[ "$HAS_KEY" != true || "$HAS_PASSWORD" != true ]]; then
+            echo "::error::请先配置仓库签名密钥，参阅 SNCP-app/README.md"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: SNCP-app/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Android 编译工具
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+
+      - name: 安装锁定依赖并设置版本
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          npm ci
+          node scripts/android-version.cjs >> "$GITHUB_ENV"
+
+      - name: 生成原生工程并构建通用 APK
+        run: |
+          npx --no-install expo prebuild --platform android --no-install
+          # Expo 模板默认给 release 使用调试签名。构建无签名 APK，正式密钥仅在下一步读取。
+          echo 'android.buildTypes.release.signingConfig = null' >> android/app/build.gradle
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=2
+
+      - name: 签名并核对包名、版本和证书
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: bash scripts/sign-android.sh
+
+      - name: 保存正式安装包
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-build
+          path: |
+            SNCP-app/output/*.apk
+            SNCP-app/output/*.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
   build:
+    if: github.event_name == 'push'
     name: Build ${{ matrix.platform }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, ios, web]
+        platform: [ios, web]
 
     steps:
       - name: Checkout
@@ -35,15 +114,11 @@ jobs:
         run: npm ci
 
       - name: Setup EAS
+        if: matrix.platform == 'ios'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-
-      - name: Build Android
-        if: matrix.platform == 'android'
-        working-directory: ./SNCP-app
-        run: eas build --platform android --profile production --non-interactive --output ../build-android.apk
 
       - name: Build iOS
         if: matrix.platform == 'ios'
@@ -70,9 +145,11 @@ jobs:
 
   release:
     name: Create Release
-    needs: build
+    needs: [android, build]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
-    if: success()
+    if: github.event_name == 'push' && success()
 
     steps:
       - name: Checkout
@@ -87,7 +164,7 @@ jobs:
 
       - name: Generate changelog
         run: |
-          CURRENT_TAG=${{ github.ref_name }}
+          CURRENT_TAG="$GITHUB_REF_NAME"
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
 
           echo "# Release ${CURRENT_TAG}" > changelog.md
@@ -107,7 +184,8 @@ jobs:
         with:
           body_path: changelog.md
           files: |
-            artifacts/android-build/build-android.apk
+            artifacts/android-build/*.apk
+            artifacts/android-build/*.sha256
             artifacts/ios-build/build-ios.ipa
             artifacts/web-build/build-web.zip
           fail_on_unmatched_files: true

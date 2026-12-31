@@ -1,411 +1,136 @@
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { useMemo } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ArrowSquareOut, DownloadSimple, RocketLaunch, ShieldWarning } from 'phosphor-react-native';
+import { Check } from 'phosphor-react-native';
 
-import { type Palette } from '@/constants/palette';
-import { usePalette } from '@/hooks/use-palette';
+import { LinkAction, Primary, Reveal, Tap } from '@/components/journal';
+import { butterHatch as t } from '@/constants/tokens';
+import { useApkUpdate } from '@/hooks/use-apk-update';
+import { numberFont, useJournal } from '@/hooks/use-journal';
 import type { AndroidUpdateCheckResult } from '@/services/update';
 
 type Props = {
   visible: boolean;
   update: AndroidUpdateCheckResult | null;
-  opening: boolean;
   supportActionLabel?: string | null;
   supportActionLoading?: boolean;
-  onConfirm: () => void;
   onDismiss: () => void;
   onSupportAction?: () => void;
 };
 
-function formatVersionLabel(version: string | null, build: number | null) {
-  const versionText = version ? `v${version}` : '未知版本';
-  if (build === null || build <= 0) {
-    return versionText;
-  }
-  return `${versionText} · 构建号 ${build}`;
+export function AppUpdateModal(props: Props) {
+  if (!props.visible || !props.update) return null;
+  return <UpdateCard key={props.update.downloadUrl} {...props} update={props.update} />;
 }
 
-function formatPublishedAt(value: string | null) {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+function size(bytes: number) {
+  return (bytes / 1024 ** 2).toFixed(1);
 }
 
-export function AppUpdateModal({
-  visible,
-  update,
-  opening,
-  supportActionLabel,
-  supportActionLoading = false,
-  onConfirm,
-  onDismiss,
-  onSupportAction,
-}: Props) {
+function UpdateCard({
+  update, onDismiss, onSupportAction, supportActionLabel, supportActionLoading,
+}: Props & { update: AndroidUpdateCheckResult }) {
+  const { s, c } = useJournal();
   const reduce = useReducedMotion();
-  const palette = usePalette();
-  const styles = useMemo(() => createStyles(palette), [palette]);
-
-  if (!visible || !update) {
-    return null;
-  }
-
-  const releaseNotes = update.releaseNotes.length
-    ? update.releaseNotes
-    : ['发现新的安卓安装包，可下载后覆盖安装。'];
-  const publishedAtLabel = formatPublishedAt(update.publishedAt);
-  const showSupportAction = update.mustUpdate && Boolean(supportActionLabel) && onSupportAction;
+  const { phase, progress, error, start, cancel } = useApkUpdate(update);
+  const downloading = phase === 'downloading';
+  const checking = phase === 'checking';
+  const busy = downloading || checking || supportActionLoading;
+  const dismissible = !update.mustUpdate && !busy;
+  const percent = progress.total > 0 ? Math.min(100, Math.floor(progress.written * 100 / progress.total)) : null;
+  const labels = {
+    idle: '立即更新', downloading: '取消下载', checking: '正在校验',
+    permission: '允许安装', ready: '继续安装', error: '重新下载',
+  };
+  const notes = update.releaseNotes.length ? update.releaseNotes : ['更新至最新版本，保留本机的应用数据。'];
+  const version = (value: string | null, build: number | null) =>
+    value && update.currentVersion !== update.latestVersion ? 'v' + value : 'Build ' + (build || '—');
 
   return (
-    <Modal transparent animationType={reduce ? 'none' : 'fade'} visible={visible} statusBarTranslucent>
+    <Modal transparent visible animationType={reduce ? 'none' : 'fade'} statusBarTranslucent
+      onRequestClose={() => { if (dismissible) onDismiss(); }}>
       <View style={styles.overlay}>
-        {!update.mustUpdate ? <Pressable style={styles.backdropTap} onPress={onDismiss} /> : null}
-        <View style={styles.card}>
-          <View style={styles.badgeRow}>
-            <View style={[styles.badge, update.mustUpdate ? styles.badgeDanger : styles.badgeWarm]}>
-              {update.mustUpdate ? (
-                <ShieldWarning size={14} color={palette.error} weight="fill" />
-              ) : (
-                <RocketLaunch size={14} color={palette.ink} weight="fill" />
-              )}
-              <Text style={[styles.badgeText, update.mustUpdate ? styles.badgeTextDanger : null]}>
-                {update.mustUpdate ? '需要升级' : '发现新版本'}
-              </Text>
+        {dismissible && <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} accessible={false} />}
+        <Reveal style={[s.sticker, styles.card]}>
+          <ScrollView bounces={false} contentContainerStyle={styles.content}>
+            <View style={s.between}>
+              <View style={styles.head}>
+                <Text style={s.meta}>拧心食伴 · 版本更新</Text>
+                <View style={styles.title}>
+                  <View style={[styles.mark, { opacity: c.ink === t.colors.ink ? 1 : 0.32 }]} />
+                  <Text style={[s.title, styles.headline]}>{update.mustUpdate ? '需要更新' : '发现新版本'}</Text>
+                </View>
+                <Text style={[s.heading, styles.version]}>
+                  {version(update.currentVersion, update.currentBuild)} → {version(update.latestVersion, update.latestBuild)}
+                </Text>
+              </View>
+              <Image source={require('@/assets/butter-hatch/update.png')} resizeMode="contain" accessible={false}
+                style={styles.art} />
             </View>
-            <View style={styles.versionPill}>
-              <Text style={styles.versionPillText}>
-                {update.latestVersion ? `v${update.latestVersion}` : '新版本'}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={styles.title}>{update.mustUpdate ? '需要更新安装包' : '检测到新的安装包'}</Text>
-          <Text style={styles.subtitle}>
-            {update.mustUpdate
-              ? '当前版本已低于最低支持版本，请下载新安装包后继续使用。'
-              : '已有新版本可下载，安装后即可使用最新能力。'}
-          </Text>
-
-          {publishedAtLabel ? (
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillText}>{`发布时间 ${publishedAtLabel}`}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.versionPanel}>
-            <View style={styles.versionBlock}>
-              <Text style={styles.versionLabel}>当前</Text>
-              <Text style={styles.versionValue}>
-                {formatVersionLabel(update.currentVersion, update.currentBuild)}
-              </Text>
-            </View>
-            <View style={styles.versionDivider} />
-            <View style={styles.versionBlock}>
-              <Text style={styles.versionLabel}>最新</Text>
-              <Text style={styles.versionValue}>
-                {formatVersionLabel(update.latestVersion, update.latestBuild)}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.notesCard}>
-            <View style={styles.notesHeader}>
-              <DownloadSimple size={16} color={palette.ink} weight="fill" />
-              <Text style={styles.notesTitle}>更新内容</Text>
-            </View>
-            <ScrollView
-              style={styles.notesList}
-              contentContainerStyle={styles.notesContent}
-              showsVerticalScrollIndicator={false}
-            >
-              {releaseNotes.map((note, index) => (
-                <View key={`${note}-${index}`} style={styles.noteRow}>
-                  <View style={styles.noteDot} />
-                  <Text style={styles.noteText}>{note}</Text>
+            <View style={[styles.notes, { borderColor: c.hairline }]}>
+              <Text style={s.heading}>更新内容</Text>
+              {notes.map((note, index) => (
+                <View key={index} style={styles.note}>
+                  <Check size={16} weight="bold" color={c.ink} style={styles.tick} />
+                  <Text style={[s.text, s.fill]}>{note}</Text>
                 </View>
               ))}
-            </ScrollView>
-          </View>
-
-          <View style={styles.actionRow}>
-            {!update.mustUpdate ? (
-              <Pressable style={styles.secondaryButton} onPress={onDismiss} disabled={opening}>
-                <Text style={styles.secondaryButtonText}>稍后再说</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              style={[styles.primaryButton, update.mustUpdate ? styles.primaryButtonWide : null]}
-              onPress={onConfirm}
-              disabled={opening}
-            >
-              {opening ? (
-                <ActivityIndicator size="small" color={palette.plateDark} />
-              ) : (
-                <ArrowSquareOut size={16} color={palette.plateDark} weight="bold" />
-              )}
-              <Text style={styles.primaryButtonText}>{opening ? '正在打开' : '立即下载'}</Text>
-            </Pressable>
-          </View>
-
-          {showSupportAction ? (
-            <Pressable
-              style={[styles.supportButton, supportActionLoading && styles.supportButtonDisabled]}
-              onPress={onSupportAction}
-              disabled={supportActionLoading || opening}
-            >
-              {supportActionLoading ? <ActivityIndicator size="small" color={palette.warmInk} /> : null}
-              <Text style={styles.supportButtonText}>
-                {supportActionLoading ? '处理中...' : supportActionLabel}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+            </View>
+            {(downloading || checking || phase === 'ready' || phase === 'permission') && (
+              <View style={styles.meter}>
+                <View style={s.between}>
+                  <Text style={[s.body, s.fill]}>
+                    已下载 {size(progress.written)}{progress.total > 0 ? ' / ' + size(progress.total) : ''} MB
+                  </Text>
+                  {percent === null ? <ActivityIndicator color={c.green} /> :
+                    <Text style={[s.section, styles.percent]}>{percent}%</Text>}
+                </View>
+                <View accessibilityRole="progressbar" accessibilityLabel="安装包下载进度"
+                  accessibilityValue={percent === null ? { text: '正在下载' } : { min: 0, max: 100, now: percent }}
+                  style={[styles.track, { backgroundColor: c.hairline }]}>
+                  {percent !== null && <View style={[styles.fill, { backgroundColor: c.green, width: `${percent}%` }]} />}
+                </View>
+              </View>
+            )}
+            <Text accessibilityLiveRegion="polite" style={[error ? s.error : s.body, styles.center]}>
+              {error || (phase === 'permission' ? '请允许“拧心食伴”安装应用，返回后继续安装。'
+                : phase === 'ready' ? '安装包已下载，请在系统弹窗中确认安装。'
+                : checking ? '正在核对安装包版本和签名…'
+                : update.mustUpdate ? '完成本次更新后才能继续使用。' : '下载完成后，请在系统弹窗中确认安装。')}
+            </Text>
+            {downloading ? (
+              <Tap style={[styles.cancel, { borderColor: c.ink }]} onPress={cancel}>
+                <Text style={s.heading}>取消下载</Text>
+              </Tap>
+            ) : (
+              <Primary label={labels[phase]} busy={checking} disabled={supportActionLoading} onPress={() => void start()} />
+            )}
+            {dismissible && <LinkAction label="稍后再说" onPress={onDismiss} />}
+            {update.mustUpdate && supportActionLabel && onSupportAction && !downloading && !checking &&
+              <LinkAction label={supportActionLoading ? '处理中…' : supportActionLabel} disabled={supportActionLoading} onPress={onSupportAction} />}
+          </ScrollView>
+        </Reveal>
       </View>
     </Modal>
   );
 }
 
-function createStyles(palette: Palette) {
-  return StyleSheet.create({
-    overlay: {
-      flex: 1,
-      backgroundColor: 'rgba(10, 8, 7, 0.58)',
-      justifyContent: 'center',
-      paddingHorizontal: 22,
-    },
-    backdropTap: {
-      ...StyleSheet.absoluteFillObject,
-    },
-    card: {
-      borderRadius: 28,
-      paddingHorizontal: 20,
-      paddingVertical: 20,
-      borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.sticker,
-      gap: 16,
-      shadowColor: palette.ink,
-      shadowOpacity: 0.16,
-      shadowRadius: 24,
-      shadowOffset: { width: 0, height: 12 },
-      elevation: 10,
-    },
-    badgeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-    },
-    badge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-    },
-    badgeWarm: {
-      borderColor: palette.sheet,
-      backgroundColor: palette.paper,
-    },
-    badgeDanger: {
-      borderColor: palette.hairline,
-      backgroundColor: palette.sheet,
-    },
-    badgeText: {
-      fontSize: 12,
-      fontWeight: '800',
-      color: palette.ink,
-    },
-    badgeTextDanger: {
-      color: palette.error,
-    },
-    versionPill: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: palette.sheet,
-      backgroundColor: palette.sheet,
-    },
-    versionPillText: {
-      fontSize: 12,
-      fontWeight: '800',
-      color: palette.ink,
-    },
-    title: {
-      fontSize: 24,
-      lineHeight: 30,
-      fontWeight: '900',
-      color: palette.ink,
-    },
-    subtitle: {
-      marginTop: -8,
-      fontSize: 14,
-      lineHeight: 22,
-      color: palette.secondary,
-    },
-    metaPill: {
-      alignSelf: 'flex-start',
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.sheet,
-      marginTop: -4,
-    },
-    metaPillText: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: palette.warmInk,
-    },
-    versionPanel: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.sheet,
-      overflow: 'hidden',
-    },
-    versionBlock: {
-      flex: 1,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      gap: 6,
-    },
-    versionDivider: {
-      width: 1,
-      backgroundColor: palette.hairline,
-    },
-    versionLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: palette.secondary,
-    },
-    versionValue: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: '800',
-      color: palette.ink,
-    },
-    notesCard: {
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: palette.sheet,
-      backgroundColor: palette.paper,
-      padding: 16,
-      gap: 12,
-      maxHeight: 220,
-    },
-    notesHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    notesTitle: {
-      fontSize: 13,
-      fontWeight: '800',
-      color: palette.ink,
-    },
-    notesList: {
-      flexGrow: 0,
-    },
-    notesContent: {
-      gap: 10,
-    },
-    noteRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-    },
-    noteDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 999,
-      marginTop: 7,
-      backgroundColor: palette.ink,
-      flexShrink: 0,
-    },
-    noteText: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 21,
-      color: palette.ink,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      gap: 12,
-    },
-    secondaryButton: {
-      height: 52,
-      paddingHorizontal: 18,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.sheet,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    secondaryButtonText: {
-      fontSize: 15,
-      fontWeight: '800',
-      color: palette.warmInk,
-    },
-    primaryButton: {
-      minWidth: 148,
-      height: 52,
-      paddingHorizontal: 18,
-      borderRadius: 18,
-      backgroundColor: palette.butter,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexDirection: 'row',
-      gap: 8,
-    },
-    primaryButtonWide: {
-      flex: 1,
-    },
-    primaryButtonText: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: palette.plateDark,
-    },
-    supportButton: {
-      minHeight: 48,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: palette.hairline,
-      backgroundColor: palette.sheet,
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: 16,
-    },
-    supportButtonDisabled: {
-      opacity: 0.74,
-    },
-    supportButtonText: {
-      fontSize: 14,
-      fontWeight: '800',
-      color: palette.warmInk,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(30,25,20,0.62)', padding: 20 },
+  card: { maxWidth: 410, width: '100%', maxHeight: '88%', padding: 0, borderRadius: t.radius.sheet },
+  content: { gap: 16, padding: 21 },
+  head: { flex: 1, gap: 11 },
+  title: { alignSelf: 'flex-start' },
+  headline: { fontSize: 26, fontWeight: '700' },
+  mark: { position: 'absolute', left: -3, right: -3, bottom: 0, height: 9, borderRadius: 6, backgroundColor: t.colors.butter, transform: [{ rotate: '-2deg' }] },
+  version: { fontFamily: numberFont },
+  art: { width: '30%', maxWidth: 96, height: 88, alignSelf: 'flex-start' },
+  notes: { gap: 9, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1 },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  tick: { marginTop: 3 },
+  meter: { gap: 8 },
+  percent: { fontFamily: numberFont, fontStyle: 'italic', fontSize: 28 },
+  track: { height: 9, borderRadius: 9, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 9 },
+  center: { textAlign: 'center' },
+  cancel: { borderRadius: t.radius.pill, borderWidth: 1.5, alignSelf: 'center', paddingHorizontal: 34, paddingVertical: 12 },
+});
