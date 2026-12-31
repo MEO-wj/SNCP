@@ -1,6 +1,5 @@
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
-import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import { getApiBaseUrl } from '@/services/api';
@@ -128,13 +127,4 @@ export async function checkAndroidAppUpdate(): Promise<AndroidUpdateCheckResult 
     downloadName: typeof payload?.download_name === 'string' ? payload.download_name : null,
     message: typeof payload?.message === 'string' ? payload.message : null,
   };
-}
-
-export async function openAndroidUpdateDownload(downloadUrl: string) {
-  const absoluteUrl = toAbsoluteDownloadUrl(downloadUrl);
-  if (!absoluteUrl) {
-    throw new Error('更新链接不可用');
-  }
-
-  await Linking.openURL(absoluteUrl);
 }

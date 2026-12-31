@@ -21,7 +21,6 @@ import { clearAuthStorage, getUserProfileRaw } from '@/storage/auth-storage';
 import {
   type AndroidUpdateCheckResult,
   checkAndroidAppUpdate,
-  openAndroidUpdateDownload,
   shouldCheckForAppUpdate,
 } from '@/services/update';
 
@@ -41,7 +40,6 @@ export default function RootLayout() {
   const segments = useSegments();
   const { token, isLoading, setAuthToken } = useAuthTokenState();
   const [pendingUpdate, setPendingUpdate] = useState<AndroidUpdateCheckResult | null>(null);
-  const [openingUpdate, setOpeningUpdate] = useState(false);
   const [supportingUpdate, setSupportingUpdate] = useState(false);
   const [viewerRoles, setViewerRoles] = useState<string[]>([]);
   const [viewerRolesLoaded, setViewerRolesLoaded] = useState(false);
@@ -175,33 +173,14 @@ export default function RootLayout() {
   }, [inAuth, isLoading, token]);
 
   const handleDismissUpdate = () => {
-    if (pendingUpdate?.mustUpdate || openingUpdate) {
+    if (pendingUpdate?.mustUpdate) {
       return;
     }
     setPendingUpdate(null);
   };
 
-  const handleOpenUpdate = async () => {
-    if (!pendingUpdate?.downloadUrl || openingUpdate) {
-      return;
-    }
-
-    setOpeningUpdate(true);
-    try {
-      await openAndroidUpdateDownload(pendingUpdate.downloadUrl);
-      if (!pendingUpdate.mustUpdate) {
-        setPendingUpdate(null);
-      }
-    } catch (error) {
-      console.error('Failed to open update url:', error);
-      Alert.alert('无法打开下载链接', '请稍后重试，或联系管理员确认安装包下载地址。');
-    } finally {
-      setOpeningUpdate(false);
-    }
-  };
-
   const handleSupportUpdateAction = async () => {
-    if (!pendingUpdate?.mustUpdate || supportingUpdate || openingUpdate) {
+    if (!pendingUpdate?.mustUpdate || supportingUpdate) {
       return;
     }
 
@@ -256,7 +235,6 @@ export default function RootLayout() {
       <AppUpdateModal
         visible={Boolean(pendingUpdate) && !inAuth}
         update={pendingUpdate}
-        opening={openingUpdate}
         supportActionLabel={
           pendingUpdate?.mustUpdate && viewerRolesLoaded
             ? isAdminViewer
@@ -265,7 +243,6 @@ export default function RootLayout() {
             : null
         }
         supportActionLoading={supportingUpdate}
-        onConfirm={() => void handleOpenUpdate()}
         onDismiss={handleDismissUpdate}
         onSupportAction={() => void handleSupportUpdateAction()}
       />
