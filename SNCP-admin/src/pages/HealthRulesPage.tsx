@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { deleteHealthRule, fetchHealthRules, saveHealthRule } from '../api/admin';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, LoadingState, PageHeader } from '../components/ui';
 import { formatDateTime } from '../lib/format';
+import { assetUrl } from '../lib/assets';
 import type { HealthRule } from '../types';
 
 type FormState = {
@@ -21,7 +22,7 @@ const FOOD_MARKS = [
 
 function RuleLabel({ tag }: { tag: string }) {
   const art = FOOD_MARKS.find(([name]) => tag.includes(name))?.[1];
-  return <strong>{art ? <img src={`/art/${art}.webp`} alt="" /> : <ShieldCheck size={24} />}{tag}</strong>;
+  return <strong>{art ? <img src={assetUrl(`/art/${art}.webp`)} alt="" /> : <ShieldCheck size={24} />}{tag}</strong>;
 }
 
 const EMPTY_FORM: FormState = { tag: '', forbiddenText: '', tipsText: '' };

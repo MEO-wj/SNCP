@@ -21,6 +21,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getSessionUser, clearSession, subscribeAuth } from '../api/client';
 import { logout } from '../api/auth';
 import { ConfirmDialog, RoleBadge, UserAvatar } from './ui';
+import { assetUrl } from '../lib/assets';
 
 type NavItem = {
   to: string;
@@ -103,7 +104,7 @@ export default function AppShell() {
 
       <aside className={`sidebar${mobileNavOpen ? ' mobile-open' : ''}`}>
         <div className="sidebar-brand">
-          <img className="sidebar-brand-icon" src="/art/app-icon.png" alt="拧心食伴" />
+          <img className="sidebar-brand-icon" src={assetUrl('/art/app-icon.png')} alt="拧心食伴" />
           <div className="sidebar-brand-copy">
             <div className="sidebar-brand-name">拧心食伴</div>
             <div className="sidebar-brand-sub">管理后台</div>

@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { login } from '../api/auth';
 import { setSession } from '../api/client';
 import { Button, Field } from '../components/ui';
+import { assetUrl } from '../lib/assets';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -50,12 +51,12 @@ export default function LoginPage() {
           transition={{ duration: 0.35, ease: 'easeOut' }}
         >
           <div className="login-brand">
-            <img className="login-brand-icon" src="/art/app-icon.png" alt="拧心食伴" />
+            <img className="login-brand-icon" src={assetUrl('/art/app-icon.png')} alt="拧心食伴" />
             <strong>拧心食伴</strong>
             <small>管理后台</small>
           </div>
           <h1>再忙，也要<br /><span className="marker">好好吃饭</span>。</h1>
-          <img className="welcome-art" src="/art/welcome.webp" alt="" />
+          <img className="welcome-art" src={assetUrl('/art/welcome.webp')} alt="" />
         </motion.section>
 
         <motion.section

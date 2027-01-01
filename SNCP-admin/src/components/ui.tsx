@@ -5,6 +5,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, Inbox, LoaderCircle, Network, R
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { assetUrl } from '../lib/assets';
 
 export function AnimatedNumber({
   value,
@@ -40,16 +41,16 @@ export function AnimatedNumber({
 }
 
 const PROVIDER_LOGOS: Record<string, string> = {
-  zhipu: '/providers/zhipu.svg',
-  minimax: '/providers/minimax.svg',
-  deepseek: '/providers/deepseek.svg',
-  qwen: '/providers/qwen.svg',
-  kimi: '/providers/kimi.svg',
-  hunyuan: '/providers/hunyuan.svg',
-  bytedance: '/providers/bytedance.svg',
-  baidu: '/providers/baidu.svg',
-  siliconflow: '/providers/siliconflow.svg',
-  openai: '/providers/openai.svg',
+  zhipu: assetUrl('/providers/zhipu.svg'),
+  minimax: assetUrl('/providers/minimax.svg'),
+  deepseek: assetUrl('/providers/deepseek.svg'),
+  qwen: assetUrl('/providers/qwen.svg'),
+  kimi: assetUrl('/providers/kimi.svg'),
+  hunyuan: assetUrl('/providers/hunyuan.svg'),
+  bytedance: assetUrl('/providers/bytedance.svg'),
+  baidu: assetUrl('/providers/baidu.svg'),
+  siliconflow: assetUrl('/providers/siliconflow.svg'),
+  openai: assetUrl('/providers/openai.svg'),
 };
 
 // 模型名称到供应商的正则映射：自动发现的模型即使挂在自定义渠道下，也能显示对应品牌图标。
@@ -178,7 +179,7 @@ export function PageHeader({ title, actions }: { title: keyof typeof chapters; a
         </div>
         <h1 className="marker">{title}</h1>
       </div>
-      <img className="chapter-art" src={`/art/${art}.webp`} alt="" />
+      <img className="chapter-art" src={assetUrl(`/art/${art}.webp`)} alt="" />
       {actions}
     </header>
   );
@@ -263,7 +264,7 @@ export function UserAvatar({
         </button>
       ) : (
         <div className="user-avatar" style={avatarStyle} aria-hidden="true">
-          <img src="/art/doctor.png" alt="" width={size} height={size} />
+          <img src={assetUrl('/art/doctor.png')} alt="" width={size} height={size} />
         </div>
       )}
       <Dialog open={previewOpen} title="头像预览" onClose={() => setPreviewOpen(false)}>
