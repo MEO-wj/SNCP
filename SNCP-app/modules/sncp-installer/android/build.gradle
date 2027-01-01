@@ -9,3 +9,7 @@ version = '1.0.0'
 android {
   namespace "expo.modules.sncpinstaller"
 }
+
+expoModule {
+  canBePublished false
+}
