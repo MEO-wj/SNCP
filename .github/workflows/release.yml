@@ -52,6 +52,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: 配置 Android SDK 命令行工具
+        uses: android-actions/setup-android@v3
+
       - name: 安装 Android 编译工具
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
 
