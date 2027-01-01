@@ -101,3 +101,7 @@ train/runs/
 ai_end/data/recipe_index.sqlite
 
 /reports/
+
+# 本地构建安装包与临时截图，不提交
+/release/
+docs/image.png
