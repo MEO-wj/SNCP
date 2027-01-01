@@ -54,9 +54,11 @@ jobs:
 
       - name: 配置 Android SDK 命令行工具
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: 安装 Android 编译工具
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
 
       - name: 安装锁定依赖并设置版本
         env:
