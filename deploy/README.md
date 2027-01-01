@@ -10,12 +10,12 @@
 - Expo 网页版静态资源（由 Nginx 托管在 `/`）
 - 管理后台静态资源（由 Nginx 托管在 `/admin/`，按 `VITE_BASE=/admin/` 构建）
 
-同一镜像在 Stack 中运行两个 service：
+Stack 中运行单个 `app` service，同一容器内同时启动：
 
-- `backend`：默认命令，提供 `/api` 与 `/static`
-- `web`：覆盖命令为 `nginx -g 'daemon off;'`，同源代理 `/api`、`/static`，并托管网页端与管理后台
+- Gunicorn 后端（容器内 `4420`，对外端口 `10002`）
+- Nginx 入口（容器内 `80`，对外端口 `10001`），托管网页版与 `/admin/` 管理后台，并把 `/api`、`/static` 代理到同容器 `127.0.0.1:4420`
 
-Nginx 通过 Docker DNS 动态解析 `backend:4420`，不依赖容器启动顺序。
+由于后端与 Nginx 在同一容器内通过回环地址通信，不依赖 Swarm 内容器间 DNS/overlay 链路，避免跨节点网络异常导致 502。
 
 ## 数据库
 
@@ -62,6 +62,7 @@ docker push ghcr.io/meo-wj/sncp:latest
 docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps
 curl http://127.0.0.1:10001/api/health
+curl http://127.0.0.1:10002/api/health
 ```
 
 访问：
@@ -85,10 +86,11 @@ docker push registry.example.com/sncp:2.0.0
 
 2. 修改 `deploy/.env` 中的 `SNCP_IMAGE`、`API_PORT`、`WEB_PORT` 等参数。
 
-3. 部署 Stack：
+3. 如果之前部署过旧的双 Service 版本，先清理旧 Stack（旧服务名会占用 10001/10002 端口），再部署：
 
 ```bash
 cd deploy
+docker stack rm sncp
 set -a
 . ./.env
 set +a
@@ -99,18 +101,17 @@ docker stack deploy -c stack.yml --with-registry-auth sncp
 
 ```bash
 docker stack services sncp
-docker service logs -f sncp_backend
-docker service logs -f sncp_web
+docker service logs -f sncp_app
 ```
 
-更新时修改 `.env` 或镜像标签后重新执行 `docker stack deploy`；回滚可使用 `docker service rollback sncp_backend`。
+更新时修改 `.env` 或镜像标签后重新执行 `docker stack deploy`；回滚可使用 `docker service rollback sncp_app`。
 
 ## 持久化与升级
 
 - `sncp_uploads`：食谱封面等上传文件，挂载到 `/app/backend/static/uploads`
 - `sncp_releases`：APK/HBC 应用更新文件，挂载到 `/app/releases`
 
-这两个卷为 Swarm 本地卷；运行 `backend` 的节点挂载本地卷。若后续在多节点间迁移任务或需要多副本，请改为共享存储（NFS/CephFS 等）或给 `backend` 添加节点放置约束。
+这两个卷为 Swarm 本地卷；运行 `sncp_app` 的节点挂载本地卷。若后续在多节点间迁移任务或需要多副本，请改为共享存储（NFS/CephFS 等）或给 `app` 添加节点放置约束。
 
 ## 安全提示
 

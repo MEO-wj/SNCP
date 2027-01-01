@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # SNCP 统一镜像：构建 Expo 网页版、管理后台静态资源与 Flask 后端运行时。
-# 同一镜像可由 Swarm 分别以 backend（Gunicorn）和 web（Nginx）两个 service 角色运行。
+# 单容器内同时运行 Gunicorn（4420）与 Nginx（80），由不同端口对外提供服务。
 
 ARG NODE_IMAGE=node:22-alpine
 ARG PYTHON_IMAGE=python:3.11-slim
@@ -76,10 +76,12 @@ COPY ai_end /app/ai_end
 # 清理 Debian 默认站点，仅保留 deploy/nginx.conf。
 RUN rm -f /etc/nginx/sites-enabled/default
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/start-all.sh /app/deploy/start-all.sh
+RUN chmod 755 /app/deploy/start-all.sh
 COPY --from=web-build /app/SNCP-app/dist /usr/share/nginx/html
 COPY --from=admin-build /app/SNCP-admin/dist /usr/share/nginx/html/admin
 
 EXPOSE 4420 80
 
-# 默认角色：Flask 后端。
-CMD [".venv/bin/gunicorn", "--chdir", "/app/backend", "--bind", "0.0.0.0:4420", "--workers", "1", "--threads", "8", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "app:app"]
+# 同一容器同时启动 Gunicorn 与 Nginx。
+CMD ["/app/deploy/start-all.sh"]
