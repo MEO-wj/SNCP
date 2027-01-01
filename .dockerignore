@@ -28,3 +28,11 @@ tmp
 
 # 部署时按当前食谱和向量模型建立索引。
 ai_end/data/recipe_index.sqlite*
+
+# 本地环境变量与密钥不进入镜像构建上下文
+.env
+**/.env
+*.apk
+release/
+reports/
+docs/image.png
