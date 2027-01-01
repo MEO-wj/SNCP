@@ -99,3 +99,5 @@ train/data/
 train/runs/
 
 ai_end/data/recipe_index.sqlite
+
+/reports/
