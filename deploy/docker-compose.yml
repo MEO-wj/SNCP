@@ -19,7 +19,7 @@ services:
       - sncp_uploads:/app/backend/static/uploads
       - sncp_releases:/app/releases
     ports:
-      - "${API_PORT:-14420}:4420"
+      - "${API_PORT:-10002}:4420"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "cd /app/backend && .venv/bin/python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4420/api/health', timeout=5)\" || exit 1"]
@@ -37,7 +37,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-18080}:80"
+      - "${WEB_PORT:-10001}:80"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "/app/backend/.venv/bin/python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1/', timeout=5)\" || exit 1"]

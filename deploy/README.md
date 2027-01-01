@@ -32,10 +32,10 @@ Nginx 通过 Docker DNS 动态解析 `backend:4420`，不依赖容器启动顺�
 
 在 `.env` 中调整：
 
-- `API_PORT`：后端 API 对外端口，默认 `14420`
-- `WEB_PORT`：网页版与管理后台对外端口，默认 `18080`
+- `WEB_PORT`：统一入口（网页版、管理后台与 /api 代理）对外端口，默认 `10001`
+- `API_PORT`：后端 API 直连端口，默认 `10002`（从 10001 向后递延）
 
-默认使用 14420/18080 是为了避开目标节点上已被占用的 4420/8080。APP 重新打包时把 `EXPO_PUBLIC_API_BASE_URL` 设为 `http://<服务器地址>:<API_PORT>/api` 或统一走 `http://<服务器地址>:<WEB_PORT>/api`。
+如需新增其它对外 Service，按 `10003`、`10004` 继续向后分配。APP 重新打包时把 `EXPO_PUBLIC_API_BASE_URL` 设为 `http://<服务器地址>:<API_PORT>/api` 或统一走 `http://<服务器地址>:<WEB_PORT>/api`。
 
 ## 镜像自动构建（GHCR）
 
@@ -61,14 +61,14 @@ docker push ghcr.io/meo-wj/sncp:latest
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml ps
-curl http://127.0.0.1:18080/api/health
+curl http://127.0.0.1:10001/api/health
 ```
 
 访问：
 
-- 网页版：`http://<服务器地址>:18080/`
-- 管理后台：`http://<服务器地址>:18080/admin/`
-- API：`http://<服务器地址>:14420/api/health`
+- 网页版：`http://<服务器地址>:10001/`
+- 管理后台：`http://<服务器地址>:10001/admin/`
+- API：`http://<服务器地址>:10002/api/health`
 
 ## Docker Swarm 部署
 

@@ -15,7 +15,7 @@ services:
       - sncp_releases:/app/releases
     ports:
       - target: 4420
-        published: ${API_PORT:-14420}
+        published: ${API_PORT:-10002}
         protocol: tcp
         mode: ingress
     healthcheck:
@@ -46,7 +46,7 @@ services:
       - sncp
     ports:
       - target: 80
-        published: ${WEB_PORT:-18080}
+        published: ${WEB_PORT:-10001}
         protocol: tcp
         mode: ingress
     healthcheck:
