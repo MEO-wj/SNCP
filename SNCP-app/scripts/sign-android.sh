@@ -16,7 +16,7 @@ unset ANDROID_KEYSTORE_PASSWORD
 cd output
 report="$("$tools/apksigner" verify --verbose --print-certs "$name")"
 fingerprint="$(printf '%s\n' "$report" | awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}')"
-expected="23514f89c6098bece7779ebd21f791cb17fe3bf6e4a3d08b37863b70f431715b"
+expected="1c8b2b7f20fe5aa46af8efd33139fbe5d357df27c4dde89b77936bfdd88c50f6"
 if [[ "$fingerprint" != "$expected" ]]; then
   echo "::error::APK 签名与 SNCP 正式证书不符"
   exit 1
